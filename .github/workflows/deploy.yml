@@ -99,6 +99,7 @@ jobs:
           trap 'rm -f "$key" "$hosts"' EXIT
           printf '%s\n' "$SSH_KEY" > "$key"
           printf '%s\n' "$SSH_KNOWN_HOSTS" > "$hosts"
+          tar -cf - compose.prod.yaml deploy | ssh -i "$key" -o UserKnownHostsFile="$hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" 'tar -xf - -C /opt/examai'
           ssh -i "$key" -o UserKnownHostsFile="$hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" "DEPLOY_ENVIRONMENT=staging bash -s -- '$RELEASE_SHA' '$IMAGE_PREFIX'" < deploy/remote-deploy.sh
   production:
     if: always() && needs.build.result == 'success' && (needs.staging.result == 'success' || needs.staging.result == 'skipped')
@@ -127,4 +128,6 @@ jobs:
           trap 'rm -f "$key" "$hosts"' EXIT
           printf '%s\n' "$SSH_KEY" > "$key"
           printf '%s\n' "$SSH_KNOWN_HOSTS" > "$hosts"
+          # Server chỉ có bản archive lúc dựng máy: đồng bộ compose và script deploy của đúng SHA này trước khi chạy.
+          tar -cf - compose.prod.yaml deploy | ssh -i "$key" -o UserKnownHostsFile="$hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" 'tar -xf - -C /opt/examai'
           ssh -i "$key" -o UserKnownHostsFile="$hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" "DEPLOY_ENVIRONMENT=production bash -s -- '$RELEASE_SHA' '$IMAGE_PREFIX'" < deploy/remote-deploy.sh

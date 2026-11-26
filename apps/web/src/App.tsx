@@ -38,7 +38,7 @@ export function App() {
   }, [user]);
   if (loading) return <PageLoading />;
   const passwordChanged = () => { setCsrfToken(''); setLoginNotice('Đổi mật khẩu thành công. Vui lòng đăng nhập lại.'); setUser(null); };
-  if (user?.mustChangePassword) return <main className="account-profile-page"><p role="alert">Bạn cần đổi mật khẩu trước khi tiếp tục.</p><ChangePassword role={user.role} required onChanged={passwordChanged} onCancel={() => undefined} /></main>;
+  if (user?.mustChangePassword) return <main className="account-profile-page password-required-page"><ChangePassword role={user.role} required onChanged={passwordChanged} onCancel={() => undefined} /></main>;
   return (
     <>
       {!user && <ThemeToggle signedIn={false} />}

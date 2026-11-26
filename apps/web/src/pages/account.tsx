@@ -1,15 +1,29 @@
-import { FormEvent, Fragment, useEffect, useState } from 'react';
-import { Eye, EyeOff, LockKeyhole } from 'lucide-react';
+import { FormEvent, Fragment, useEffect, useId, useState } from 'react';
+import { Check, Circle, Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { roleLabel } from '../format';
 import type { Role, User } from '../types';
-import { Avatar, Badge, Field, Notice, PageIntro, PageLoading, Panel } from '../ui';
+import { Avatar, Badge, Notice, PageIntro, PageLoading, Panel } from '../ui';
 
 export function ChangePassword({ onChanged, onCancel, role, required = false }: { onChanged: () => void; onCancel: () => void; role: Role; required?: boolean }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [visible, setVisible] = useState<Record<string, boolean>>({});
+  const id = useId();
+  const [passwords, setPasswords] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const checks = [
+    { label: 'Ít nhất 8 ký tự (bắt buộc)', met: passwords.newPassword.length >= 8 },
+    { label: 'Khác mật khẩu hiện tại (bắt buộc)', met: !!passwords.newPassword && !!passwords.currentPassword && passwords.newPassword !== passwords.currentPassword },
+    { label: 'Có chữ hoa và chữ thường', met: /\p{Lu}/u.test(passwords.newPassword) && /\p{Ll}/u.test(passwords.newPassword) },
+    { label: 'Có số', met: /\p{N}/u.test(passwords.newPassword) },
+    { label: 'Có ký tự đặc biệt', met: /[^\p{L}\p{N}\s]/u.test(passwords.newPassword) },
+  ];
+  const strength = !passwords.newPassword ? 0 : !checks[0].met ? 1 : 1 + checks.slice(2).filter((check) => check.met).length;
+  const strengthLabel = ['Chưa nhập', 'Nên tăng độ mạnh', 'Cơ bản', 'Khá', 'Tốt'][strength];
+  const samePassword = !!passwords.newPassword && passwords.newPassword === passwords.currentPassword;
+  const mismatch = !!passwords.confirmPassword && passwords.confirmPassword !== passwords.newPassword;
+  const Heading = required ? 'h1' : 'h2';
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -18,8 +32,8 @@ export function ChangePassword({ onChanged, onCancel, role, required = false }: 
     const newPassword = String(values.get('newPassword') ?? '');
     const confirmPassword = String(values.get('confirmPassword') ?? '');
     if (busy) return;
-    if (newPassword !== confirmPassword) { setError('Xác nhận mật khẩu mới không khớp'); (form.elements.namedItem('confirmPassword') as HTMLElement | null)?.focus(); return; }
-    if (newPassword === currentPassword) { setError('Mật khẩu mới phải khác mật khẩu hiện tại'); (form.elements.namedItem('newPassword') as HTMLElement | null)?.focus(); return; }
+    if (newPassword !== confirmPassword) { (form.elements.namedItem('confirmPassword') as HTMLElement | null)?.focus(); return; }
+    if (newPassword === currentPassword) { (form.elements.namedItem('newPassword') as HTMLElement | null)?.focus(); return; }
     setBusy(true);
     setError('');
     try {
@@ -28,6 +42,7 @@ export function ChangePassword({ onChanged, onCancel, role, required = false }: 
         body: JSON.stringify({ currentPassword, newPassword, confirmPassword }),
       });
       form.reset();
+      setPasswords({ currentPassword: '', newPassword: '', confirmPassword: '' });
       onChanged();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Không thể đổi mật khẩu');
@@ -35,16 +50,38 @@ export function ChangePassword({ onChanged, onCancel, role, required = false }: 
       setBusy(false);
     }
   }
-  return <Panel title="Đổi mật khẩu">
-      <p>Để bảo vệ tài khoản, vui lòng đặt mật khẩu mới.</p>
+  return <section className="panel password-card" aria-labelledby={`${id}-title`}>
+      <div className="password-card-heading">
+        <span className="password-card-icon"><LockKeyhole size={24} aria-hidden="true" /></span>
+        <Heading id={`${id}-title`}>Đổi mật khẩu</Heading>
+        {required ? <p role="alert">Bạn cần đổi mật khẩu tạm trong lần đăng nhập đầu tiên để tiếp tục.</p> : <p>Đặt mật khẩu mới cho tài khoản ExamAI của bạn.</p>}
+      </div>
       {error && <Notice tone="error" onClose={() => setError('')}>{error}</Notice>}
-      <form className="change-password-form" onSubmit={submit}>
-        {([['currentPassword', 'Mật khẩu hiện tại'], ['newPassword', 'Mật khẩu mới'], ['confirmPassword', 'Xác nhận mật khẩu mới']] as const).map(([name, label]) => <Field key={name} label={label}><div className="password-input"><input name={name} type={visible[name] ? 'text' : 'password'} autoComplete={name === 'currentPassword' ? 'current-password' : 'new-password'} minLength={name === 'currentPassword' ? undefined : 8} required /><button type="button" aria-label={`${visible[name] ? 'Ẩn' : 'Hiện'} ${label.toLowerCase()}`} onClick={() => setVisible((value) => ({ ...value, [name]: !value[name] }))}>{visible[name] ? <EyeOff size={18} /> : <Eye size={18} />}</button></div></Field>)}
-        <Notice tone="info">Sau khi đổi thành công, tất cả phiên đăng nhập sẽ kết thúc. Bạn cần đăng nhập lại.</Notice>
-        {role === 'STUDENT' && <p>Nên đổi mật khẩu sau khi hoàn thành bài thi đang làm.</p>}
-        <div className="profile-actions">{!required && <button className="button secondary" type="reset" onClick={onCancel} disabled={busy}>Hủy</button>}<button className="button primary" disabled={busy} type="submit"><LockKeyhole size={17} /> {busy ? 'Đang đổi...' : 'Đổi mật khẩu'}</button></div>
+      <form className="change-password-form" onSubmit={submit} aria-busy={busy}>
+        {([['currentPassword', 'Mật khẩu hiện tại'], ['newPassword', 'Mật khẩu mới'], ['confirmPassword', 'Xác nhận mật khẩu mới']] as const).map(([name, label]) => <div className="password-field" key={name}>
+          <label htmlFor={`${id}-${name}`}>{label}</label>
+          <div className="password-input">
+            <input id={`${id}-${name}`} name={name} type={visible[name] ? 'text' : 'password'} autoComplete={name === 'currentPassword' ? 'current-password' : 'new-password'} minLength={name === 'currentPassword' ? undefined : 8} required
+              value={passwords[name]} onChange={(event) => setPasswords((value) => ({ ...value, [name]: event.target.value }))}
+              aria-invalid={name === 'newPassword' ? samePassword : name === 'confirmPassword' ? mismatch : undefined}
+              aria-describedby={name === 'newPassword' ? `${id}-guidance ${id}-new-feedback` : name === 'confirmPassword' ? `${id}-confirm-feedback` : undefined} />
+            <button type="button" aria-label={`${visible[name] ? 'Ẩn' : 'Hiện'} ${label.toLowerCase()}`} aria-pressed={!!visible[name]} onClick={() => setVisible((value) => ({ ...value, [name]: !value[name] }))}>{visible[name] ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}</button>
+          </div>
+          {name === 'newPassword' && <>
+            <div className="password-guidance" id={`${id}-guidance`}>
+              <div className="password-strength-label"><span>Gợi ý độ mạnh</span><span aria-live="polite" aria-atomic="true">{strengthLabel}</span></div>
+              <div className="password-strength-bars" data-strength={strength} aria-hidden="true">{[1, 2, 3, 4].map((step) => <span key={step} className={step <= strength ? 'filled' : ''} />)}</div>
+              <ul className="password-checks">{checks.map((check) => <li key={check.label} className={check.met ? 'met' : ''}>{check.met ? <Check size={14} aria-label="Đạt" /> : <Circle size={14} aria-label="Chưa đạt" />}<span>{check.label}</span></li>)}</ul>
+            </div>
+            <p id={`${id}-new-feedback`} className="password-feedback error" aria-live="polite">{samePassword ? 'Mật khẩu mới phải khác mật khẩu hiện tại.' : ''}</p>
+          </>}
+          {name === 'confirmPassword' && <p id={`${id}-confirm-feedback`} className={`password-feedback ${mismatch ? 'error' : 'success'}`} aria-live="polite" aria-atomic="true">{passwords.confirmPassword ? mismatch ? 'Xác nhận mật khẩu mới không khớp.' : 'Mật khẩu xác nhận đã khớp.' : ''}</p>}
+        </div>)}
+        <p className="password-session-note">Đổi thành công sẽ kết thúc tất cả phiên đăng nhập. Bạn cần đăng nhập lại.</p>
+        {role === 'STUDENT' && !required && <p className="password-session-note">Nên đổi mật khẩu sau khi hoàn thành bài thi đang làm.</p>}
+        <div className="profile-actions">{!required && <button className="button secondary" type="reset" onClick={onCancel} disabled={busy}>Hủy</button>}<button className="button primary" disabled={busy} type="submit"><LockKeyhole size={17} aria-hidden="true" /> {busy ? 'Đang đổi...' : 'Đổi mật khẩu'}</button></div>
       </form>
-    </Panel>;
+    </section>;
 }
 
 export function Profile({ user, onChanged }: { user: User; onChanged: () => void }) {

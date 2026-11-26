@@ -87,10 +87,10 @@ Về độ trễ khi truy cập từ Việt Nam: vùng Singapore khoảng 30–5
    - **Trả phí:** bật billing cho project. Nội dung không bị dùng để huấn luyện. Với Flash, chi phí sinh vài trăm câu mỗi tháng thường chỉ vài nghìn đến vài chục nghìn đồng (kiểm tra bảng giá hiện hành). Đặt *Budget alert* ở mức thấp, ví dụ $2/tháng.
 4. Kiểm tra key ngay trên server, không dán key vào chat:
    ```bash
-   curl -s https://generativelanguage.googleapis.com/v1beta/openai/chat/completions      -H "Authorization: Bearer $AI_API_KEY" -H 'Content-Type: application/json'      -d '{"model":"gemini-2.5-flash","messages":[{"role":"user","content":"Trả lời OK"}],"reasoning_effort":"none"}' | head -c 300
+   curl -s https://generativelanguage.googleapis.com/v1beta/openai/chat/completions      -H "Authorization: Bearer $AI_API_KEY" -H 'Content-Type: application/json'      -d '{"model":"gemini-3.8-flash","messages":[{"role":"user","content":"Trả lời OK"}],"reasoning_effort":"none"}' | head -c 300
    ```
 5. Điền vào `.env.production` trên server (thay 5 dòng `disabled` bằng khối Gemini trong `.env.production.example`):
-   `AI_PROVIDER=openai_compatible`, `AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai`, `AI_ALLOW_REMOTE=true`, `AI_MODEL=gemini-2.5-flash`, `AI_API_KEY=...`.
+   `AI_PROVIDER=openai_compatible`, `AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai`, `AI_ALLOW_REMOTE=true`, `AI_MODEL=gemini-3.8-flash`, `AI_API_KEY=...`.
    Nếu Google đã có model Flash mới hơn, đổi `AI_MODEL`. Với model không tắt được chế độ suy nghĩ, đặt `AI_REASONING_EFFORT=low` hoặc `omit`.
 6. Xoay key ngay nếu nghi bị lộ: tạo key mới, cập nhật `.env.production`, chạy `docker compose up -d api worker`, xóa key cũ.
 

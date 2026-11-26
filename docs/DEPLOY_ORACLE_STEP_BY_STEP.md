@@ -140,7 +140,7 @@ Tất cả chạy trên server bằng user `deploy`.
    AI_PROVIDER=openai_compatible
    AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
    AI_ALLOW_REMOTE=true
-   AI_MODEL=gemini-2.5-flash
+   AI_MODEL=gemini-3.8-flash
    AI_REASONING_EFFORT=none
    AI_SLOT_CONCURRENCY=1
    AI_RATE_LIMIT_RETRIES=3
@@ -191,7 +191,8 @@ Tất cả chạy trên server bằng user `deploy`.
    set -a; . /etc/examai/backup.env; set +a
    EXAMAI_COMPOSE_PROJECT=examai-production EXAMAI_DATABASE=examai EXAMAI_ENV_FILE=/etc/examai/runtime.env bash /opt/examai/deploy/backup.sh
    restic snapshots
-   ( crontab -l 2>/dev/null; echo "0 2 * * * /bin/bash -c 'set -a; . /etc/examai/backup.env; set +a; EXAMAI_COMPOSE_PROJECT=examai-production EXAMAI_DATABASE=examai EXAMAI_ENV_FILE=/etc/examai/runtime.env /bin/bash /opt/examai/deploy/backup.sh' >> /var/lib/examai/backup.log 2>&1" ) | crontab -
+   ( crontab -l 2>/dev/null; echo "0 19 * * * /bin/bash -c 'cd /opt/examai && set -a; . /etc/examai/backup.env; set +a; EXAMAI_COMPOSE_PROJECT=examai-production EXAMAI_DATABASE=examai EXAMAI_ENV_FILE=/etc/examai/runtime.env /bin/bash /opt/examai/deploy/backup.sh' >> /var/lib/examai/backup.log 2>&1" ) | crontab -
+   Server dùng giờ UTC: `0 19 * * *` là 02:00 giờ Việt Nam. Lệnh phải `cd /opt/examai` vì `backup.sh` đọc `compose.prod.yaml` theo đường dẫn tương đối.
    ```
 
 ## Giai đoạn 6 — Kiểm tra sau deploy [Claude soạn lệnh, bạn chạy hoặc duyệt]

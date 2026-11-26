@@ -1,6 +1,7 @@
 import { test, expect, request, type APIRequestContext } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 import { hash } from 'argon2';
+import { fixedSemesters } from '../../prisma/fixed-semesters';
 
 test('academic lifecycle through authenticated HTTP and three role screens', async ({ page }) => {
   const prisma = new PrismaClient();
@@ -29,6 +30,8 @@ test('academic lifecycle through authenticated HTTP and three role screens', asy
     expect((await a.context.post('semesters', { headers: a.headers, data: { ...semesterData, endsAt: '2025-01-01' } })).status()).toBe(403);
     const semesterResponse = await a.context.post('semesters', { headers: a.headers, data: semesterData });
     expect(semesterResponse.status()).toBe(403);
+    // CI chạy test này trước db:seed; học kỳ cố định do seed tạo nên tự bảo đảm có sẵn.
+    await prisma.semester.createMany({ data: fixedSemesters(), skipDuplicates: true });
     const semester = await prisma.semester.findUniqueOrThrow({ where: { code: 'HK1-2026-2027' } });
     const groupResponse = await a.context.post('admin/administrative-classes', { headers: a.headers, data: { code: `CNTT-${suffix}`, name: 'CNTT K18' } });
     expect(groupResponse.status()).toBe(201); const group = await groupResponse.json();

@@ -34,6 +34,29 @@ Kế hoạch tổng thể và lý do chọn nằm ở [DEPLOY_LOW_COST_PLAN.md](
    - Source `0.0.0.0/0`, TCP, port **443**.
 5. Ghi lại **Public IP** của VM rồi báo tôi (IP không phải bí mật).
 
+### 1.1b [Bạn] Thay thế đang dùng: AWS Free plan (EC2 t4g.small)
+Oracle và Azure từ chối đăng ký (2026-11-27). AWS Free plan đã duyệt: **$100 tín dụng, hết hạn 27/05/2027**. Làm thêm vài tác vụ hướng dẫn trong trang *Explore AWS → Earn AWS credits* để nhận thêm tối đa $100.
+
+1. **Bảo vệ tài khoản trước:**
+   - Vào *IAM → Security credentials*, bật **MFA** cho tài khoản root.
+   - Vào *Billing → Budgets*, tạo ngân sách **$20/tháng**, cảnh báo qua email. Bước này cũng nằm trong danh sách tác vụ được thưởng tín dụng.
+2. Chọn vùng **Asia Pacific (Singapore) `ap-southeast-1`** ở góc trên phải.
+3. Vào *EC2 → Launch instance*:
+   - **Name:** `examai`
+   - **AMI:** Ubuntu Server **24.04 LTS**, kiến trúc **64-bit (Arm)**
+   - **Instance type:** **t4g.small** (2 vCPU, 2 GB RAM). Ảnh ExamAI đã build cho ARM.
+   - **Key pair:** *Create new key pair*, loại ED25519, định dạng `.pem`. Tải file về và cất kỹ.
+   - **Network settings → Edit:**
+     - Cho phép SSH **chỉ từ My IP**.
+     - Tick *Allow HTTPS traffic* và *Allow HTTP traffic from the internet*.
+   - **Storage:** 30 GB **gp3**.
+4. Sau khi máy chạy, vào *EC2 → Elastic IPs → Allocate*, rồi *Associate* với máy `examai`. IP này cố định, dùng để trỏ DNS.
+5. Ước tính tốn khoảng **$20/tháng** (máy, đĩa, IPv4); con số chưa kiểm tra lại với bảng giá AWS hiện hành. $100 đủ khoảng 5 tháng, có thêm tín dụng thưởng thì đủ cả 6 tháng.
+6. **Trước 27/05/2027**: AWS đóng tài khoản khi hết hạn Free plan nếu không nâng cấp. Trước ngày đó cần backup và chuyển sang máy khác (dữ liệu backup nằm sẵn trên B2).
+
+Ở giai đoạn 2, dùng `ssh -i <file.pem> ubuntu@<Elastic-IP>`. Script `server-setup.sh` tự bật swap 2 GB và dùng `ufw` trên AWS.
+Nếu build ảnh trên máy 2 GB quá chậm, bật deploy qua GitHub (giai đoạn 7) để GitHub build sẵn ảnh arm64; khi đó server chỉ cần tải ảnh về.
+
 ### 1.2 [Bạn] Tên miền `.id.vn`
 1. Vào trang chương trình tên miền `.id.vn` miễn phí dành cho người 18–23 tuổi.
    - Đăng ký qua một nhà đăng ký được VNNIC ủy quyền.

@@ -23,6 +23,17 @@ if ! command -v docker >/dev/null; then
 fi
 systemctl enable --now docker
 
+# Máy dưới 4 GB RAM (ví dụ AWS t4g.small 2 GB): thêm swap 2 GB để build ảnh và Postgres không bị OOM.
+if ! swapon --show | grep -q . && (( $(awk '/MemTotal/ {print $2}' /proc/meminfo) < 4000000 )); then
+  fallocate -l 2G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile
+  swapon /swapfile
+  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  sysctl -w vm.swappiness=10
+  echo 'vm.swappiness=10' > /etc/sysctl.d/99-examai-swap.conf
+fi
+
 # User vận hành `deploy`; nhận SSH key của user mặc định (ubuntu trên Oracle) nếu chưa có key riêng.
 id deploy >/dev/null 2>&1 || adduser --disabled-password --gecos '' deploy
 usermod -aG docker deploy

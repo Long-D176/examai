@@ -125,7 +125,7 @@ test('ghi thời gian từng câu, báo cáo và công bố kết quả', async 
     const rosterToggle = page.getByRole('button', { name: /Danh sách thí sinh dự thi/ });
     await expect(rosterToggle).toHaveAttribute('aria-expanded', 'false');
     await rosterToggle.click();
-    await expect(page.getByText(studentEmail, { exact: true })).toBeVisible();
+    await expect(page.getByRole('cell', { name: studentEmail, exact: true })).toBeVisible();
     await page.setViewportSize({ width: 375, height: 812 });
     await page.getByRole('button', { name: 'Chuyển sang giao diện tối' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');

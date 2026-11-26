@@ -1,0 +1,80 @@
+{
+  "at": "2026-11-14T10:07:24.267Z",
+  "files": [
+    {
+      "path": ".runtime-api.log",
+      "bytes": 9761
+    },
+    {
+      "path": ".runtime-web.log",
+      "bytes": 237
+    },
+    {
+      "path": ".runtime-worker.log",
+      "bytes": 80
+    },
+    {
+      "path": "apps\\web\\tsconfig.tsbuildinfo",
+      "bytes": 550
+    },
+    {
+      "path": "backups\\examai.dump",
+      "bytes": 70065
+    },
+    {
+      "path": "backups\\examai_before_ai_audit_20261113.dump",
+      "bytes": 1013550
+    },
+    {
+      "path": "backups\\examai_before_ai_tracing_20261113.dump",
+      "bytes": 1012857
+    },
+    {
+      "path": "backups\\examai_before_demo_20260921.dump",
+      "bytes": 987289
+    },
+    {
+      "path": "backups\\examai_before_lifecycle_20260921.dump",
+      "bytes": 996864
+    },
+    {
+      "path": "backups\\examai_pre_academic.dump",
+      "bytes": 969867
+    },
+    {
+      "path": "dev.stderr.log",
+      "bytes": 88
+    },
+    {
+      "path": "dev.stdout.log",
+      "bytes": 12296
+    },
+    {
+      "path": "scripts\\codex-audit\\full-audit-20261114-1648.log",
+      "bytes": 2191546
+    },
+    {
+      "path": "scripts\\codex-nightly\\admin-ui-followup-20261114-0300.log",
+      "bytes": 444182
+    }
+  ],
+  "secretCandidates": [],
+  "envKeyDifference": {
+    "onlyLocal": [],
+    "onlyExample": [
+      "AI_LOCAL_HOSTS",
+      "AI_ALLOW_REMOTE",
+      "AI_REQUEST_TIMEOUT_MS",
+      "AI_MAX_ATTEMPTS_PER_QUESTION",
+      "AI_JOB_LEASE_SECONDS",
+      "THROTTLE_NETWORK_LIMIT",
+      "THROTTLE_LOGIN_LIMIT"
+    ]
+  },
+  "notes": [
+    "Only locations/types; no secret values recorded. Pattern matches are candidates, not confirmed live secrets."
+  ],
+  "gitTrackedRiskFiles": [
+    "apps/web/tsconfig.tsbuildinfo"
+  ]
+}

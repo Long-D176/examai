@@ -1,0 +1,31 @@
+name: Security
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - run: mkdir -p output/security-scan
+      - name: Gitleaks toàn lịch sử, che bí mật
+        run: docker run --rm -v "$PWD:/src:ro" -v "$PWD/output/security-scan:/out" zricethezav/gitleaks:v8.30.0 git /src --config=/src/.gitleaks.toml --gitleaks-ignore-path=/src/.gitleaksignore --log-opts=--all --redact --report-format=json --report-path=/out/gitleaks.json
+      - name: Semgrep
+        run: docker run --rm -v "$PWD:/src:ro" -v "$PWD/output/security-scan:/out" semgrep/semgrep:1.186.0 semgrep scan --error --exclude=output --config=p/nodejs --config=p/typescript --config=p/react --config=p/owasp-top-ten --metrics=off --json-output=/out/semgrep.json /src
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: security-source
+          path: output/security-scan/
+  images:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        service: [api, worker, web]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: docker build -f apps/${{ matrix.service }}/Dockerfile -t examai-scan:${{ matrix.service }} .
+      - name: Trivy High/Critical
+        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro aquasec/trivy:0.67.2 image --exit-code 1 --severity HIGH,CRITICAL examai-scan:${{ matrix.service }}

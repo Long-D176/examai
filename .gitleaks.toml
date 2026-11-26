@@ -1,0 +1,17 @@
+title = "ExamAI — ngoại lệ hash bằng chứng đã được Claude xác minh"
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Chỉ SHA-256 trong manifest bằng chứng QA; không bỏ qua secret khác cùng tệp"
+condition = "AND"
+paths = ['''^docs/qa100/evidence/round1-source-hashes\.json$''']
+regexTarget = "line"
+regexes = ['''^\s*"[^"\r\n]+"\s*:\s*"[a-fA-F0-9]{64}"[,]?\s*$''']
+
+[[allowlists]]
+description = "Hash ID câu trong CSV audit độ khó; không phải khóa truy cập"
+condition = "AND"
+paths = ['''^data/derived/audit/difficulty_20261113/local\.csv$''']
+# Mặc định regex chỉ khớp Secret, không bỏ qua secret khác trên cùng dòng CSV.
+regexes = ['''^e851fe986a092b11$''']

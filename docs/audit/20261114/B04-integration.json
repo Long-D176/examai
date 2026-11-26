@@ -1,0 +1,30 @@
+{
+  "name": "B04-integration",
+  "command": "pnpm test:integration",
+  "database": "examai_audit_test",
+  "started": "2026-11-14T09:53:32.404Z",
+  "seconds": 16.8,
+  "exitCode": 0,
+  "summary": [
+    "apps/worker test:integration$ vitest run --config vitest.integration.config.ts",
+    "apps/api test:integration$ vitest run --config vitest.integration.config.ts",
+    "apps/worker test:integration:  RUN  v3.2.4 C:/ExamAI_Package/ExamAI_Agent_Handoff/test-results/audit/workspace/apps/worker",
+    "apps/api test:integration:  RUN  v3.2.4 C:/ExamAI_Package/ExamAI_Agent_Handoff/test-results/audit/workspace/apps/api",
+    "apps/worker test:integration:  ✓ src/ai-job.integration.spec.ts (15 tests) 5175ms",
+    "apps/worker test:integration:    ✓ AI worker with an OpenAI-compatible provider > fails with PROVIDER_TIMEOUT on a hanging endpoint while overdue attempts are still graded  2604ms",
+    "apps/worker test:integration:    ✓ AI worker with an OpenAI-compatible provider > resumes a job abandoned by a dead worker without duplicating candidates  647ms",
+    "apps/worker test:integration:    ✓ AI worker with an OpenAI-compatible provider > a worker that lost its lease writes no candidate for the job  378ms",
+    "apps/worker test:integration:  Test Files  1 passed (1)",
+    "apps/worker test:integration:       Tests  15 passed (15)",
+    "apps/worker test:integration:    Duration  6.43s (transform 180ms, setup 0ms, collect 289ms, tests 5.17s, environment 0ms, prepare 515ms)",
+    "apps/api test:integration:  ✓ src/modules/exams/academic-exam.integration.spec.ts (12 tests) 2516ms",
+    "apps/api test:integration:    ✓ academic exam roster > enforces lifecycle ownership, pause/resume, drain, force grading and complete scoped deletion  843ms",
+    "apps/api test:integration:  ✓ src/modules/attempts/attempt-concurrency.integration.spec.ts (1 test) 1036ms",
+    "apps/api test:integration:    ✓ attempt time tracking vs submit > never surfaces a database serialization failure as HTTP 500  868ms",
+    "apps/api test:integration:  ✓ src/modules/questions/difficulty-import.integration.spec.ts (3 tests) 313ms",
+    "apps/api test:integration:  ✓ src/prisma/schema.integration.spec.ts (4 tests) 56ms",
+    "apps/api test:integration:  Test Files  4 passed (4)",
+    "apps/api test:integration:       Tests  20 passed (20)",
+    "apps/api test:integration:    Duration  12.94s (transform 264ms, setup 0ms, collect 6.75s, tests 3.92s, environment 1ms, prepare 991ms)"
+  ]
+}

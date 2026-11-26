@@ -1,0 +1,28 @@
+{
+  "processes": [
+    {
+      "kind": "worker",
+      "wrapper": 42180,
+      "pid": 43176,
+      "runId": "76e3b1de-3ae7-4175-8ec9-461c298d40b7",
+      "startedAt": "2026-11-26T14:45:35.621Z",
+      "stoppedAt": "2026-11-26T14:45:38.107Z"
+    },
+    {
+      "kind": "api",
+      "wrapper": 43576,
+      "pid": 21424,
+      "runId": "76e3b1de-3ae7-4175-8ec9-461c298d40b7",
+      "startedAt": "2026-11-26T14:44:30.559Z",
+      "stoppedAt": "2026-11-26T14:45:38.703Z"
+    },
+    {
+      "kind": "web",
+      "wrapper": 43204,
+      "pid": 4564,
+      "runId": "76e3b1de-3ae7-4175-8ec9-461c298d40b7",
+      "startedAt": "2026-11-26T14:44:36.499Z",
+      "stoppedAt": "2026-11-26T14:45:39.265Z"
+    }
+  ]
+}

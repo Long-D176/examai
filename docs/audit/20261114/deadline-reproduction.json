@@ -1,0 +1,16 @@
+{
+  "at": "2026-11-14T09:55:01.611Z",
+  "database": "examai_audit_test",
+  "attemptId": "d0d84244-6f7d-488b-a842-be13e36b42c0",
+  "K001": {
+    "accepted": true,
+    "completedAfterDeadline": true,
+    "state": "IN_PROGRESS",
+    "expected": "reject save after waiting across deadline"
+  },
+  "K002": {
+    "httpStatus": 409,
+    "state": "IN_PROGRESS",
+    "expected": "AUTO_SUBMITTED after expired save even without worker"
+  }
+}

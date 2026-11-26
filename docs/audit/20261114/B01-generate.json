@@ -1,0 +1,12 @@
+{
+  "name": "B01-generate",
+  "command": "pnpm db:generate",
+  "database": "examai_audit_test",
+  "started": "2026-11-14T09:52:13.856Z",
+  "seconds": 10.3,
+  "exitCode": 0,
+  "summary": [
+    "✔ Generated Prisma Client (v6.16.1) to .\\..\\..\\..\\node_modules\\.pnpm\\@prisma+client@6.16.1_prism_165b0be88f810880210521a44004df9c\\node_modules\\@prisma\\client in 219ms",
+    "Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)"
+  ]
+}

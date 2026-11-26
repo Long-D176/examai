@@ -1,0 +1,193 @@
+﻿import { PrismaClient } from '@prisma/client';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { PrismaService } from '../../prisma/prisma.service';
+import type { AuthUser } from '../../shared/auth.types';
+import { QuestionsService } from '../questions/questions.service';
+import { ImportsController } from './imports.controller';
+const url = process.env.DATABASE_URL ?? '';
+if (!new URL(url).pathname.endsWith('_test'))
+  throw new Error('Only *_test databases are permitted');
+const prisma = new PrismaClient();
+const questions = new QuestionsService(prisma as PrismaService);
+const controller = new ImportsController(prisma as PrismaService, questions);
+const suffix = `import-${Date.now()}`;
+let owner: AuthUser, other: AuthUser, subjectId: string;
+const file = (rows: unknown[]) =>
+  ({
+    originalname: 'questions.json',
+    buffer: Buffer.from(JSON.stringify(rows)),
+  }) as Express.Multer.File;
+const raw = {
+  question: 'Học máy là gì trong khoa học máy tính?',
+  options: ['Học từ dữ liệu', 'Chỉ nhập tay', 'Không học', 'Chỉ lưu trữ'],
+  correct_answer: 0,
+  source: suffix,
+};
+describe('question import review transaction', () => {
+  beforeAll(async () => {
+    vi.stubEnv('AI_PROVIDER', 'mock');
+    const users = await Promise.all(
+      ['owner', 'other'].map((name) =>
+        prisma.user.create({
+          data: {
+            email: `${suffix}-${name}@test.local`,
+            displayName: name,
+            passwordHash: 'test',
+            role: 'LECTURER',
+          },
+        }),
+      ),
+    );
+    owner = { id: users[0].id, role: 'LECTURER', canReviewQuestions: false } as AuthUser;
+    other = { ...owner, id: users[1].id };
+    subjectId = (await prisma.subject.create({ data: { code: suffix, name: 'Học máy' } })).id;
+    await prisma.lecturerSubject.createMany({
+      data: [owner, other].map((u) => ({ lecturerId: u.id, subjectId })),
+    });
+  });
+  afterAll(async () => {
+    vi.unstubAllEnvs();
+    if (subjectId) {
+      await prisma.question.deleteMany({ where: { subjectId } });
+      await prisma.subject.delete({ where: { id: subjectId } });
+    }
+    if (owner) {
+      await prisma.importBatch.deleteMany({ where: { ownerId: owner.id } });
+      await prisma.auditLog.deleteMany({ where: { actorId: owner.id } });
+    }
+    if (owner && other)
+      await prisma.user.deleteMany({ where: { id: { in: [owner.id, other.id] } } });
+    await prisma.$disconnect();
+  });
+  it('preview → repair invalid row → mock suggestions → commit AI provenance and PENDING', async () => {
+    const batch = await controller.preview(
+      file([
+        { ...raw, id: 'flow-1' },
+        { ...raw, id: 'flow-2', correct_answer: '' },
+      ]),
+      owner,
+    );
+    expect(batch.total).toBe(2);
+    expect(batch.valid).toBe(1);
+    expect(batch.rows[1].rowNumber).toBe(2);
+    const broken = batch.rows[1];
+    const repaired = await controller.patchRow(
+      batch.id,
+      '2',
+      {
+        ...broken.data,
+        options: broken.data.options.map((o, i) => ({ ...o, isCorrect: i === 0 })),
+      },
+      owner,
+    );
+    expect(repaired.status).toBe('VALID');
+    // Chủ lô chỉ được phân công một môn: không gọi AI, trả môn duy nhất.
+    expect(await controller.suggestSubject(batch.id, owner)).toMatchObject({
+      subjectId,
+      method: 'single',
+    });
+    expect((await controller.suggestDifficulty(batch.id, {}, owner)).rows).toHaveLength(2);
+    const result = await controller.commit(
+      batch.id,
+      { subjectId, acceptAiDifficulty: true },
+      owner,
+    );
+    expect(result.createdIds).toHaveLength(2);
+    const stored = await prisma.question.findMany({ where: { id: { in: result.createdIds } } });
+    expect(stored.every((q) => q.status === 'PENDING' && q.difficultySource === 'AI')).toBe(true);
+    const audit = await prisma.auditLog.findFirstOrThrow({
+      where: { entityId: batch.id, action: 'QUESTION_IMPORT_COMMIT' },
+    });
+    expect(audit.diff).toMatchObject({ aiDifficultyCount: 2 });
+    await expect(controller.patchRow(batch.id, '1', { excluded: true }, owner)).rejects.toThrow();
+    await expect(controller.commit(batch.id, { subjectId }, owner)).rejects.toThrow();
+    const q = await questions.owned(result.createdIds[0], owner.id);
+    await questions.update(q.id, owner.id, {
+      subjectId,
+      content: q.content,
+      options: q.options.map((o) => ({ content: o.content, isCorrect: o.isCorrect })),
+      difficulty: q.difficulty === 'HARD' ? 'EASY' : 'HARD',
+    });
+    expect((await questions.owned(q.id, owner.id)).difficultySource).toBe('MANUAL');
+  });
+  it('denies cross-owner read, edit, suggestion and commit', async () => {
+    const batch = await controller.preview(file([raw]), owner);
+    for (const operation of [
+      () => controller.get(batch.id, other),
+      () => controller.patchRow(batch.id, '1', { excluded: true }, other),
+      () => controller.suggestSubject(batch.id, other),
+      () => controller.suggestDifficulty(batch.id, {}, other),
+      () => controller.commit(batch.id, { subjectId }, other),
+    ])
+      await expect(operation()).rejects.toThrow('Không tìm thấy');
+  });
+  it('skips excluded and erroneous rows, preserves FILE/MANUAL and rejects >10 row numbers', async () => {
+    const batch = await controller.preview(
+      file([
+        { ...raw, id: 'source-file', difficulty: 'EASY' },
+        { ...raw, id: 'source-manual' },
+        { ...raw, correct_answer: '' },
+        { ...raw, id: 'excluded' },
+      ]),
+      owner,
+      subjectId,
+    );
+    await controller.patchRow(
+      batch.id,
+      '2',
+      { ...batch.rows[1].data, difficulty: 'MEDIUM' },
+      owner,
+    );
+    await controller.patchRow(batch.id, '4', { excluded: true }, owner);
+    await expect(
+      controller.suggestDifficulty(
+        batch.id,
+        { rowNumbers: Array.from({ length: 11 }, (_, i) => i + 1) },
+        owner,
+      ),
+    ).rejects.toThrow();
+    const result = await controller.commit(
+      batch.id,
+      { subjectId, acceptAiDifficulty: true },
+      owner,
+    );
+    expect(result).toMatchObject({ imported: 2, rejected: 2 });
+    const rows = await prisma.question.findMany({
+      where: { id: { in: result.createdIds } },
+      orderBy: { externalId: 'asc' },
+    });
+    expect(rows.map((r) => r.difficultySource)).toEqual(['FILE', 'MANUAL']);
+  });
+  it('keeps UNKNOWN when suggestions declined and prevents duplicate commit races', async () => {
+    const batch = await controller.preview(file([{ ...raw, id: 'race' }]), owner);
+    await controller.suggestDifficulty(batch.id, {}, owner);
+    const results = await Promise.allSettled([
+      controller.commit(batch.id, { subjectId, acceptAiDifficulty: false }, owner),
+      controller.commit(batch.id, { subjectId }, owner),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(
+      await prisma.question.findFirst({ where: { source: suffix, externalId: 'race' } }),
+    ).toMatchObject({ difficulty: 'UNKNOWN', difficultySource: null });
+    const repeat = await controller.preview(file([{ ...raw, id: 'race' }]), owner);
+    expect((await controller.commit(repeat.id, { subjectId }, owner)).skipped).toBe(1);
+  });
+  it('enforces expiry and paginates all rows including errors', async () => {
+    const batch = await controller.preview(
+      file(Array.from({ length: 31 }, (_, i) => ({ ...raw, correct_answer: i % 2 ? 0 : '' }))),
+      owner,
+    );
+    expect(batch.rows).toHaveLength(25);
+    expect((await controller.get(batch.id, owner, '2')).rows[0].rowNumber).toBe(26);
+    expect((await controller.get(batch.id, owner, '1', 'ERROR')).rows).toHaveLength(16);
+    await prisma.importBatch.update({
+      where: { id: batch.id },
+      data: { createdAt: new Date(Date.now() - 1800001) },
+    });
+    await expect(controller.patchRow(batch.id, '1', { excluded: true }, owner)).rejects.toThrow(
+      'hết hạn',
+    );
+    await expect(controller.suggestDifficulty(batch.id, {}, owner)).rejects.toThrow('hết hạn');
+    await expect(controller.commit(batch.id, { subjectId }, owner)).rejects.toThrow('hết hạn');
+  });
+});

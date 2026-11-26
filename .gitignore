@@ -1,0 +1,73 @@
+node_modules/
+dist/
+.env
+coverage/
+playwright-report/
+test-results/
+backups/
+uploads/*
+!uploads/.gitkeep
+*.log
+.DS_Store
+
+# Công cụ agent cài cục bộ (skill bên thứ ba, ảnh chưa rõ giấy phép) — không thuộc sản phẩm
+.agents/
+# Config Playwright tạm cho máy cục bộ
+playwright.*-local.config.ts
+
+# Gói Python ml/
+ml/.venv/
+__pycache__/
+.pytest_cache/
+*.egg-info/
+# Bản xuất lớn sinh lại được bằng `python -m examai_ml prepare`; chỉ commit manifest, danh sách loại và file cần người xem
+data/derived/ml/*.jsonl
+!data/derived/ml/rejected.jsonl
+data/derived/eval/**/results.jsonl
+data/derived/examai_colab_bundle.zip
+# Build-info của tsc -b, sinh lại khi build
+*.tsbuildinfo
+# Store pnpm cục bộ (cài bằng store-dir trong thư mục dự án)
+.pnpm-store/
+# Cache npm và bằng chứng quét bảo mật sinh lại được (lớn, có thể chứa phản hồi HTTP); tóm tắt nằm ở docs/security/
+output/npm-cache/
+output/security-*/
+
+# Học liệu chỉ giữ ở máy, không đưa lên GitHub (D131). Ngoại lệ: fixture 5 câu cho test golden.
+data/*
+!data/derived/
+data/derived/*
+!data/derived/eval/
+data/derived/eval/*
+!data/derived/eval/20261113-user-trial/
+data/derived/eval/20261113-user-trial/*
+!data/derived/eval/20261113-user-trial/candidates.json
+
+# Tài liệu quá trình làm việc (giao việc Codex, nhật ký, báo cáo đợt đã xong): chỉ giữ ở máy (D131).
+/agent.md
+/STATUS.md
+docs/CODEX_TASK_*.md
+docs/CODEX_HANDOFF.md
+docs/tasks/
+docs/briefs/
+docs/audit/**/*.md
+docs/qa100/*.md
+docs/security/CLAUDE_RUN_*.md
+docs/ADMIN_UI_REVIEW.md
+docs/EXAM_WIZARD_REPORT.md
+docs/QI_BORDERS_REPORT.md
+docs/QI_DOCX_REPORT.md
+docs/QUESTION_IMPORT_REPORT.md
+docs/TEST_FIXES_20261126_REPORT.md
+docs/STUDENT_REVIEW_IMPLEMENTATION.md
+docs/ANTI_CHEAT_STATUS.md
+docs/SECURITY_COMPLETION_CHECKLIST.md
+docs/AI_MODEL_HANDOFF.md
+docs/HISTORICAL_EXAM_QUALITY.md
+scripts/codex-audit/*.md
+scripts/codex-nightly/*.md
+scripts/codex-qa100/**/*.md
+# Bản chụp skill bên thứ ba, README ghi "không phân phối lại".
+docs/design-refs/
+# Ảnh chụp, bằng chứng test và file sinh ra khi chạy công cụ: chỉ giữ ở máy. Fixture test nằm ở tests/fixtures/.
+output/

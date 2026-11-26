@@ -1,0 +1,728 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  LECTURER
+  STUDENT
+}
+
+enum UserStatus {
+  ACTIVE
+  LOCKED
+}
+
+enum QuestionStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  ARCHIVED
+}
+
+enum Difficulty {
+  UNKNOWN
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum ExamStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+}
+
+enum ExamMode {
+  SYNCHRONOUS
+  ASYNCHRONOUS
+}
+
+enum ExamType {
+  CENTRALIZED
+  CLASS_BASED
+}
+
+enum EnrollmentStatus {
+  ENROLLED
+  WITHDRAWN
+  COMPLETED
+}
+
+enum ExamCandidateStatus {
+  ELIGIBLE
+  REVOKED
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  AUTO_SUBMITTED
+}
+
+enum ProctoringLevel {
+  OFF
+  BASIC
+  STRICT
+}
+
+enum IntegrityReview {
+  NONE
+  CLEARED
+  CONFIRMED
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+enum CandidateStatus {
+  DRAFT
+  ACCEPTED
+  REJECTED
+}
+
+enum ImportStatus {
+  PREVIEWED
+  COMMITTED
+  FAILED
+}
+
+enum DocumentStatus {
+  PENDING
+  READY
+  NEEDS_OCR
+  FAILED
+}
+
+model User {
+  id                     String              @id @default(uuid()) @db.Uuid
+  email                  String              @unique
+  displayName            String
+  passwordHash           String
+  role                   Role
+  status                 UserStatus          @default(ACTIVE)
+  canReviewQuestions     Boolean             @default(false)
+  mustChangePassword     Boolean             @default(false)
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+  sessions               Session[]
+  ownedQuestions         Question[]          @relation("QuestionOwner")
+  reviewedQuestions      Question[]          @relation("QuestionReviewer")
+  lecturedCourseSections CourseSection[]     @relation("CourseSectionLecturer")
+  enrollments            Enrollment[]
+  studentProfile         StudentProfile?
+  examCandidates         ExamCandidate[]
+  exams                  Exam[]              @relation("ExamCreator")
+  authoredExams          Exam[]              @relation("ExamAuthor")
+  attempts               Attempt[]
+  imports                ImportBatch[]
+  auditActions           AuditLog[]
+  aiJobs                 AiGenerationJob[]
+  documents              KnowledgeDocument[]
+  subjectAssignments     LecturerSubject[]
+  notifications          Notification[]
+}
+
+enum NotificationType {
+  EXAM_PUBLISHED
+  EXAM_FROZEN
+  EXAM_UNFROZEN
+  EXAM_REMINDER
+  EXAM_ADMISSION_PAUSED
+  EXAM_ADMISSION_RESUMED
+  EXAM_CLOSED
+  ATTEMPT_RECORDED
+  RESULTS_PUBLISHED
+  PAPER_ASSIGNED
+  PAPER_UNASSIGNED
+  CANDIDATE_REVOKED
+  CANDIDATE_RESTORED
+  QUESTION_REVIEW_REQUESTED
+  QUESTION_APPROVED
+  QUESTION_REJECTED
+  AI_JOB_FINISHED
+}
+
+/// Thông báo trong ứng dụng cho sinh viên và giảng viên. dedupeKey chặn ghi trùng khi một sự kiện chạy lại.
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @db.Uuid
+  type      NotificationType
+  title     String
+  body      String
+  link      String?
+  examId    String?          @db.Uuid
+  dedupeKey String
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exam      Exam?            @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, createdAt, id])
+  @@index([userId, readAt])
+  @@index([examId])
+}
+
+model Session {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model Subject {
+  id                  String            @id @default(uuid()) @db.Uuid
+  code                String            @unique
+  name                String
+  createdAt           DateTime          @default(now())
+  courseSections      CourseSection[]
+  questions           Question[]
+  exams               Exam[]
+  lecturerAssignments LecturerSubject[]
+  topics              SubjectTopic[]
+}
+
+model SubjectTopic {
+  id        String   @id @default(uuid()) @db.Uuid
+  subjectId String   @db.Uuid
+  name      String
+  createdAt DateTime @default(now())
+  subject   Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@unique([subjectId, name])
+}
+
+model LecturerSubject {
+  lecturerId String   @db.Uuid
+  subjectId  String   @db.Uuid
+  assignedAt DateTime @default(now())
+  lecturer   User     @relation(fields: [lecturerId], references: [id], onDelete: Cascade)
+  subject    Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@id([lecturerId, subjectId])
+  @@index([subjectId])
+}
+
+model AdministrativeClass {
+  id        String           @id @default(uuid()) @db.Uuid
+  code      String           @unique
+  name      String
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  students  StudentProfile[]
+}
+
+model StudentProfile {
+  userId                String               @id @db.Uuid
+  studentCode           String?              @unique
+  administrativeClassId String?              @db.Uuid
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+  user                  User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  administrativeClass   AdministrativeClass? @relation(fields: [administrativeClassId], references: [id], onDelete: Restrict)
+
+  @@index([administrativeClassId])
+}
+
+model Semester {
+  id              String          @id @default(uuid()) @db.Uuid
+  code            String          @unique
+  name            String
+  academicYear    String
+  mappingVerified Boolean         @default(true)
+  startsAt        DateTime
+  endsAt          DateTime
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  courseSections  CourseSection[]
+  exams           Exam[]
+}
+
+model CourseSection {
+  id          String       @id @default(uuid()) @db.Uuid
+  subjectId   String       @db.Uuid
+  semesterId  String       @db.Uuid
+  lecturerId  String       @db.Uuid
+  code        String       @unique
+  name        String
+  legacyTerm  String       @map("term")
+  subject     Subject      @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  semester    Semester     @relation(fields: [semesterId], references: [id], onDelete: Restrict)
+  lecturer    User         @relation("CourseSectionLecturer", fields: [lecturerId], references: [id], onDelete: Restrict)
+  enrollments Enrollment[]
+  scopes      ExamScope[]
+
+  @@unique([subjectId, name, legacyTerm])
+  @@index([lecturerId])
+  @@index([subjectId, semesterId])
+  @@map("Class")
+}
+
+model Enrollment {
+  sectionId        String                      @map("classId") @db.Uuid
+  studentId        String                      @db.Uuid
+  status           EnrollmentStatus            @default(ENROLLED)
+  enrolledAt       DateTime                    @default(now()) @map("joinedAt")
+  withdrawnAt      DateTime?
+  section          CourseSection               @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  student          User                        @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  candidateSources CandidateEnrollmentSource[]
+
+  @@id([sectionId, studentId])
+  @@index([studentId, status])
+  @@map("ClassMember")
+}
+
+model Question {
+  difficultySource String?
+  id                String                @id @default(uuid()) @db.Uuid
+  ownerId           String                @db.Uuid
+  subjectId         String                @db.Uuid
+  content           String
+  /// Bản HTML đã lọc (rich text). `content` luôn giữ bản chữ thuần để tìm kiếm, so trùng, AI và báo cáo.
+  contentHtml       String?
+  explanation       String?
+  explanationHtml   String?
+  context           String?
+  difficulty        Difficulty            @default(UNKNOWN)
+  bloomLevel        String?
+  status            QuestionStatus        @default(DRAFT)
+  version           Int                   @default(1)
+  source            String
+  sourceType        String?
+  license           String?
+  externalId        String?
+  reviewedById      String?               @db.Uuid
+  reviewedAt        DateTime?
+  reviewComment     String?
+  /// Kết quả rà soát bằng model cục bộ (scripts/ai-audit-bank.ts): cờ, đáp án model chọn, dấu vân tay nội dung lúc rà. Chỉ là cảnh báo
+  aiAudit           Json?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  owner             User                  @relation("QuestionOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  reviewer          User?                 @relation("QuestionReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  subject           Subject               @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  options           QuestionOption[]
+  examSnapshots     ExamQuestion[]
+  examSelections    ExamSelection[]
+  acceptedCandidate AiGeneratedCandidate?
+
+  @@unique([source, externalId])
+  @@index([subjectId, difficulty, status])
+  @@index([ownerId, status])
+}
+
+model QuestionOption {
+  id            String   @id @default(uuid()) @db.Uuid
+  questionId    String   @db.Uuid
+  content       String
+  contentHtml   String?
+  /// Giữ nguyên vị trí khi xáo phương án (vd. "Tất cả các đáp án trên").
+  fixedPosition Boolean  @default(false)
+  position      Int
+  isCorrect     Boolean  @default(false)
+  question      Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, position])
+}
+
+model ImportBatch {
+  analysis Json?
+  id          String        @id @default(uuid()) @db.Uuid
+  ownerId     String        @db.Uuid
+  status      ImportStatus  @default(PREVIEWED)
+  inputHash   String
+  filePath    String
+  totalCount  Int
+  validCount  Int
+  errorCount  Int
+  payload     Json
+  createdAt   DateTime      @default(now())
+  committedAt DateTime?
+  owner       User          @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  errors      ImportError[]
+
+  @@index([ownerId, createdAt])
+}
+
+model ImportError {
+  id        String      @id @default(uuid()) @db.Uuid
+  batchId   String      @db.Uuid
+  rowNumber Int
+  code      String
+  message   String
+  batch     ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+}
+
+model Exam {
+  id                 String          @id @default(uuid()) @db.Uuid
+  creatorId          String          @db.Uuid
+  /// Giảng viên được Admin giao ra đề cho kỳ thi tập trung; null với kỳ thi theo lớp (người tạo tự ra đề).
+  authorId           String?         @db.Uuid
+  subjectId          String          @db.Uuid
+  semesterId         String?         @db.Uuid
+  type               ExamType?
+  title              String
+  opensAt            DateTime
+  closesAt           DateTime
+  durationSeconds    Int
+  mode               ExamMode        @default(SYNCHRONOUS)
+  maxAttempts        Int             @default(1)
+  frozenAt           DateTime?
+  frozenSecondsTotal Int             @default(0)
+  admissionPaused    Boolean         @default(false)
+  status             ExamStatus      @default(DRAFT)
+  shuffleQuestions   Boolean         @default(true)
+  shuffleOptions     Boolean         @default(true)
+  publishedAt        DateTime?
+  resultsPublishedAt DateTime?
+  showScore          Boolean         @default(false)
+  showAnswers        Boolean         @default(false)
+  showExplanations   Boolean         @default(false)
+  proctoringLevel    ProctoringLevel @default(BASIC)
+  requireFullscreen  Boolean         @default(true)
+  blockCopyPaste     Boolean         @default(true)
+  maxTabSwitches     Int?
+  autoSubmitOnLimit  Boolean         @default(false)
+  awayThresholdSec   Int             @default(15)
+  idleThresholdSec   Int             @default(45)
+  idleNudge          Boolean         @default(true)
+  singleDevice       Boolean         @default(true)
+  allowedCidrs       String[]        @default([])
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  creator            User            @relation("ExamCreator", fields: [creatorId], references: [id], onDelete: Restrict)
+  author             User?           @relation("ExamAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  subject            Subject         @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  semester           Semester?       @relation(fields: [semesterId], references: [id], onDelete: Restrict)
+  rules              ExamRule[]
+  scopes             ExamScope[]
+  candidates         ExamCandidate[]
+  selections         ExamSelection[]
+  questions          ExamQuestion[]
+  attempts           Attempt[]
+  notifications      Notification[]
+
+  @@index([creatorId, status])
+  @@index([authorId, status])
+  @@index([subjectId, semesterId, type])
+}
+
+model ExamSelection {
+  examId     String   @db.Uuid
+  questionId String   @db.Uuid
+  baseOrder  Int
+  weight     Decimal  @db.Decimal(10, 4)
+  /// Câu giảng viên chọn tay: lần chọn tự động phần còn lại giữ nguyên câu ghim
+  pinned     Boolean  @default(false)
+  exam       Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@id([examId, questionId])
+  @@unique([examId, baseOrder])
+}
+
+model ExamRule {
+  id         String     @id @default(uuid()) @db.Uuid
+  examId     String     @db.Uuid
+  difficulty Difficulty
+  count      Int
+  weight     Decimal    @db.Decimal(10, 4)
+  exam       Exam       @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@unique([examId, difficulty])
+}
+
+model ExamScope {
+  examId    String        @db.Uuid
+  sectionId String        @map("classId") @db.Uuid
+  exam      Exam          @relation(fields: [examId], references: [id], onDelete: Cascade)
+  section   CourseSection @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+
+  @@id([examId, sectionId])
+  @@map("ExamAssignment")
+}
+
+model ExamCandidate {
+  id        String                      @id @default(uuid()) @db.Uuid
+  examId    String                      @db.Uuid
+  studentId String                      @db.Uuid
+  status    ExamCandidateStatus         @default(ELIGIBLE)
+  addedAt   DateTime                    @default(now())
+  revokedAt DateTime?
+  reason    String?
+  exam      Exam                        @relation(fields: [examId], references: [id], onDelete: Restrict)
+  student   User                        @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  sources   CandidateEnrollmentSource[]
+
+  @@unique([examId, studentId])
+  @@index([studentId, status])
+}
+
+model CandidateEnrollmentSource {
+  candidateId String        @db.Uuid
+  sectionId   String        @db.Uuid
+  studentId   String        @db.Uuid
+  candidate   ExamCandidate @relation(fields: [candidateId], references: [id], onDelete: Restrict)
+  enrollment  Enrollment    @relation(fields: [sectionId, studentId], references: [sectionId, studentId], onDelete: Restrict)
+
+  @@id([candidateId, sectionId])
+  @@index([sectionId, studentId])
+}
+
+model ExamQuestion {
+  id                      String               @id @default(uuid()) @db.Uuid
+  examId                  String               @db.Uuid
+  originalQuestionId      String               @db.Uuid
+  originalQuestionVersion Int
+  content                 String
+  contentHtml             String?
+  explanation             String?
+  explanationHtml         String?
+  context                 String?
+  difficultySnapshot      Difficulty
+  weight                  Decimal              @db.Decimal(10, 4)
+  baseOrder               Int
+  shuffleOptions          Boolean
+  source                  String
+  license                 String?
+  exam                    Exam                 @relation(fields: [examId], references: [id], onDelete: Restrict)
+  originalQuestion        Question             @relation(fields: [originalQuestionId], references: [id], onDelete: Restrict)
+  options                 ExamQuestionOption[]
+  attemptQuestions        AttemptQuestion[]
+
+  @@unique([examId, originalQuestionId])
+  @@unique([examId, baseOrder])
+}
+
+model ExamQuestionOption {
+  id              String               @id @default(uuid()) @db.Uuid
+  examQuestionId  String               @db.Uuid
+  content         String
+  contentHtml     String?
+  fixedPosition   Boolean              @default(false)
+  position        Int
+  isCorrect       Boolean
+  examQuestion    ExamQuestion         @relation(fields: [examQuestionId], references: [id], onDelete: Restrict)
+  optionOrders    AttemptOptionOrder[]
+  selectedAnswers AttemptAnswer[]
+
+  @@unique([examQuestionId, position])
+}
+
+model Attempt {
+  id               String             @id @default(uuid()) @db.Uuid
+  examId           String             @db.Uuid
+  studentId        String             @db.Uuid
+  attemptNumber    Int                @default(1)
+  status           AttemptStatus      @default(IN_PROGRESS)
+  startedAt        DateTime           @default(now())
+  frozenSecondsTotal Int             @default(0)
+  deadlineAt       DateTime
+  submittedAt      DateTime?
+  correctCount     Int?
+  rawEarnedWeight  Decimal?           @db.Decimal(12, 4)
+  totalWeight      Decimal?           @db.Decimal(12, 4)
+  score            Decimal?           @db.Decimal(5, 2)
+  clientInstanceId String?
+  lastHeartbeatAt  DateTime?
+  startIp          String?
+  startUserAgent   String?
+  leaveCount       Int                @default(0)
+  reviewStatus     IntegrityReview    @default(NONE)
+  reviewNote       String?
+  reviewedById     String?            @db.Uuid
+  reviewedAt       DateTime?
+  exam             Exam               @relation(fields: [examId], references: [id], onDelete: Restrict)
+  student          User               @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  questions        AttemptQuestion[]
+  events           ProctoringEvent[]
+  answerLogs       AttemptAnswerLog[]
+
+  @@unique([examId, studentId, attemptNumber])
+  @@index([examId, studentId, status])
+  @@index([status, deadlineAt])
+}
+
+model AttemptQuestion {
+  id               String               @id @default(uuid()) @db.Uuid
+  attemptId        String               @db.Uuid
+  examQuestionId   String               @db.Uuid
+  displayOrder     Int
+  timeSpentSeconds Int                  @default(0)
+  earnedWeight     Decimal?             @db.Decimal(10, 4)
+  attempt          Attempt              @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  examQuestion     ExamQuestion         @relation(fields: [examQuestionId], references: [id], onDelete: Restrict)
+  optionOrders     AttemptOptionOrder[]
+  answer           AttemptAnswer?
+
+  @@unique([attemptId, examQuestionId])
+  @@unique([attemptId, displayOrder])
+}
+
+model AttemptOptionOrder {
+  attemptQuestionId String             @db.Uuid
+  examOptionId      String             @db.Uuid
+  displayOrder      Int
+  attemptQuestion   AttemptQuestion    @relation(fields: [attemptQuestionId], references: [id], onDelete: Restrict)
+  examOption        ExamQuestionOption @relation(fields: [examOptionId], references: [id], onDelete: Restrict)
+
+  @@id([attemptQuestionId, examOptionId])
+  @@unique([attemptQuestionId, displayOrder])
+}
+
+model AttemptAnswer {
+  attemptQuestionId    String              @id @db.Uuid
+  selectedExamOptionId String?             @db.Uuid
+  revision             Int                 @default(0)
+  flagged              Boolean             @default(false)
+  savedAt              DateTime            @updatedAt
+  attemptQuestion      AttemptQuestion     @relation(fields: [attemptQuestionId], references: [id], onDelete: Restrict)
+  selectedExamOption   ExamQuestionOption? @relation(fields: [selectedExamOptionId], references: [id], onDelete: Restrict)
+}
+
+model ProctoringEvent {
+  id            String   @id @default(uuid()) @db.Uuid
+  attemptId     String   @db.Uuid
+  clientEventId String
+  type          String
+  clientTime    DateTime
+  receivedAt    DateTime @default(now())
+  metadata      Json?
+  severity      String   @default("LOW")
+  source        String   @default("client")
+  ip            String?
+  userAgent     String?
+  attempt       Attempt  @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+
+  @@unique([attemptId, clientEventId])
+  @@index([attemptId, receivedAt])
+  @@index([attemptId, type])
+}
+
+/// Lịch sử mỗi lần lưu đáp án (AttemptAnswer chỉ giữ trạng thái cuối) để phân tích hành vi làm bài.
+model AttemptAnswerLog {
+  id                   String   @id @default(uuid()) @db.Uuid
+  attemptId            String   @db.Uuid
+  attemptQuestionId    String   @db.Uuid
+  selectedExamOptionId String?  @db.Uuid
+  revision             Int
+  savedAt              DateTime @default(now())
+  ip                   String?
+  attempt              Attempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@index([attemptId, savedAt])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @db.Uuid
+  action     String
+  entityType String
+  entityId   String?
+  diff       Json?
+  requestId  String?
+  createdAt  DateTime @default(now())
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+}
+
+model AiGenerationJob {
+  id                  String                 @id @default(uuid()) @db.Uuid
+  ownerId             String                 @db.Uuid
+  status              JobStatus              @default(PENDING)
+  provider            String
+  model               String?
+  requestedSubjectId  String                 @db.Uuid
+  requestedDifficulty Difficulty
+  requestedCount      Int
+  /// THOROUGH: kiểm từng phương án sai; FAST: chỉ tự kiểm đáp án, ít lượt thử (~1,7 lần nhanh hơn, giảng viên soát kỹ hơn)
+  quality             String                 @default("THOROUGH")
+  errorCode           String?
+  attemptCount        Int                    @default(0)
+  leaseUntil          DateTime?
+  /// Tổng token mọi lần gọi provider (0 nếu endpoint không trả usage)
+  promptTokens        Int                    @default(0)
+  completionTokens    Int                    @default(0)
+  /// Thống kê lượt chạy: số lần gọi, số câu hợp lệ, lỗi theo mã, thời gian; không chứa học liệu
+  stats               Json?
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+  owner               User                   @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  documents           AiJobDocument[]
+  candidates          AiGeneratedCandidate[]
+
+  @@index([status, leaseUntil])
+}
+
+model KnowledgeDocument {
+  id             String           @id @default(uuid()) @db.Uuid
+  ownerId        String           @db.Uuid
+  sourceName     String
+  license        String?
+  permissionNote String?
+  contentHash    String
+  storagePath    String
+  status         DocumentStatus   @default(PENDING)
+  createdAt      DateTime         @default(now())
+  owner          User             @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  chunks         KnowledgeChunk[]
+  jobs           AiJobDocument[]
+
+  @@unique([ownerId, contentHash])
+}
+
+model KnowledgeChunk {
+  id         String            @id @default(uuid()) @db.Uuid
+  documentId String            @db.Uuid
+  page       Int
+  ordinal    Int
+  text       String
+  metadata   Json?
+  document   KnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, page, ordinal])
+}
+
+model AiJobDocument {
+  jobId      String            @db.Uuid
+  documentId String            @db.Uuid
+  job        AiGenerationJob   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  document   KnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Restrict)
+
+  @@id([jobId, documentId])
+}
+
+model AiGeneratedCandidate {
+  id                 String          @id @default(uuid()) @db.Uuid
+  jobId              String          @db.Uuid
+  payload            Json
+  validationErrors   Json?
+  status             CandidateStatus @default(DRAFT)
+  acceptedQuestionId String?         @unique @db.Uuid
+  /// Vị trí câu trong job (0..requestedCount-1); unique để job bị nhận lại không sinh trùng
+  slot               Int?
+  /// provider, model, số lần thử, token, kết quả tự kiểm
+  generationMeta     Json?
+  createdAt          DateTime        @default(now())
+  job                AiGenerationJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  acceptedQuestion   Question?       @relation(fields: [acceptedQuestionId], references: [id], onDelete: SetNull)
+
+  @@unique([jobId, slot])
+}

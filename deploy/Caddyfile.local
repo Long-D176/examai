@@ -1,0 +1,10 @@
+# Chỉ staging local: Java (ZAP) không gửi SNI cho tên không có dấu chấm như "localhost".
+{
+  default_sni localhost
+}
+
+localhost {
+  tls internal
+  header Strict-Transport-Security "max-age=31536000"
+  reverse_proxy web:80
+}

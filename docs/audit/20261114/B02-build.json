@@ -1,0 +1,12 @@
+{
+  "name": "B02-build",
+  "command": "pnpm build",
+  "database": "examai_audit_test",
+  "started": "2026-11-14T09:55:02.053Z",
+  "seconds": 31.4,
+  "exitCode": 0,
+  "summary": [
+    "apps/web build: ✓ 1915 modules transformed.",
+    "apps/web build: ✓ built in 11.34s"
+  ]
+}

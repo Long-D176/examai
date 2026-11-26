@@ -1,0 +1,391 @@
+/* ==========================================================================
+   Hệ thống chuyển động ExamAI
+   Dựa trên bộ token của transitions.dev (Jakub Antalik): một đường cong chủ đạo
+   "smooth out", mở chậm hơn đóng, kết hợp scale nhỏ + blur nhẹ + opacity.
+   File này nạp sau cùng nên ghi đè các transition rải rác trong styles.css /
+   theme-refresh.css. Mọi thứ tắt khi người dùng bật prefers-reduced-motion.
+   ========================================================================== */
+
+:root {
+  /* Đường cong */
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);   /* đường cong chủ đạo */
+  --ease-bounce: cubic-bezier(0.34, 1.36, 0.64, 1); /* nảy nhẹ: badge, toggle */
+  --ease-close: cubic-bezier(0.4, 0, 0.2, 1);       /* đóng, thoát */
+  --ease-swap: ease-in-out;                         /* đổi icon / chữ */
+  /* Giữ biến cũ nhưng trỏ về đường cong mới để mọi var(--ease) đồng bộ */
+  --ease: var(--ease-smooth);
+
+  /* Thời lượng */
+  --dur-micro: 80ms;
+  --dur-quick: 150ms;
+  --dur-fast: 250ms;
+  --dur-medium: 350ms;
+  --dur-slow: 400ms;
+  --dur-xslow: 500ms;
+  --stagger: 40ms;
+
+  /* Khoảng dịch, scale, blur */
+  --move-xs: 4px;
+  --move-sm: 8px;
+  --move-md: 12px;
+  --move-lg: 16px;
+  --scale-modal: 0.96;
+  --scale-pop: 0.97;
+  --scale-press: 0.97;
+  --blur-sm: 2px;
+  --blur-md: 3px;
+}
+
+/* --------------------------------------------------------------------------
+   1. Phản hồi tương tác cơ bản: nút, liên kết, ô nhập
+   -------------------------------------------------------------------------- */
+button,
+a {
+  transition:
+    background-color var(--dur-quick) var(--ease-smooth),
+    background var(--dur-quick) var(--ease-smooth),
+    border-color var(--dur-quick) var(--ease-smooth),
+    color var(--dur-quick) var(--ease-smooth),
+    box-shadow var(--dur-fast) var(--ease-smooth),
+    opacity var(--dur-quick) var(--ease-smooth),
+    transform var(--dur-fast) var(--ease-smooth);
+}
+/* Nhấn: co nhanh, nhả: trở về theo smooth-out */
+button:not(:disabled):active,
+a:active,
+.button:not(:disabled):active,
+.icon-button:not(:disabled):active {
+  transform: scale(var(--scale-press));
+  transition-duration: var(--dur-micro);
+}
+
+input,
+select,
+textarea {
+  transition:
+    border-color var(--dur-quick) var(--ease-smooth),
+    box-shadow var(--dur-fast) var(--ease-smooth),
+    background-color var(--dur-quick) var(--ease-smooth);
+}
+
+/* Bảng và danh sách: hover hàng mượt */
+.admin-table tbody tr,
+.exam-management-table tbody tr,
+.task-list a,
+a.admin-metric {
+  transition:
+    background-color var(--dur-quick) var(--ease-smooth),
+    border-color var(--dur-quick) var(--ease-smooth),
+    box-shadow var(--dur-fast) var(--ease-smooth),
+    transform var(--dur-fast) var(--ease-smooth);
+}
+
+/* Thẻ nổi lên khi hover (giữ hướng thiết kế cũ, đổi đường cong) */
+.stat-grid article,
+.admin-metric,
+.student-exam-card,
+.composer-subject-card {
+  transition:
+    transform var(--dur-medium) var(--ease-smooth),
+    box-shadow var(--dur-medium) var(--ease-smooth),
+    border-color var(--dur-quick) var(--ease-smooth);
+}
+
+/* Mũi tên trong liên kết chạy theo hover */
+.admin-text-link svg,
+.composer-back svg,
+.composer-subject-go {
+  transition:
+    transform var(--dur-medium) var(--ease-smooth),
+    color var(--dur-quick) var(--ease-smooth);
+}
+
+/* --------------------------------------------------------------------------
+   2. Chuyển trang (Page side-by-side): useReplayAnimation gắn .route-enter lên
+   .content mỗi khi đường dẫn đổi; sidebar đứng yên, nội dung trồi lên + bỏ mờ.
+   -------------------------------------------------------------------------- */
+.content.route-enter {
+  animation: t-route-in var(--dur-fast) var(--ease-smooth) backwards;
+}
+@keyframes t-route-in {
+  from { opacity: 0; transform: translateY(var(--move-sm)); filter: blur(var(--blur-md)); }
+}
+
+/* --------------------------------------------------------------------------
+   3. Nội dung xuất hiện (Texts reveal): hero, panel, thẻ số liệu có stagger
+   Chỉ chạy khi phần tử được gắn vào DOM, không chạy lại khi lọc dữ liệu.
+   -------------------------------------------------------------------------- */
+@keyframes t-reveal {
+  from { opacity: 0; transform: translateY(var(--move-md)); filter: blur(var(--blur-md)); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes t-fade-up {
+  from { opacity: 0; transform: translateY(var(--move-sm)); filter: blur(var(--blur-sm)); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+
+[data-enter],
+.page-intro {
+  animation: t-reveal var(--dur-xslow) var(--ease-smooth) backwards;
+}
+.content > .panel,
+.content > section,
+.content > main > .panel,
+.dashboard-grid > *,
+.collapsible-section {
+  animation: t-fade-up var(--dur-slow) var(--ease-smooth) backwards;
+}
+/* Thẻ số liệu: lần lượt từng thẻ */
+.stat-grid > *,
+.admin-metrics > *,
+.skeleton-row > * {
+  animation: t-fade-up var(--dur-slow) var(--ease-smooth) backwards;
+}
+:is(.stat-grid, .admin-metrics) > :nth-child(1) { animation-delay: calc(var(--stagger) * 1); }
+:is(.stat-grid, .admin-metrics) > :nth-child(2) { animation-delay: calc(var(--stagger) * 2); }
+:is(.stat-grid, .admin-metrics) > :nth-child(3) { animation-delay: calc(var(--stagger) * 3); }
+:is(.stat-grid, .admin-metrics) > :nth-child(4) { animation-delay: calc(var(--stagger) * 4); }
+:is(.stat-grid, .admin-metrics) > :nth-child(5) { animation-delay: calc(var(--stagger) * 5); }
+:is(.stat-grid, .admin-metrics) > :nth-child(n + 6) { animation-delay: calc(var(--stagger) * 6); }
+
+/* --------------------------------------------------------------------------
+   4. Skeleton: nhịp thở đều thay cho shimmer giật; nội dung thật hiện ra mờ dần
+   -------------------------------------------------------------------------- */
+.skeleton-block {
+  animation: t-skeleton-pulse 1000ms ease-in-out infinite alternate;
+  background: #ececee;
+}
+[data-theme='dark'] .skeleton-block { background: #26272c; }
+@keyframes t-skeleton-pulse {
+  from { opacity: 1; }
+  to { opacity: 0.55; }
+}
+.skeleton-row > .skeleton-block:nth-child(2) { animation-delay: 120ms; }
+.skeleton-row > .skeleton-block:nth-child(3) { animation-delay: 240ms; }
+.skeleton-row > .skeleton-block:nth-child(4) { animation-delay: 360ms; }
+.table-skeleton > .skeleton-block:nth-child(2) { animation-delay: 120ms; }
+.table-skeleton > .skeleton-block:nth-child(3) { animation-delay: 240ms; }
+.table-skeleton > .skeleton-block:nth-child(4) { animation-delay: 360ms; }
+
+/* Bảng dữ liệu thay skeleton: hiện mờ dần, không dịch để tránh nhảy layout */
+.table-wrap,
+.admin-table,
+.exam-management-table {
+  animation: t-skeleton-reveal var(--dur-slow) var(--ease-swap) backwards;
+}
+@keyframes t-skeleton-reveal {
+  from { opacity: 0; filter: blur(var(--blur-sm)); }
+  to { opacity: 1; filter: none; }
+}
+
+/* --------------------------------------------------------------------------
+   5. Modal (React): backdrop mờ dần, hộp scale 0.96 → 1. Đóng nhanh hơn mở.
+   Lớp .is-closing do hook useExitTransition gắn trước khi gỡ khỏi DOM.
+   -------------------------------------------------------------------------- */
+.modal-backdrop {
+  animation: t-backdrop-in var(--dur-fast) var(--ease-smooth) backwards;
+}
+.modal-backdrop > .modal {
+  transform-origin: center;
+  animation: t-modal-in var(--dur-fast) var(--ease-smooth) backwards;
+  will-change: transform, opacity;
+}
+.modal-backdrop.is-closing {
+  pointer-events: none;
+  animation: t-backdrop-out var(--dur-quick) var(--ease-close) forwards;
+}
+.modal-backdrop.is-closing > .modal {
+  animation: t-modal-out var(--dur-quick) var(--ease-close) forwards;
+}
+@keyframes t-backdrop-in { from { opacity: 0; } }
+@keyframes t-backdrop-out { to { opacity: 0; } }
+@keyframes t-modal-in {
+  from { opacity: 0; transform: scale(var(--scale-modal)); filter: blur(var(--blur-sm)); }
+}
+@keyframes t-modal-out {
+  to { opacity: 0; transform: scale(var(--scale-modal)); filter: blur(var(--blur-sm)); }
+}
+
+/* Hộp đăng nhập (Login) */
+.login-dialog-backdrop { animation: t-backdrop-in var(--dur-fast) var(--ease-smooth) backwards; }
+.login-dialog { animation: t-modal-in var(--dur-fast) var(--ease-smooth) backwards; }
+
+/* --------------------------------------------------------------------------
+   6. Thông báo (Toast open/close) và Notice
+   -------------------------------------------------------------------------- */
+.notice {
+  animation: t-toast-in var(--dur-medium) var(--ease-smooth) backwards;
+}
+@keyframes t-toast-in {
+  from { opacity: 0; transform: translateY(calc(var(--move-sm) * -1)) scale(var(--scale-pop)); filter: blur(var(--blur-sm)); }
+}
+.composer-toast {
+  animation: t-toast-center-in var(--dur-medium) var(--ease-smooth) both;
+}
+@keyframes t-toast-center-in {
+  from { opacity: 0; transform: translate(-50%, calc(var(--move-lg) * -1)) scale(var(--scale-pop)); filter: blur(var(--blur-sm)); }
+  to { opacity: 1; transform: translate(-50%, 0); filter: none; }
+}
+
+/* --------------------------------------------------------------------------
+   7. Accordion / collapsible / details: chevron xoay mượt, nội dung trồi lên
+   -------------------------------------------------------------------------- */
+.collapsible-section .chevron,
+.admin-nav-chevron {
+  transition: transform var(--dur-fast) var(--ease-smooth);
+}
+.collapsible-section > [role='region']:not([hidden]),
+.admin-nav-children,
+details[open] > :not(summary) {
+  animation: t-fade-up var(--dur-fast) var(--ease-smooth) backwards;
+}
+.admin-nav-children > * { animation: t-fade-up var(--dur-fast) var(--ease-smooth) backwards; }
+.admin-nav-children > :nth-child(2) { animation-delay: calc(var(--stagger) * 1); }
+.admin-nav-children > :nth-child(3) { animation-delay: calc(var(--stagger) * 2); }
+.admin-nav-children > :nth-child(4) { animation-delay: calc(var(--stagger) * 3); }
+details > summary { cursor: pointer; }
+details > summary::marker { transition: color var(--dur-quick) var(--ease-smooth); }
+
+/* --------------------------------------------------------------------------
+   8. Tabs: trạng thái chọn chuyển mượt; nội dung tab mới mờ dần vào
+   -------------------------------------------------------------------------- */
+:is(.admin-tabs, .profile-tabs, .exam-setup-tabs, .integrity-tabs, [role='tablist']) :is(button, a) {
+  transition:
+    color var(--dur-fast) var(--ease-smooth),
+    background-color var(--dur-fast) var(--ease-smooth),
+    border-color var(--dur-fast) var(--ease-smooth),
+    box-shadow var(--dur-fast) var(--ease-smooth),
+    transform var(--dur-fast) var(--ease-smooth);
+}
+[role='tabpanel'] {
+  animation: t-fade-up var(--dur-fast) var(--ease-smooth) backwards;
+}
+
+/* --------------------------------------------------------------------------
+   9. Sidebar ngăn kéo (mobile) và lớp phủ
+   -------------------------------------------------------------------------- */
+.sidebar,
+.admin-shell .sidebar {
+  transition: transform var(--dur-slow) var(--ease-smooth), box-shadow var(--dur-slow) var(--ease-smooth);
+}
+.drawer-scrim,
+.admin-shell .drawer-scrim {
+  animation: t-backdrop-in var(--dur-fast) var(--ease-smooth) backwards;
+}
+/* Ngăn kéo đóng nằm ngoài màn hình (transform) vẫn nhận Tab và trình đọc màn hình, còn trùng nút đổi theme với
+   header di động. Ẩn hẳn khi đóng: visibility đổi sau khi trượt ra xong, mở thì hiện ngay rồi mới trượt vào. */
+@media (max-width: 800px) {
+  .sidebar:not(.open) {
+    visibility: hidden;
+    transition: transform var(--dur-slow) var(--ease-smooth), box-shadow var(--dur-slow) var(--ease-smooth), visibility 0s linear var(--dur-slow);
+  }
+}
+@media (max-width: 1100px) {
+  .admin-shell .sidebar:not(.open) {
+    visibility: hidden;
+    transition: transform var(--dur-slow) var(--ease-smooth), box-shadow var(--dur-slow) var(--ease-smooth), visibility 0s linear var(--dur-slow);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   10. Đổi icon (Icon swap): nút sáng/tối
+   -------------------------------------------------------------------------- */
+.theme-toggle svg {
+  animation: t-icon-swap var(--dur-fast) var(--ease-swap) backwards;
+}
+@keyframes t-icon-swap {
+  from { opacity: 0; transform: scale(0.25) rotate(-45deg); filter: blur(var(--blur-sm)); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+
+/* --------------------------------------------------------------------------
+   11. Thanh tiến trình và biểu đồ cột
+   -------------------------------------------------------------------------- */
+progress::-webkit-progress-value { transition: width var(--dur-slow) var(--ease-smooth); }
+.exam-action-progress progress::-webkit-progress-value { transition: width var(--dur-slow) var(--ease-smooth); }
+
+/* --------------------------------------------------------------------------
+   12. Tôn trọng người dùng giảm chuyển động
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   13. Sidebar: khối nền trượt theo mục đang chọn (Tabs sliding)
+   NavIndicator trong Shell.tsx đặt --ind-x/y/w/h theo liên kết .active.
+   -------------------------------------------------------------------------- */
+.sidebar nav.has-indicator { position: relative; isolation: isolate; }
+.nav-indicator {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: var(--ind-w, 0);
+  height: var(--ind-h, 0);
+  transform: translate(var(--ind-x, 0), var(--ind-y, 0));
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(90, 130, 255, 0.26), rgba(90, 130, 255, 0.08));
+  box-shadow: inset 0 0 0 1px rgba(140, 170, 255, 0.18);
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform;
+}
+.nav-indicator[data-ready='true'] {
+  transition:
+    transform var(--dur-medium) var(--ease-smooth),
+    width var(--dur-medium) var(--ease-smooth),
+    height var(--dur-medium) var(--ease-smooth),
+    background var(--dur-fast) var(--ease-smooth),
+    box-shadow var(--dur-fast) var(--ease-smooth),
+    opacity var(--dur-fast) var(--ease-smooth);
+}
+.nav-indicator[data-visible='true'] { opacity: 1; }
+.nav-indicator[data-child='true'] { background: rgba(90, 130, 255, 0.14); box-shadow: none; }
+/* Vạch phát sáng bên trái đi cùng khối nền */
+.nav-indicator::before {
+  content: '';
+  position: absolute;
+  left: -0.85rem;
+  top: 22%;
+  bottom: 22%;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: #7d9dff;
+  box-shadow: 0 0 12px rgba(125, 157, 255, 0.8);
+  transition: left var(--dur-medium) var(--ease-smooth);
+}
+.nav-indicator[data-child='true']::before { left: -0.55rem; }
+
+/* Khi có khối trượt, liên kết active không tự vẽ nền/vạch nữa, chỉ đổi màu chữ */
+.sidebar nav.has-indicator a.active,
+[data-theme='dark'] .sidebar nav.has-indicator a.active,
+.sidebar nav.has-indicator .admin-nav-children a.active {
+  background: transparent;
+  box-shadow: none;
+}
+.sidebar nav.has-indicator a.active::before { content: none; }
+.sidebar nav.has-indicator a {
+  transition:
+    color var(--dur-fast) var(--ease-smooth),
+    background-color var(--dur-quick) var(--ease-smooth),
+    transform var(--dur-fast) var(--ease-smooth);
+}
+.sidebar nav.has-indicator a svg { transition: color var(--dur-fast) var(--ease-smooth); }
+
+/* Icon của mục vừa chọn nảy nhẹ */
+.sidebar nav a.active svg {
+  animation: t-nav-icon-pop var(--dur-xslow) var(--ease-bounce) backwards;
+}
+@keyframes t-nav-icon-pop {
+  0% { transform: scale(0.7); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-indicator { transition: none !important; }
+}

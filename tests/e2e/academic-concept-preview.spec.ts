@@ -1,0 +1,54 @@
+import { expect, test } from '@playwright/test';
+
+test('admin subjects and course sections preview without data mutation', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await page.getByLabel('Email').fill('admin@examai.local');
+  await page.locator('#login-password').fill('Demo123!');
+  await page.getByRole('button', { name: 'Tiếp tục' }).click();
+  await page.locator('.app-shell').waitFor();
+  await page.goto('/admin/subjects');
+  await expect(page.getByRole('heading', { name: 'Môn học', exact: true, level: 2 })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Thông tin' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/screenshots/concept-v2-subjects-1440.png', fullPage: true });
+  await page.setViewportSize({ width: 900, height: 900 });
+  await page.reload();
+  await expect(page.getByRole('tab', { name: 'Thông tin' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/screenshots/concept-v2-subjects-900.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const subjectLink = page.getByRole('link', { name: 'Xem các lớp của môn này' });
+  await subjectLink.click();
+  await expect(page).toHaveURL(/\/admin\/course-sections\?subjectId=/);
+  await expect(page.getByRole('heading', { name: 'Lớp học phần', exact: true })).toBeVisible();
+  await expect(page.locator('.course-table')).toBeVisible();
+  await page.screenshot({ path: 'test-results/screenshots/concept-v2-sections-1440.png', fullPage: true });
+  await page.getByRole('button', { name: 'Chuyển sang giao diện tối' }).click();
+  await page.screenshot({ path: 'test-results/screenshots/concept-v2-sections-dark-1440.png', fullPage: true });
+  await page.getByRole('button', { name: 'Chuyển sang giao diện sáng' }).click();
+  await page.setViewportSize({ width: 900, height: 900 });
+  await page.screenshot({ path: 'test-results/screenshots/concept-v2-sections-900.png', fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: 'test-results/screenshots/concept-v2-sections-390.png', fullPage: true });
+  await page.goto('/admin/course-sections');
+  await expect(page.locator('.course-table')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Xem chi tiết' }).first()).toBeVisible();
+  await page.getByPlaceholder('Tìm mã hoặc tên lớp').fill('NO-SUCH-SECTION-999');
+  await expect(page).toHaveURL(/search=NO-SUCH-SECTION-999/);
+  await expect(page.getByText('Không có lớp phù hợp bộ lọc.')).toBeVisible();
+  await page.getByRole('button', { name: 'Xóa lọc' }).first().click();
+  await expect(page.getByRole('link', { name: 'Xem chi tiết' }).first()).toBeVisible();
+  const detail = page.getByRole('link', { name: 'Xem chi tiết' }).first();
+  if (await detail.count()) {
+    await detail.click();
+    await expect(page).toHaveURL(/\/admin\/course-sections\/[^/?]+/);
+    await expect(page.getByRole('tab', { name: 'Đăng ký học' })).toBeVisible();
+    await page.getByRole('button', { name: 'Chỉnh sửa' }).click();
+    await expect(page.getByRole('dialog', { name: 'Chỉnh sửa lớp học phần' })).toBeVisible();
+    await page.getByRole('button', { name: 'Hủy' }).click();
+    await page.getByRole('tab', { name: 'Đăng ký học' }).click();
+    await expect(page.getByRole('button', { name: 'Thêm sinh viên' })).toBeVisible();
+    await page.getByRole('tab', { name: 'Thông tin' }).click();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.screenshot({ path: 'test-results/screenshots/concept-v2-section-detail-1440.png', fullPage: true });
+  }
+});

@@ -1,0 +1,31 @@
+[
+  {
+    "name": "responsive admin-dashboard 1440 light",
+    "status": "đã chạy và đạt"
+  },
+  {
+    "name": "responsive admin-dashboard 1440 dark",
+    "status": "đã chạy và đạt"
+  },
+  {
+    "name": "responsive admin-dashboard 768 light",
+    "status": "đã chạy và đạt"
+  },
+  {
+    "name": "responsive admin-dashboard 768 dark",
+    "status": "đã chạy và đạt"
+  },
+  {
+    "name": "responsive admin-dashboard 375 light",
+    "status": "đã chạy và đạt"
+  },
+  {
+    "name": "responsive admin-dashboard 375 dark",
+    "status": "đã chạy và đạt"
+  },
+  {
+    "name": "C1 auth và 4 tài khoản F-037/F-092",
+    "status": "đã chạy và đạt",
+    "seconds": 6.362
+  }
+]

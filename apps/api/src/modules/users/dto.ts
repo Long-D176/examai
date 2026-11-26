@@ -1,0 +1,51 @@
+import { Role, UserStatus } from '@prisma/client';
+import {
+  ArrayNotEmpty,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsEmail,
+  IsEnum,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MinLength,
+  MaxLength,
+} from 'class-validator';
+
+export class CreateUserDto {
+  @IsEmail() email!: string;
+  @IsString() @MinLength(2) @MaxLength(120) displayName!: string;
+  @IsString() @MinLength(8) password!: string;
+  @IsEnum(Role) role!: Role;
+  /** Chỉ áp dụng cho STUDENT: tạo hồ sơ sinh viên cùng lúc với tài khoản. */
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(50) studentCode?: string;
+  @IsOptional() @IsUUID() administrativeClassId?: string;
+}
+
+export class UpdateUserDto {
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(120) displayName?: string;
+  @IsOptional() @IsEnum(UserStatus) status?: UserStatus;
+  @IsOptional() @IsBoolean() canReviewQuestions?: boolean;
+}
+
+/** @deprecated Xếp lớp học phần thực hiện tại trang Lớp học phần; giữ cho client cũ. */
+export class SetUserClassesDto {
+  @IsArray() @ArrayUnique() @IsUUID('4', { each: true }) classIds!: string[];
+  /** Admin đã xem cảnh báo học trùng môn trong cùng học kỳ và vẫn muốn lưu. */
+  @IsOptional() @IsBoolean() confirmConflicts?: boolean;
+}
+
+export class ResetPasswordDto {
+  @IsString() @MinLength(1) currentPassword!: string;
+  @IsString() @MinLength(8) newPassword!: string;
+}
+
+export class SetLecturerSubjectsDto {
+  @IsArray() @ArrayUnique() @IsUUID('4', { each: true }) subjectIds!: string[];
+}
+
+/** Chuyển các lớp học phần sang giảng viên này phụ trách (mỗi lớp luôn có đúng một giảng viên). */
+export class AssignLecturerSectionsDto {
+  @IsArray() @ArrayNotEmpty() @ArrayUnique() @IsUUID('4', { each: true }) sectionIds!: string[];
+}

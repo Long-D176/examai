@@ -1,0 +1,9 @@
+services:
+  api:
+    image: ${IMAGE_PREFIX:?Cần IMAGE_PREFIX}/api:${IMAGE_TAG:?Cần IMAGE_TAG}
+  migrate:
+    image: ${IMAGE_PREFIX:?Cần IMAGE_PREFIX}/api:${IMAGE_TAG:?Cần IMAGE_TAG}
+  worker:
+    image: ${IMAGE_PREFIX:?Cần IMAGE_PREFIX}/worker:${IMAGE_TAG:?Cần IMAGE_TAG}
+  web:
+    image: ${IMAGE_PREFIX:?Cần IMAGE_PREFIX}/web:${IMAGE_TAG:?Cần IMAGE_TAG}

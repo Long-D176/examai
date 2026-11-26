@@ -1,0 +1,37 @@
+# nosemgrep: package_managers.pnpm.pnpm-block-exotic-sub-dependencies.pnpm-block-exotic-sub-dependencies, package_managers.pnpm.pnpm-trust-policy.pnpm-trust-policy -- pnpm 10.17.1 chưa hỗ trợ hai tùy chọn; D128, không giả hiệu lực.
+packages:
+  - apps/*
+  - packages/*
+
+# pnpm 10.17.1 hỗ trợ từ 10.16; chờ 24 giờ trước khi nhận bản phát hành mới.
+# Chọn 1 ngày thay vì 7 ngày semgrep gợi ý để bản vá bảo mật không bị chậm một tuần (Claude, 2026-11-26).
+minimumReleaseAge: 1440 # nosemgrep: package_managers.pnpm.pnpm-missing-minimum-release-age.pnpm-minimum-release-age
+# trustPolicy (10.21) và blockExoticSubdeps (10.26) chưa được 10.17.1 hỗ trợ.
+# Không khai báo tùy chọn vô hiệu hoặc nâng pnpm trong vòng này.
+
+allowBuilds:
+  '@nestjs/core': true
+  '@prisma/client': true
+  '@prisma/engines': true
+  '@scarf/scarf': true
+  argon2: true
+  esbuild: true
+  prisma: true
+
+onlyBuiltDependencies:
+  - '@prisma/client'
+  - '@prisma/engines'
+  - argon2
+  - esbuild
+  - prisma
+
+# Bản vá advisory cho dependency gián tiếp (pnpm audit --prod). Gỡ khi gói cha tự nâng.
+overrides:
+  body-parser@>=2.0.0 <2.4.0: 2.4.0
+  qs@>=6.7.0 <6.16.1: 6.17.1
+  source-map-js@>=1.0.0 <1.2.2: 1.2.2
+  # Chỉ dùng trong @prisma/config (CLI đọc cấu hình); đã chạy lại generate/migrate sau khi nâng.
+  deepmerge-ts@<8.0.0: 8.0.2
+  effect: 3.22.1
+  minimatch@9.0.9: 11.0.1
+  uuid@8.3.2: 11.1.1

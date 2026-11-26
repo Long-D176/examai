@@ -1,0 +1,1 @@
+ALTER TABLE "Exam" ADD COLUMN "admissionPaused" BOOLEAN NOT NULL DEFAULT false;

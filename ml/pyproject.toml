@@ -1,0 +1,25 @@
+[project]
+name = "examai-ml"
+version = "0.1.0"
+description = "Chuẩn bị dữ liệu, prompt, kiểm tra đầu ra và bộ đo cho AI sinh câu hỏi ExamAI"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.scripts]
+examai-ml = "examai_ml.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["examai_ml"]
+
+[tool.setuptools.package-data]
+examai_ml = ["prompt_spec.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

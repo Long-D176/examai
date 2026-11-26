@@ -1,0 +1,312 @@
+import { NotificationBell } from './NotificationBell';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { BarChart3, BookOpen, ChevronRight, ClipboardCheck, FileQuestion, History, Home, LogOut, Menu, ScrollText, School, Sparkles, UserRound, Users, X } from 'lucide-react';
+import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { ThemeToggle } from './ThemeToggle';
+import { useReplayAnimation } from './hooks';
+import { api, setCsrfToken } from './api';
+import { roleLabel } from './format';
+import { Profile } from './pages/account';
+import { AiQuestions } from './pages/lecturer/AiQuestions';
+import { Classes } from './pages/lecturer/Classes';
+import { ExamDetail } from './pages/lecturer/ExamDetail';
+import { Exams } from './pages/lecturer/Exams';
+import { LecturerDashboard } from './pages/lecturer/LecturerDashboard';
+import { QuestionBank } from './pages/lecturer/QuestionBank';
+import { LecturerReports } from './pages/lecturer/LecturerReports';
+import { Reports } from './pages/lecturer/Reports';
+import { AttemptRoom } from './pages/student/AttemptRoom';
+import { MyCourseSections } from './pages/student/MyCourseSections';
+import { StudentExams, StudentHistory, StudentPreflight } from './pages/student/StudentExams';
+import type { User } from './types';
+import { Avatar, Brand, Notice, PageLoading } from './ui';
+
+// Trang chỉ dành cho Admin được tách chunk riêng: sinh viên và giảng viên không phải tải mã quản trị.
+// Trình soạn câu hỏi kéo theo TipTap/ProseMirror (~300 kB): chỉ tải khi giảng viên mở trang soạn.
+const QuestionComposer = lazy(() => import('./pages/lecturer/QuestionComposer').then((m) => ({ default: m.QuestionComposer })));
+export const AdminDashboard = lazy(() => import('./AdminPages').then((m) => ({ default: m.AdminDashboard })));
+
+export const AdminUsers = lazy(() => import('./AdminPages').then((m) => ({ default: m.AdminUsers })));
+
+export const AdminSemesters = lazy(() => import('./AdminCatalogPages').then((m) => ({ default: m.AdminSemesters })));
+
+export const AdminSubjects = lazy(() => import('./AdminCatalogPages').then((m) => ({ default: m.AdminSubjects })));
+
+export const AdminAdministrativeClasses = lazy(() => import('./AdminCatalogPages').then((m) => ({ default: m.AdminAdministrativeClasses })));
+
+export const AdminAuditLogs = lazy(() => import('./AdminPages').then((m) => ({ default: m.AdminAuditLogs })));
+
+export const AdminCourseSectionsPage = lazy(() => import('./AdminCourseSections').then((m) => ({ default: m.AdminCourseSectionsPage })));
+
+export const AdminCourseSectionDetail = lazy(() => import('./AdminCourseSections').then((m) => ({ default: m.AdminCourseSectionDetail })));
+
+export const lecturerNav = [
+  ['/lecturer/dashboard', 'Tổng quan', Home],
+  ['/lecturer/exams', 'Kỳ thi', ClipboardCheck],
+  ['/lecturer/questions', 'Ngân hàng câu hỏi', FileQuestion],
+  ['/lecturer/ai-questions', 'Sinh câu hỏi bằng AI', Sparkles],
+  ['/lecturer/classes', 'Lớp của tôi', Users],
+  ['/lecturer/reports', 'Báo cáo', BarChart3],
+] as const;
+
+export const studentNav = [
+  ['/student/exams', 'Kỳ thi của tôi', ClipboardCheck],
+  ['/student/history', 'Lịch sử làm bài', History],
+  ['/student/classes', 'Lớp học phần của tôi', BookOpen],
+] as const;
+
+export const adminNav = [
+  ['/admin/dashboard', 'Tổng quan', Home],
+  ['/admin/users', 'Tài khoản', Users],
+] as const;
+
+export const adminTrainingNav = [
+  ['/admin/semesters', 'Học kỳ'],
+  ['/admin/subjects', 'Môn học'],
+  ['/admin/course-sections', 'Lớp học phần'],
+  ['/admin/administrative-classes', 'Lớp hành chính'],
+] as const;
+
+export const adminWorkspaceNav = [
+  ['/admin/exams', 'Kỳ thi', ClipboardCheck],
+  ['/admin/reports', 'Báo cáo kết quả', BarChart3],
+  ['/admin/audit-logs', 'Nhật ký hệ thống', ScrollText],
+] as const;
+
+/**
+ * Khối nền trượt theo mục đang chọn trên sidebar (mẫu "Tabs sliding"). Đo vị trí của liên kết .active
+ * so với khung của nav rồi đặt vào biến CSS; CSS lo phần chuyển động.
+ * Lần đặt đầu tiên không có transition để khối không bay từ góc trên xuống.
+ */
+function NavIndicator({ path, deps }: { path: string; deps: unknown }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const indicator = ref.current;
+    const nav = indicator?.parentElement;
+    if (!indicator || !nav) return;
+    const place = () => {
+      const active = nav.querySelector<HTMLElement>('a.active');
+      if (!active || !active.offsetParent) { indicator.dataset.visible = 'false'; return; }
+      // Đo theo khung của nav: transform chung (ngăn kéo trượt vào) triệt tiêu nhau khi lấy hiệu.
+      const navBox = nav.getBoundingClientRect();
+      const box = active.getBoundingClientRect();
+      indicator.style.setProperty('--ind-x', `${box.left - navBox.left}px`);
+      indicator.style.setProperty('--ind-y', `${box.top - navBox.top}px`);
+      indicator.style.setProperty('--ind-w', `${active.offsetWidth}px`);
+      indicator.style.setProperty('--ind-h', `${active.offsetHeight}px`);
+      indicator.dataset.child = String(!!active.closest('.admin-nav-children'));
+      indicator.dataset.visible = 'true';
+    };
+    place();
+    if (!indicator.dataset.ready) {
+      void indicator.offsetWidth; // chốt vị trí đầu tiên trước khi bật transition
+      indicator.dataset.ready = 'true';
+    }
+    const observer = new ResizeObserver(place);
+    observer.observe(nav);
+    // Mục con của nhóm "Đào tạo" trồi lên bằng animation: đo lại khi chúng dừng hẳn.
+    nav.addEventListener('animationend', place);
+    return () => { observer.disconnect(); nav.removeEventListener('animationend', place); };
+  }, [path, deps]);
+  return <span ref={ref} className="nav-indicator" aria-hidden="true" data-visible="false" />;
+}
+
+export function Shell({ user, onLogout, onPasswordChanged }: { user: User; onLogout: () => void; onPasswordChanged: () => void }) {
+  const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 800px)').matches);
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 800px)');
+    const update = () => setMobile(media.matches);
+    update(); media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  const [drawer, setDrawer] = useState(false);
+  const [trainingOpen, setTrainingOpen] = useState(true);
+  const location = useLocation();
+  const showBell = user.role !== 'ADMIN' && !location.pathname.startsWith('/student/attempts/');
+  const contentRef = useReplayAnimation<HTMLElement>(location.pathname, 'route-enter');
+  // Thông báo lỗi chung gắn với trang phát sinh lỗi: sang trang khác thì ẩn, không để lỗi cũ treo trên mọi màn hình.
+  const [errorState, setErrorState] = useState({ message: '', path: '' });
+  const setError = useCallback((message: string) => setErrorState({ message, path: window.location.pathname }), []);
+  const error = errorState.path === location.pathname ? errorState.message : '';
+  const navigate = useNavigate();
+  const nav = user.role === 'LECTURER' ? lecturerNav : user.role === 'STUDENT' ? studentNav : adminNav;
+  const root = nav[0][0];
+  const titleNav = user.role === 'ADMIN' ? [...adminNav, ...adminTrainingNav, ...adminWorkspaceNav] : nav;
+  const title =
+    titleNav.find(([path]) => location.pathname.startsWith(path))?.[1] ??
+    (location.pathname.endsWith('/profile') ? 'Hồ sơ của tôi' : location.pathname.includes('/attempts/') ? 'Làm bài thi' : 'Không gian làm việc');
+  async function logout() {
+    try {
+      await api('/auth/logout', { method: 'POST' });
+    } finally {
+      onLogout();
+      navigate('/');
+    }
+  }
+  return (
+    <div className={`app-shell${user.role === 'ADMIN' ? ' admin-shell' : ''}${user.role === 'LECTURER' ? ' lecturer-shell' : ''}${user.role === 'STUDENT' ? ' student-shell' : ''}`}>
+      <aside className={drawer ? 'sidebar open' : 'sidebar'}>
+        <div className="sidebar-top">
+          <Brand light />
+          {showBell && !mobile && <NotificationBell key={user.id} user={user} mobile={false} />}
+          <button
+            className="icon-button sidebar-close"
+            onClick={() => setDrawer(false)}
+            aria-label="Đóng menu"
+          >
+            <X size={20} />
+          </button>
+        </div>
+        {user.role === 'ADMIN' ? (
+          <nav className="admin-nav has-indicator">
+            <NavIndicator path={location.pathname} deps={trainingOpen} />
+            <span className="sidebar-kicker">QUẢN TRỊ</span>
+            {adminNav.map(([path, label, Icon]) => (
+              <NavLink key={path} to={path} title={label} onClick={() => setDrawer(false)}>
+                <Icon size={19} /><span>{label}</span>
+              </NavLink>
+            ))}
+            <button className={`admin-nav-group${trainingOpen ? ' expanded' : ''}`} aria-expanded={trainingOpen} onClick={() => setTrainingOpen((value) => !value)}>
+              <School size={19} /><span>Đào tạo</span><ChevronRight className="admin-nav-chevron" size={16} />
+            </button>
+            {trainingOpen && <div className="admin-nav-children">
+              {adminTrainingNav.map(([path, label]) => <NavLink key={path} to={path} onClick={() => setDrawer(false)}>{label}</NavLink>)}
+            </div>}
+            {adminWorkspaceNav.map(([path, label, Icon]) => (
+              <NavLink key={path} to={path} title={label} onClick={() => setDrawer(false)}>
+                <Icon size={19} /><span>{label}</span>
+              </NavLink>
+            ))}
+          </nav>
+        ) : (
+          <nav className="has-indicator">
+            <NavIndicator path={location.pathname} deps={null} />
+            {nav.map(([path, label, Icon]) => (
+              <NavLink key={path} to={path} title={label} aria-label={label} onClick={() => setDrawer(false)}>
+                <Icon size={19} /><span>{label}</span>
+              </NavLink>
+            ))}
+          </nav>
+        )}
+        <div className="sidebar-theme"><ThemeToggle signedIn /></div>
+        <div className="sidebar-profile">
+          <Avatar user={user} />
+          <div className="sidebar-identity">
+            <strong title={user.displayName}>{user.displayName}</strong>
+            <small>{roleLabel(user.role)}</small>
+          </div>
+          {user.role !== 'ADMIN' && <NavLink className="sidebar-profile-link" to={`/${user.role.toLowerCase()}/profile?tab=info`} title="Xem hồ sơ của tôi" aria-label="Xem hồ sơ của tôi" onClick={() => setDrawer(false)}><UserRound size={20} /></NavLink>}
+        </div>
+        <button className="sidebar-logout" onClick={logout}>
+          <LogOut size={18} /> Đăng xuất
+        </button>
+      </aside>
+      {drawer && (
+        <button className="drawer-scrim" aria-label="Đóng menu" onClick={() => setDrawer(false)} />
+      )}
+      <section className="app-main">
+        {user.role === 'ADMIN' && <header className="admin-mobile-header">
+          <button className="icon-button" onClick={() => setDrawer(true)} aria-label="Mở menu"><Menu size={20} /></button>
+          <Brand />
+          <ThemeToggle signedIn />
+        </header>}
+        <header className="topbar">
+          <button
+            className="icon-button menu-button"
+            onClick={() => setDrawer(true)}
+            aria-label="Mở menu"
+          >
+            <Menu size={21} />
+          </button>
+          <div>
+            <p className="breadcrumb">ExamAI / {title}</p>
+            <h1>{title}</h1>
+          </div>
+          <div className="topbar-tools">
+            <div className="mobile-theme"><ThemeToggle signedIn /></div>
+            {showBell && mobile && <NotificationBell key={user.id} user={user} mobile />}
+            <Avatar user={user} small />
+          </div>
+        </header>
+        <main className="content" ref={contentRef}>
+          {error && (
+            <Notice tone="error" onClose={() => setError('')}>
+              {error}
+            </Notice>
+          )}
+          <Suspense fallback={<PageLoading />}>
+          <Routes>
+            <Route path="/" element={<Navigate to={root} replace />} />
+            {user.role !== 'ADMIN' && <Route path="/account/password" element={<Navigate to={`/${user.role.toLowerCase()}/profile?tab=security`} replace />} />}
+            {user.role === 'ADMIN' && (
+              <>
+                <Route path="/admin/dashboard" element={<AdminDashboard setError={setError} />} />
+                <Route
+                  path="/admin/users"
+                  element={<AdminUsers currentUser={user} setError={setError} />}
+                />
+                {/* Trang tổng hợp cũ đã tách thành các trang Đào tạo riêng. */}
+                <Route path="/admin/academics" element={<Navigate to="/admin/semesters" replace />} />
+                <Route path="/admin/semesters" element={<AdminSemesters setError={setError} />} />
+                <Route path="/admin/subjects" element={<AdminSubjects setError={setError} />} />
+                <Route path="/admin/administrative-classes" element={<AdminAdministrativeClasses setError={setError} />} />
+                <Route path="/admin/course-sections" element={<AdminCourseSectionsPage />} />
+                <Route path="/admin/course-sections/:id" element={<AdminCourseSectionDetail />} />
+                <Route path="/admin/exams" element={<Exams user={user} setError={setError} />} />
+                <Route path="/admin/reports" element={<Reports user={user} setError={setError} />} />
+                <Route
+                  path="/admin/exams/:examId"
+                  element={<ExamDetail user={user} setError={setError} />}
+                />
+                {/* Giám sát thi đã gộp vào Kỳ thi → "Đang diễn ra". */}
+                <Route path="/admin/live-exams" element={<Navigate to="/admin/exams?view=live" replace />} />
+                <Route path="/admin/audit-logs" element={<AdminAuditLogs setError={setError} />} />
+              </>
+            )}
+            {user.role === 'LECTURER' && (
+              <>
+                <Route
+                  path="/lecturer/dashboard"
+                  element={<LecturerDashboard user={user} setError={setError} />}
+                />
+                <Route path="/lecturer/exams" element={<Exams user={user} setError={setError} />} />
+                <Route
+                  path="/lecturer/exams/:examId"
+                  element={<ExamDetail user={user} setError={setError} />}
+                />
+                <Route
+                  path="/lecturer/questions"
+                  element={<QuestionBank user={user} setError={setError} />}
+                />
+                <Route path="/lecturer/questions/new" element={<QuestionComposer setError={setError} />} />
+                <Route path="/lecturer/questions/:id/edit" element={<QuestionComposer setError={setError} />} />
+                <Route
+                  path="/lecturer/ai-questions"
+                  element={<AiQuestions setError={setError} />}
+                />
+                <Route path="/lecturer/classes" element={<Classes setError={setError} />} />
+                <Route path="/lecturer/reports" element={<LecturerReports user={user} setError={setError} />} />
+                <Route path="/lecturer/profile" element={<Profile user={user} onChanged={() => { setCsrfToken(''); onPasswordChanged(); navigate('/'); }} />} />
+              </>
+            )}
+            {user.role === 'STUDENT' && (
+              <>
+                <Route path="/student/exams" element={<StudentExams setError={setError} />} />
+                <Route path="/student/exams/:examId" element={<StudentPreflight setError={setError} />} />
+                <Route
+                  path="/student/attempts/:attemptId"
+                  element={<AttemptRoom setError={setError} />}
+                />
+                <Route path="/student/history" element={<StudentHistory setError={setError} />} />
+                <Route path="/student/classes" element={<MyCourseSections />} />
+                <Route path="/student/profile" element={<Profile user={user} onChanged={() => { setCsrfToken(''); onPasswordChanged(); navigate('/'); }} />} />
+              </>
+            )}
+            <Route path="*" element={<Navigate to={root} replace />} />
+          </Routes>
+          </Suspense>
+        </main>
+      </section>
+    </div>
+  );
+}

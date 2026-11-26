@@ -1,0 +1,565 @@
+{
+    "round":  1,
+    "full":  false,
+    "total":  53,
+    "max":  100,
+    "at":  "2026-11-18T17:08:45.4771782+07:00",
+    "pendingSlow":  0,
+    "items":  [
+                  {
+                      "id":  "G01",
+                      "points":  2,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "pnpm lint: 0 lỗi"
+                  },
+                  {
+                      "id":  "G02",
+                      "points":  2,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "pnpm typecheck đạt"
+                  },
+                  {
+                      "id":  "G03",
+                      "points":  2,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "pnpm test (unit API/worker/web) đạt 100%"
+                  },
+                  {
+                      "id":  "G04",
+                      "points":  2,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "pnpm test:integration đạt 100% trên DB _test"
+                  },
+                  {
+                      "id":  "G05",
+                      "points":  1,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "pnpm build đạt"
+                  },
+                  {
+                      "id":  "G06",
+                      "points":  1,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "pytest trong ml/ đạt 100%"
+                  },
+                  {
+                      "id":  "G07",
+                      "points":  1,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "pnpm test:e2e đạt 100%"
+                  },
+                  {
+                      "id":  "G08",
+                      "points":  1,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "pnpm test:academic đạt 100%"
+                  },
+                  {
+                      "id":  "A01",
+                      "points":  1,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "Đăng nhập đúng/sai ba vai trò; thông báo lỗi không lộ tài khoản có tồn tại hay không"
+                  },
+                  {
+                      "id":  "A02",
+                      "points":  1,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "Đăng xuất; cookie HttpOnly/SameSite; phiên hết hạn bị từ chối"
+                  },
+                  {
+                      "id":  "A03",
+                      "points":  1,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027A03 ...\u0027 in the runner\u0027s run",
+                      "title":  "Throttle đăng nhập hoạt động (với giới hạn mặc định)"
+                  },
+                  {
+                      "id":  "A04",
+                      "points":  2,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "Khóa tài khoản: không đăng nhập được, phiên đang mở bị thu hồi; mở khóa dùng lại được"
+                  },
+                  {
+                      "id":  "A05",
+                      "points":  1,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "Đổi/đặt lại mật khẩu: mật khẩu cũ hết hiệu lực, mật khẩu yếu bị từ chối"
+                  },
+                  {
+                      "id":  "A06",
+                      "points":  1,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "Endpoint ghi thiếu/sai CSRF token bị từ chối"
+                  },
+                  {
+                      "id":  "A07",
+                      "points":  1,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027A07 ...\u0027 in the runner\u0027s run",
+                      "title":  "Hồ sơ cá nhân của cả ba vai trò xem/sửa được, đồng bộ đúng"
+                  },
+                  {
+                      "id":  "D01",
+                      "points":  2,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027D01 ...\u0027 in the runner\u0027s run",
+                      "title":  "Tạo/sửa/khóa tài khoản giảng viên và sinh viên, hồ sơ SV (mã SV, lớp hành chính)"
+                  },
+                  {
+                      "id":  "D02",
+                      "points":  1,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027D02 ...\u0027 in the runner\u0027s run",
+                      "title":  "Môn học và chủ đề: tạo/sửa/xóa, ràng buộc"
+                  },
+                  {
+                      "id":  "D03",
+                      "points":  1,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027D03 ...\u0027 in the runner\u0027s run",
+                      "title":  "Lớp hành chính: tạo/sửa, danh sách sinh viên theo lớp"
+                  },
+                  {
+                      "id":  "D04",
+                      "points":  1,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "Danh mục 33 học kỳ cố định; giao diện không tạo/xóa được; API chặn tạo/xóa"
+                  },
+                  {
+                      "id":  "D05",
+                      "points":  2,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027D05 ...\u0027 in the runner\u0027s run",
+                      "title":  "Lớp học phần: phân công giảng viên, đăng ký SV, cảnh báo SV học 2 lớp cùng môn"
+                  },
+                  {
+                      "id":  "D06",
+                      "points":  1,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027D06 ...\u0027 in the runner\u0027s run",
+                      "title":  "Tìm kiếm/lọc/phân trang phía server; bộ lọc giữ trong URL sau reload"
+                  },
+                  {
+                      "id":  "D07",
+                      "points":  1,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027D07 ...\u0027 in the runner\u0027s run",
+                      "title":  "Xóa có hộp xác nhận; xóa bị chặn khi còn dữ liệu phụ thuộc, thông báo rõ"
+                  },
+                  {
+                      "id":  "D08",
+                      "points":  1,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027D08 ...\u0027 in the runner\u0027s run",
+                      "title":  "Nhật ký audit ghi đủ thao tác ở D01–D07, lọc theo ngày, xem diff"
+                  },
+                  {
+                      "id":  "Q01",
+                      "points":  2,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "Tạo câu thủ công: đủ 4 phương án, không trống, không trùng sau NFC/trim/casefold, đúng 1 đáp án"
+                  },
+                  {
+                      "id":  "Q02",
+                      "points":  2,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027Q02 ...\u0027 in the runner\u0027s run",
+                      "title":  "Import CSV/JSON/JSONL: xem trước, lỗi theo dòng (invalid_answer, empty_option, duplicate_options), BOM, tiếng Việt"
+                  },
+                  {
+                      "id":  "Q03",
+                      "points":  1,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027Q03 ...\u0027 in the runner\u0027s run",
+                      "title":  "Import lại không nhân bản; không bao giờ tự APPROVED"
+                  },
+                  {
+                      "id":  "Q04",
+                      "points":  1,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "Gán độ khó; câu UNKNOWN không duyệt được"
+                  },
+                  {
+                      "id":  "Q05",
+                      "points":  2,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "Duyệt/từ chối kèm lý do; duyệt phiên bản đã bị sửa đồng thời bị từ chối (K-010)"
+                  },
+                  {
+                      "id":  "Q06",
+                      "points":  1,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "Sửa câu APPROVED → PENDING, version tăng; lưu trữ; không xóa được câu đã dùng trong đề"
+                  },
+                  {
+                      "id":  "Q07",
+                      "points":  1,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027Q07 ...\u0027 in the runner\u0027s run",
+                      "title":  "Giảng viên chỉ thấy/sửa câu thuộc môn được phân công; cờ chất lượng và gợi ý câu tương tự hiển thị"
+                  },
+                  {
+                      "id":  "I01",
+                      "points":  2,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027I01 ...\u0027 in the runner\u0027s run",
+                      "title":  "Tải PDF bằng chọn tệp và kéo-thả; từ chối tệp không phải PDF, nhiều tệp, quá cỡ"
+                  },
+                  {
+                      "id":  "I02",
+                      "points":  2,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027I02 ...\u0027 in the runner\u0027s run",
+                      "title":  "Job mock: trạng thái, ứng viên, cảnh báo; chấp nhận chỉ tạo PENDING; nhãn DEMO · MOCK rõ"
+                  },
+                  {
+                      "id":  "I03",
+                      "points":  2,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027I03 ...\u0027 in the runner\u0027s run",
+                      "title":  "Model thật Ollama cục bộ: job 5 câu chạy xong, ghi thời lượng và tự đánh giá chất lượng từng câu"
+                  },
+                  {
+                      "id":  "I04",
+                      "points":  2,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027I04 ...\u0027 in the runner\u0027s run",
+                      "title":  "AI lỗi: endpoint chết → FAILED rõ và thi vẫn chạy; endpoint ngoài bị chặn; worker restart không sinh trùng"
+                  },
+                  {
+                      "id":  "E01",
+                      "points":  2,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027E01 ...\u0027 in the runner\u0027s run",
+                      "title":  "GV tạo CLASS_BASED cho lớp mình phụ trách; không tạo được cho lớp khác hoặc CENTRALIZED"
+                  },
+                  {
+                      "id":  "E02",
+                      "points":  2,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "Chọn câu thủ công và theo ma trận độ khó; thiếu câu báo cụ thể; chỉ câu APPROVED; không trùng câu"
+                  },
+                  {
+                      "id":  "E03",
+                      "points":  2,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "Lịch SYNCHRONOUS và ASYNCHRONOUS (max_attempts); kiểm tra hợp lệ cửa sổ thi và thời lượng"
+                  },
+                  {
+                      "id":  "E04",
+                      "points":  2,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "Công bố tạo snapshot và chốt ExamCandidate; sau công bố không sửa được nội dung/thang điểm/lịch"
+                  },
+                  {
+                      "id":  "E05",
+                      "points":  1,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "Sửa/lưu trữ câu gốc hoặc đổi đăng ký học sau công bố không đổi đề và quyền thi"
+                  },
+                  {
+                      "id":  "E06",
+                      "points":  2,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027E06 ...\u0027 in the runner\u0027s run",
+                      "title":  "Admin: trình tạo kỳ thi CENTRALIZED đủ các bước, danh sách thí sinh, mở lại bản nháp"
+                  },
+                  {
+                      "id":  "E07",
+                      "points":  1,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027E07 ...\u0027 in the runner\u0027s run",
+                      "title":  "Xóa nháp, tạm dừng, đóng sớm đúng docs/EXAM_LIFECYCLE.md cho từng vai trò"
+                  },
+                  {
+                      "id":  "S01",
+                      "points":  1,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027S01 ...\u0027 in the runner\u0027s run",
+                      "title":  "Thí sinh chỉ thấy kỳ thi mình đủ điều kiện, phân nhóm sắp/đang/đã đúng"
+                  },
+                  {
+                      "id":  "S02",
+                      "points":  2,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "Bấm bắt đầu hai lần đồng thời → đúng một lượt thi"
+                  },
+                  {
+                      "id":  "S03",
+                      "points":  1,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "Thứ tự câu và phương án giữ nguyên sau refresh và đăng nhập lại"
+                  },
+                  {
+                      "id":  "S04",
+                      "points":  2,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "Chọn/đổi/bỏ chọn đáp án, đánh dấu xem lại, bảng điều hướng câu, thao tác bàn phím"
+                  },
+                  {
+                      "id":  "S05",
+                      "points":  2,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "Tự lưu: trạng thái đang lưu/đã lưu/lỗi khi mất mạng, tự gửi lại khi có mạng; save cũ không đè save mới"
+                  },
+                  {
+                      "id":  "S06",
+                      "points":  1,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "Gửi phương án của câu khác hoặc ID giả bị từ chối"
+                  },
+                  {
+                      "id":  "S07",
+                      "points":  2,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "Không response nào của thí sinh chứa đáp án đúng, lời giải, context hay seed xáo trộn"
+                  },
+                  {
+                      "id":  "S08",
+                      "points":  1,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "Nộp bài có xác nhận; nộp lặp không đổi điểm"
+                  },
+                  {
+                      "id":  "S09",
+                      "points":  2,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027S09 ...\u0027 in the runner\u0027s run",
+                      "title":  "Save sau hạn bị từ chối, kể cả save đang chờ khóa; finalize quá hạn không bị rollback (K-001, K-002)"
+                  },
+                  {
+                      "id":  "S10",
+                      "points":  2,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027S10 ...\u0027 in the runner\u0027s run",
+                      "title":  "Hết giờ worker tự nộp; tắt rồi bật worker vẫn chốt bài quá hạn"
+                  },
+                  {
+                      "id":  "S11",
+                      "points":  1,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "ASYNC: lượt 2, hết lượt, không đủ thời gian trước giờ đóng được xử lý đúng"
+                  },
+                  {
+                      "id":  "S12",
+                      "points":  1,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "Thí sinh A không đọc/ghi được lượt thi của thí sinh B (IDOR)"
+                  },
+                  {
+                      "id":  "R01",
+                      "points":  3,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "Điểm = 10 × trọng số đúng / tổng trọng số, làm tròn half-up 2 chữ số, có ca biên .005, khớp tính tay"
+                  },
+                  {
+                      "id":  "R02",
+                      "points":  2,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "Trước công bố, thí sinh chỉ thấy \u0027đã nộp\u0027 qua mọi endpoint và màn hình"
+                  },
+                  {
+                      "id":  "R03",
+                      "points":  2,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "Công bố với từng tổ hợp show_score/show_answers/show_explanations: thí sinh thấy đúng phần được phép"
+                  },
+                  {
+                      "id":  "R04",
+                      "points":  1,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027R04 ...\u0027 in the runner\u0027s run",
+                      "title":  "Thống kê theo câu/độ khó gộp theo ID phương án gốc; giám sát trực tiếp đúng số liệu"
+                  },
+                  {
+                      "id":  "R05",
+                      "points":  1,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027R05 ...\u0027 in the runner\u0027s run",
+                      "title":  "Báo cáo GV theo lớp học phần, CSV (tên file, BOM, đủ cột, số dòng); báo cáo Admin với bộ lọc"
+                  },
+                  {
+                      "id":  "R06",
+                      "points":  1,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027R06 ...\u0027 in the runner\u0027s run",
+                      "title":  "Lịch sử bài làm và xem lại bài của thí sinh đúng quyền công bố"
+                  },
+                  {
+                      "id":  "X01",
+                      "points":  3,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027X01 ...\u0027 in the runner\u0027s run",
+                      "title":  "Ma trận quyền: mọi endpoint × {khách, SV, GV khác môn/lớp, GV, Admin} — 0 sai lệch so với đặc tả"
+                  },
+                  {
+                      "id":  "X02",
+                      "points":  1,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027X02 ...\u0027 in the runner\u0027s run",
+                      "title":  "CORS chặn origin lạ; giới hạn kích thước request/upload/số dòng import"
+                  },
+                  {
+                      "id":  "X03",
+                      "points":  1,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027X03 ...\u0027 in the runner\u0027s run",
+                      "title":  "HTML/script trong nội dung câu hỏi, tên, lý do từ chối được escape ở mọi màn hình"
+                  },
+                  {
+                      "id":  "X04",
+                      "points":  1,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027X04 ...\u0027 in the runner\u0027s run",
+                      "title":  "Đầu vào dị thường (UUID sai, số âm, ngày đảo, chuỗi rất dài) → 4xx, không có 500"
+                  },
+                  {
+                      "id":  "X05",
+                      "points":  1,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027X05 ...\u0027 in the runner\u0027s run",
+                      "title":  "Lỗi không lộ stack/SQL; log không chứa mật khẩu, JWT, cookie, đáp án"
+                  },
+                  {
+                      "id":  "X06",
+                      "points":  1,
+                      "status":  "FAIL",
+                      "why":  "pnpm audit --prod --audit-level high still reports high/critical",
+                      "title":  "pnpm audit --prod: 0 advisory high/critical"
+                  },
+                  {
+                      "id":  "O01",
+                      "points":  1,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027O01 ...\u0027 in the runner\u0027s run",
+                      "title":  "Tải 100 thí sinh × 40 câu: save p95 \u003c 1 s, submit p95 \u003c 2 s, lỗi \u003c 1%"
+                  },
+                  {
+                      "id":  "O02",
+                      "points":  1,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027O02 ...\u0027 in the runner\u0027s run",
+                      "title":  "Backup/restore DB _test: số dòng và quan hệ bài thi/điểm khớp; script fail-fast"
+                  },
+                  {
+                      "id":  "O03",
+                      "points":  1,
+                      "status":  "FAIL",
+                      "why":  "no tests/qa100 test titled \u0027O03 ...\u0027 in the runner\u0027s run",
+                      "title":  "Mọi màn hình chính 1440/768/375, sáng/tối: không tràn ngang, không console error, không chuỗi lỗi dấu"
+                  },
+                  {
+                      "id":  "O04",
+                      "points":  1,
+                      "status":  "PASS",
+                      "why":  "",
+                      "title":  "README, docs/TEST_REPORT.md, STATUS.md khớp kết quả thật của lượt này"
+                  }
+              ],
+    "gates":  [
+                  {
+                      "name":  "audit",
+                      "ok":  false,
+                      "exit":  1,
+                      "seconds":  2,
+                      "log":  "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\scripts\\codex-qa100\\run-20261118-1654\\verify-r01\\audit.log"
+                  },
+                  {
+                      "name":  "build",
+                      "ok":  true,
+                      "exit":  0,
+                      "seconds":  15,
+                      "log":  "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\scripts\\codex-qa100\\run-20261118-1654\\verify-r01\\build.log"
+                  },
+                  {
+                      "name":  "lint",
+                      "ok":  true,
+                      "exit":  0,
+                      "seconds":  16,
+                      "log":  "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\scripts\\codex-qa100\\run-20261118-1654\\verify-r01\\lint.log"
+                  },
+                  {
+                      "name":  "academic",
+                      "ok":  true,
+                      "exit":  0,
+                      "seconds":  49,
+                      "log":  "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\scripts\\codex-qa100\\run-20261118-1654\\verify-r01\\academic.log"
+                  },
+                  {
+                      "name":  "typecheck",
+                      "ok":  true,
+                      "exit":  0,
+                      "seconds":  10,
+                      "log":  "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\scripts\\codex-qa100\\run-20261118-1654\\verify-r01\\typecheck.log"
+                  },
+                  {
+                      "name":  "e2e",
+                      "ok":  true,
+                      "exit":  0,
+                      "seconds":  86,
+                      "log":  "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\scripts\\codex-qa100\\run-20261118-1654\\verify-r01\\e2e.log"
+                  },
+                  {
+                      "name":  "pytest",
+                      "ok":  true,
+                      "exit":  0,
+                      "seconds":  13,
+                      "log":  "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\scripts\\codex-qa100\\run-20261118-1654\\verify-r01\\pytest.log"
+                  },
+                  {
+                      "name":  "integration",
+                      "ok":  true,
+                      "exit":  0,
+                      "seconds":  20,
+                      "log":  "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\scripts\\codex-qa100\\run-20261118-1654\\verify-r01\\integration.log"
+                  },
+                  {
+                      "name":  "unit",
+                      "ok":  true,
+                      "exit":  0,
+                      "seconds":  13,
+                      "log":  "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\scripts\\codex-qa100\\run-20261118-1654\\verify-r01\\unit.log"
+                  },
+                  {
+                      "name":  "qa100",
+                      "ok":  true,
+                      "exit":  0,
+                      "seconds":  47,
+                      "log":  "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\scripts\\codex-qa100\\run-20261118-1654\\verify-r01\\qa100.log"
+                  }
+              ]
+}

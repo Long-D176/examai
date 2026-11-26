@@ -1,0 +1,440 @@
+import { SimilarQuestions, similarityLabel, type SimilarResult } from '../../SimilarQuestions';
+import { FormEvent, useEffect, useRef, useState } from 'react';
+import { isPdfFile, KNOWLEDGE_ACCEPT, PDF_FILE_ERROR, selectDroppedFile } from '../../pdf-upload';
+import { Bot, Check, Pencil, Save, Send, ShieldCheck, Sparkles, Upload, X, Zap } from 'lucide-react';
+import { NavLink } from 'react-router-dom';
+import { api } from '../../api';
+import type { AiCandidate, AiConfig, AiJob, ErrorProp, Subject } from '../../types';
+import { Badge, Empty, Field, Notice, PageIntro, Panel } from '../../ui';
+
+// Mã lỗi do worker/API ghi; giữ mã gốc trong ngoặc để tra cứu docs/API.md.
+export const AI_JOB_ERRORS: Record<string, string> = {
+  AI_DOCUMENT_REQUIRED: 'Cần chọn ít nhất một tài liệu nguồn đã sẵn sàng.',
+  DOCUMENT_HAS_NO_TEXT: 'Tài liệu không có văn bản để sinh câu hỏi (PDF scan cần OCR).',
+  PROVIDER_TIMEOUT: 'Model AI không phản hồi kịp thời gian chờ.',
+  PROVIDER_UNREACHABLE: 'Không kết nối được tới máy chủ model AI. Kiểm tra model cục bộ đã chạy chưa.',
+  PROVIDER_BAD_RESPONSE: 'Máy chủ model AI trả về dữ liệu không đọc được.',
+  PROVIDER_INVALID_OUTPUT: 'Model AI không tạo được câu hỏi đúng định dạng sau số lần thử cho phép.',
+  NO_VALID_CANDIDATES: 'Không có câu nào vượt qua bước tự kiểm đáp án. Các câu bên dưới cần sửa trước khi dùng.',
+  REMOTE_ENDPOINT_NOT_ALLOWED: 'Cấu hình trỏ tới máy chủ AI bên ngoài; hệ thống từ chối gửi học liệu ra ngoài.',
+  AI_BASE_URL_NOT_CONFIGURED: 'Chưa cấu hình địa chỉ máy chủ model AI (AI_BASE_URL).',
+  AI_MODEL_NOT_CONFIGURED: 'Chưa cấu hình tên model AI (AI_MODEL).',
+  UNKNOWN_PROVIDER: 'Provider AI trong cấu hình không được hỗ trợ.',
+  LEASE_EXPIRED_RETRIES_EXHAUSTED: 'Worker dừng giữa chừng quá số lần cho phép.',
+  VALIDATION_FAILED: 'Có câu không hợp lệ về cấu trúc.',
+};
+
+export const AI_CANDIDATE_ERRORS: Record<string, string> = {
+  self_check_mismatch: 'Tự kiểm đáp án không khớp: khi giải lại mà không biết đáp án, model chọn phương án khác. Câu có thể sai hoặc có nhiều đáp án đúng.',
+  self_check_unparsed: 'Không đọc được kết quả tự kiểm đáp án.',
+  catch_all_option: 'Có phương án kiểu "tất cả đều đúng" hoặc "cả A và B".',
+  duplicate_options: 'Có phương án trùng nhau.',
+  empty_option: 'Có phương án rỗng.',
+  empty_question: 'Thân câu rỗng.',
+  empty_explanation: 'Thiếu lời giải.',
+  duplicate_in_job: 'Trùng hoặc gần trùng một câu khác trong cùng lượt sinh.',
+  copy_corruption: 'Đoạn chép từ tài liệu bị hỏng (chữ bị cắt và chèn dấu hai chấm).',
+  truncated_option: 'Có phương án bị cắt cụt giữa chừng.',
+  distractor_check_unparsed: 'Không đọc được kết quả kiểm phương án sai.',
+  multiple_correct: 'Có phương án khác cũng được tài liệu khẳng định là đúng (câu có nhiều đáp án đúng).',
+};
+
+export function aiJobErrorText(code?: string | null) {
+  if (!code) return 'Tác vụ AI thất bại.';
+  return `${AI_JOB_ERRORS[code] ?? (code.startsWith('PROVIDER_HTTP_') ? 'Máy chủ model AI trả lỗi HTTP.' : 'Tác vụ AI thất bại.')} (${code})`;
+}
+
+export function aiCandidateErrorText(item: unknown) {
+  if (typeof item !== 'string') return JSON.stringify(item);
+  const [code, detail] = item.split(':');
+  const text = AI_CANDIDATE_ERRORS[code] ?? item;
+  if (code === 'self_check_mismatch' && detail) return `${text} Model chọn ${detail}.`;
+  if (code === 'multiple_correct' && detail) return `${text} Phương án bị nghi cũng đúng: ${detail}.`;
+  return text;
+}
+
+export function AiQuestions({ setError }: ErrorProp) {
+  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [subjectId, setSubjectId] = useState('');
+  const [quality, setQuality] = useState<'FAST' | 'THOROUGH'>('THOROUGH');
+  const [job, setJob] = useState<AiJob | null>(null);
+  const [jobId, setJobId] = useState(() => new URLSearchParams(window.location.search).get('job') ?? '');
+  const [doc, setDoc] = useState('');
+  const [docName, setDocName] = useState('');
+  const [documentStatus, setDocumentStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [draggingPdf, setDraggingPdf] = useState(false);
+  const pdfDragDepth = useRef(0);
+  const uploadingPdf = useRef(false);
+  const [editingCandidate, setEditingCandidate] = useState<string | null>(null);
+  const pollSequence = useRef(0);
+  const [providerBadge, setProviderBadge] = useState('');
+  const [aiConfig, setAiConfig] = useState<AiConfig | null>(null);
+  useEffect(() => {
+    api<AiConfig>('/ai/config').then(setAiConfig).catch(() => setAiConfig(null));
+  }, []);
+  useEffect(() => {
+    api<{ items: Subject[] }>('/subjects')
+      .then((d) => {
+        setSubjects(d.items);
+        setSubjectId(d.items[0]?.id ?? '');
+      })
+      .catch((e) => setError(e.message));
+  }, [setError]);
+  useEffect(() => {
+    if (!jobId) return;
+    const sequence = ++pollSequence.current;
+    api<AiJob>(`/ai/jobs/${jobId}`).then((loaded) => { if (sequence === pollSequence.current) { setJob(loaded); setProviderBadge(loaded.provider); } }).catch((e) => setError((e as Error).message));
+    return () => { pollSequence.current += 1; };
+  }, [jobId, setError]);
+  const activeJobId = job?.id;
+  const activeJobStatus = job?.status;
+  useEffect(() => {
+    if (!activeJobId || !activeJobStatus || !['PENDING', 'QUEUED', 'RUNNING'].includes(activeJobStatus)) return;
+    let stopped = false;
+    let timer = 0;
+    let delay = 1800;
+    const sequence = ++pollSequence.current;
+    const poll = async () => {
+      try { const updated = await api<AiJob>(`/ai/jobs/${activeJobId}`); if (stopped || sequence !== pollSequence.current) return; setJob(updated); delay = 1800; }
+      catch (e) { if (!stopped && sequence === pollSequence.current) { setError(`Không thể cập nhật trạng thái AI. Đang thử lại: ${(e as Error).message}`); delay = Math.min(delay * 2, 15000); } }
+      if (!stopped) timer = window.setTimeout(poll, delay);
+    };
+    timer = window.setTimeout(poll, delay);
+    return () => { stopped = true; pollSequence.current += 1; window.clearTimeout(timer); };
+  }, [activeJobId, activeJobStatus, setError]);
+  useEffect(() => {
+    if (!doc || ['READY', 'FAILED'].includes(documentStatus)) return;
+    let stopped = false; let timer = 0; let delay = 2000;
+    const pollDocument = async () => {
+      try { const updated = await api<{ status: string }>(`/knowledge/documents/${doc}`); if (stopped) return; setDocumentStatus(updated.status); setDocName((name) => `${name.split(' - ')[0]} - ${updated.status}`); delay = 2000; }
+      catch (error) { if (!stopped) { setError(`Không thể cập nhật trạng thái tài liệu: ${(error as Error).message}`); delay = Math.min(delay * 2, 15000); } }
+      if (!stopped && !['READY', 'FAILED'].includes(documentStatus)) timer = window.setTimeout(pollDocument, delay);
+    };
+    timer = window.setTimeout(pollDocument, delay);
+    return () => { stopped = true; window.clearTimeout(timer); };
+  }, [doc, documentStatus, setError]);
+  async function upload(file?: File) {
+    if (!file || busy || uploadingPdf.current) return;
+    if (!isPdfFile(file)) { setError(PDF_FILE_ERROR); return; }
+    const form = new FormData();
+    form.append('file', file);
+    uploadingPdf.current = true;
+    setError('');
+    setBusy(true);
+    try {
+      const d = await api<{ id: string; status: string; message?: string }>(
+        '/knowledge/documents',
+        { method: 'POST', body: form },
+      );
+      setDoc(d.id);
+      setDocName(`${file.name} - ${d.status}`);
+      setDocumentStatus(d.status);
+      if (d.message) setError(d.message);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      uploadingPdf.current = false;
+      setBusy(false);
+    }
+  }
+  function dropPdf(event: React.DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    pdfDragDepth.current = 0;
+    setDraggingPdf(false);
+    if (busy || uploadingPdf.current) return;
+    try { void upload(selectDroppedFile(event.dataTransfer)); }
+    catch (error) { setError((error as Error).message); }
+  }
+  async function generate(e: FormEvent<HTMLFormElement>) {
+    if (aiConfig?.disabled) { e.preventDefault(); return; }
+    e.preventDefault();
+    const d = new FormData(e.currentTarget);
+    setBusy(true);
+    try {
+      const j = await api<{ id: string; status: string; provider: string }>('/ai/jobs', {
+        method: 'POST',
+        body: JSON.stringify({
+          subjectId,
+          difficulty: d.get('difficulty'),
+          count: Number(d.get('count')),
+          quality,
+          documentIds: doc && documentStatus === 'READY' ? [doc] : [],
+        }),
+      });
+      setJob({ ...j, quality, candidates: [] } as typeof job & object);
+      setJobId(j.id);
+      setProviderBadge(j.provider);
+      const params = new URLSearchParams(window.location.search); params.set('job', j.id); window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function accept(id: string) {
+    setBusy(true);
+    try {
+      // Không chặn việc chấp nhận khi không tải được gợi ý: dùng kết quả worker đã ghi lúc sinh câu.
+      const stored = job?.candidates.find((c) => c.id === id)?.generationMeta?.similar ?? [];
+      const similar = await api<SimilarResult>(`/ai/candidates/${id}/similar`).catch(() => ({ items: stored }));
+      if (similar.items.some(item => item.level === 'NEAR_DUPLICATE') && !window.confirm('Câu này gần trùng ngân hàng. Bạn vẫn muốn đưa vào ngân hàng chờ duyệt?')) return;
+      const question = await api<{ id: string }>(`/ai/candidates/${id}/accept`, { method: 'POST' });
+      if (job)
+        setJob({
+          ...job,
+          candidates: job.candidates.map((c) => (c.id === id ? { ...c, status: 'ACCEPTED', acceptedQuestionId: question.id } : c)),
+        });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function saveCandidate(event: FormEvent<HTMLFormElement>, candidate: AiCandidate) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setBusy(true);
+    try {
+      await api(`/ai/candidates/${candidate.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          question: data.get('question'),
+          options: [0, 1, 2, 3].map((index) => data.get(`option${index}`)),
+          answer: Number(data.get('answer')),
+          explanation: data.get('explanation'),
+        }),
+      });
+      if (job) setJob(await api<AiJob>(`/ai/jobs/${job.id}`));
+      setEditingCandidate(null);
+    } catch (error) {
+      setError((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function rejectCandidate(id: string) {
+    try {
+      await api(`/ai/candidates/${id}/reject`, { method: 'POST' });
+      if (job) setJob(await api<AiJob>(`/ai/jobs/${job.id}`));
+    } catch (error) {
+      setError((error as Error).message);
+    }
+  }
+  const selected = subjects.find((s) => s.id === subjectId);
+  const documentRequired = Boolean(aiConfig?.requiresDocument);
+  const providerLabel = (provider: string) => (provider.toLowerCase() === 'mock' ? 'DEMO · MOCK' : `${provider}${job?.model ? ` · ${job.model}` : aiConfig?.model ? ` · ${aiConfig.model}` : ''}`);
+  return (
+    <>
+      <PageIntro
+        title="Sinh câu hỏi bằng AI"
+        description="Tạo câu nháp từ tài liệu và kiểm tra trước khi đưa vào ngân hàng."
+      />
+      <div className="ai-layout">
+        {aiConfig?.disabled && <Notice tone="info">Chức năng AI đang tắt trên máy chủ này</Notice>}
+        <Panel title="Cấu hình tạo câu hỏi">
+          <form className="form-grid" onSubmit={generate}>
+            <Field label="Tài liệu nguồn">
+              <label
+                className={`upload-box pdf-upload${draggingPdf && !busy ? ' is-dragging' : ''}`}
+                aria-disabled={busy}
+                onDragEnter={(event) => {
+                  event.preventDefault();
+                  if (busy || !Array.from(event.dataTransfer.types).includes('Files')) return;
+                  pdfDragDepth.current += 1;
+                  setDraggingPdf(true);
+                }}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = busy ? 'none' : 'copy';
+                }}
+                onDragLeave={(event) => {
+                  event.preventDefault();
+                  pdfDragDepth.current = Math.max(0, pdfDragDepth.current - 1);
+                  if (pdfDragDepth.current === 0) setDraggingPdf(false);
+                }}
+                onDragEnd={() => { pdfDragDepth.current = 0; setDraggingPdf(false); }}
+                onDrop={dropPdf}
+              >
+                <Upload size={20} />
+                <span>{docName || (documentRequired ? 'Chọn tài liệu nguồn (bắt buộc)' : 'Không dùng tài liệu (chế độ demo có thể sinh câu không kèm nguồn)')}</span>
+                <input type="file" accept={KNOWLEDGE_ACCEPT} disabled={busy} onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = '';
+                  void upload(file);
+                }} />
+              </label>
+              {doc && !documentRequired && <button type="button" className="button ghost small" onClick={() => { setDoc(''); setDocName(''); setDocumentStatus(''); }}>Bỏ tài liệu, tiếp tục không dùng nguồn</button>}
+              <small className="field-help">Bấm để chọn hoặc kéo thả một tệp vào khung trên: PDF, Word (.docx), Excel (.xlsx), CSV, TXT hoặc Markdown.</small>
+              {documentRequired && <small className="field-help">AI chỉ soạn câu từ nội dung tài liệu bạn tải lên; tài liệu được xử lý trên máy chủ nội bộ, không gửi ra dịch vụ bên ngoài.</small>}
+              {docName && <small className="field-help">Trạng thái tài liệu: {documentStatus}. Tài liệu phải sẵn sàng trước khi chọn làm nguồn.</small>}
+            </Field>
+            <Field label="Môn học">
+              <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
+                {subjects.map((s) => (
+                  <option value={s.id} key={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <div className="field-row">
+              <Field label="Độ khó">
+                <select name="difficulty">
+                  <option value="EASY">Dễ</option>
+                  <option value="MEDIUM">Trung bình</option>
+                  <option value="HARD">Khó</option>
+                </select>
+              </Field>
+              <Field label="Số câu">
+                <input name="count" type="number" min="1" max="20" defaultValue="5" />
+              </Field>
+            </div>
+            <fieldset className="ai-quality-field">
+              <legend>Chế độ sinh</legend>
+              <div className="ai-quality" role="radiogroup" aria-label="Chế độ sinh câu">
+                <label className={`format-card${quality === 'THOROUGH' ? ' is-selected' : ''}`}>
+                  <input type="radio" name="quality" value="THOROUGH" checked={quality === 'THOROUGH'} onChange={() => setQuality('THOROUGH')} />
+                  <strong><ShieldCheck size={16} aria-hidden="true" /> Kỹ</strong>
+                  <small>Tự kiểm đáp án và kiểm từng phương án sai. Ít câu lỗi hơn.</small>
+                </label>
+                <label className={`format-card${quality === 'FAST' ? ' is-selected' : ''}`}>
+                  <input type="radio" name="quality" value="FAST" checked={quality === 'FAST'} onChange={() => setQuality('FAST')} />
+                  <strong><Zap size={16} aria-hidden="true" /> Nhanh</strong>
+                  <small>Chỉ tự kiểm đáp án, ít lượt thử: nhanh hơn khoảng 1,7 lần. Soát kỹ phương án sai khi duyệt.</small>
+                </label>
+              </div>
+            </fieldset>
+            <button className="button primary wide" disabled={!aiConfig || aiConfig.disabled || busy || !selected || (Boolean(doc) && documentStatus !== 'READY') || (documentRequired && !(doc && documentStatus === 'READY'))}>
+              <Sparkles size={18} /> {busy ? 'Đang xử lý...' : 'Tạo câu hỏi bằng AI'}
+            </button>
+          </form>
+        </Panel>
+        <section>
+          <div className="section-heading">
+            <div>
+              <h2>Kết quả sinh câu hỏi</h2>
+              <p>Câu AI luôn cần giảng viên kiểm duyệt.{(job as { quality?: string } | null)?.quality === 'FAST' ? ' Tác vụ này chạy chế độ Nhanh: phương án sai chưa được AI kiểm, hãy đọc kỹ từng phương án.' : ''}</p>
+            </div>
+            {job && <><Badge value={job.status} /><Badge value={providerLabel(providerBadge)} /></>}
+          </div>
+          {!job ? (
+            <Empty
+              icon={Bot}
+              title="Chưa có tác vụ AI"
+              text={documentRequired ? 'Tải lên tài liệu nguồn (PDF, Word, Excel, CSV, TXT), chọn môn, độ khó và số câu.' : 'Chọn tài liệu nếu cần nguồn trích dẫn, hoặc tiếp tục mà không dùng tài liệu.'}
+            />
+          ) : ['PENDING', 'QUEUED', 'RUNNING'].includes(job.status) ? (
+            <div className="ai-skeleton">
+              <Notice tone="info">Đang tạo câu hỏi bằng {providerLabel(job.provider)}. Model cục bộ có thể mất vài phút cho nhiều câu.</Notice>
+              <div className="skeleton-block candidate" />
+            </div>
+          ) : job.status === 'FAILED' && !job.candidates.length ? (
+              <Notice tone="error">{providerLabel(job.provider)} · {aiJobErrorText(job.errorCode)}</Notice>
+          ) : (
+            <div className="candidate-list">
+              {job.status === 'FAILED' && <Notice tone="error">{providerLabel(job.provider)} · {aiJobErrorText(job.errorCode)}</Notice>}
+              {job.errorCode === 'PARTIAL_RESULT' && <Notice tone="info">Chỉ {job.stats?.valid ?? 0}/{job.stats?.requested ?? job.candidates.length} câu vượt qua mọi bước kiểm tra tự động. Câu có cảnh báo cần sửa trước khi đưa vào ngân hàng.</Notice>}
+              {job.candidates.map((c, i) => (
+                <article className="candidate-card" key={c.id}>
+                  <div className="candidate-head">
+                    <h3>Câu {i + 1}</h3>
+                    <Badge value={c.status} />
+                  </div>
+                  {editingCandidate === c.id ? (
+                    <form className="form-grid" onSubmit={(event) => saveCandidate(event, c)}>
+                      <Field label="Nội dung">
+                        <textarea name="question" defaultValue={c.payload.question} required />
+                      </Field>
+                      {c.payload.options.map((option, optionIndex) => (
+                        <Field
+                          label={`Phương án ${String.fromCharCode(65 + optionIndex)}`}
+                          key={optionIndex}
+                        >
+                          <input name={`option${optionIndex}`} defaultValue={option} required />
+                        </Field>
+                      ))}
+                      <Field label="Đáp án đúng">
+                        <select name="answer" defaultValue={c.payload.answer}>
+                          {[0, 1, 2, 3].map((optionIndex) => (
+                            <option key={optionIndex} value={optionIndex}>
+                              {String.fromCharCode(65 + optionIndex)}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                      <Field label="Lời giải">
+                        <textarea name="explanation" defaultValue={c.payload.explanation} />
+                      </Field>
+                      <div className="form-actions">
+                        <button
+                          type="button"
+                          className="button secondary"
+                          onClick={() => setEditingCandidate(null)}
+                        >
+                          Hủy
+                        </button>
+                        <button className="button primary" disabled={busy}>
+                          <Save size={16} /> Lưu câu AI
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <>
+                      <p className="candidate-question">{c.payload.question}</p>
+                      {c.generationMeta?.similar?.[0] && <span className={`status-badge ${c.generationMeta.similar[0].level === 'NEAR_DUPLICATE' ? 'warning' : 'neutral'}`}>{similarityLabel(c.generationMeta.similar[0])}</span>}
+                      <SimilarQuestions key={JSON.stringify(c.payload)} endpoint={`/ai/candidates/${c.id}/similar`} />
+                      <div className="candidate-options">
+                        {c.payload.options.map((o, oi) => (
+                          <span
+                            className={c.payload.answer === oi ? 'correct' : ''}
+                            key={`${oi}-${o}`}
+                          >
+                            {String.fromCharCode(65 + oi)}. {o}
+                            {c.payload.answer === oi && <Check size={15} />}
+                          </span>
+                        ))}
+                      </div>
+                      {c.payload.explanation && (
+                        <p className="explanation">
+                          <strong>Lời giải:</strong> {c.payload.explanation}
+                        </p>
+                      )}
+                      {c.payload.sources?.length ? <p className="muted"><strong>Nguồn:</strong> {Array.from(c.payload.sources.reduce((byDoc, s) => byDoc.set(s.sourceName, [...new Set([...(byDoc.get(s.sourceName) ?? []), s.page])]), new Map<string, number[]>())).map(([name, pages]) => `${name}, trang ${pages.join(', ')}`).join('; ')}</p> : null}
+                      {c.payload.context && <details className="muted"><summary>Trích đoạn nguồn</summary><p>{c.payload.context}</p></details>}
+                      {Array.isArray(c.validationErrors) && c.validationErrors.length > 0 && <Notice tone="error">{c.validationErrors.map(aiCandidateErrorText).join(' · ')} Sửa câu rồi lưu để có thể đưa vào ngân hàng.</Notice>}
+                      {c.validationErrors && !Array.isArray(c.validationErrors) && <Notice tone="error">{typeof c.validationErrors === 'string' ? c.validationErrors : JSON.stringify(c.validationErrors)}</Notice>}
+                      {c.status === 'DRAFT' && (
+                        <div className="row-actions">
+                          <button
+                            className="button secondary small"
+                            onClick={() => setEditingCandidate(c.id)}
+                          >
+                            <Pencil size={15} /> Chỉnh sửa
+                          </button>
+                          <button
+                            className="button secondary small"
+                            onClick={() => void rejectCandidate(c.id)}
+                          >
+                            <X size={15} /> Từ chối
+                          </button>
+                          {(!c.validationErrors || (Array.isArray(c.validationErrors) && c.validationErrors.length === 0)) && (
+                            <button className="button primary small" disabled={busy} onClick={() => accept(c.id)}>
+                              <Send size={15} /> Đưa vào ngân hàng chờ duyệt
+                            </button>
+                          )}
+                        </div>
+                      )}
+                      {c.status === 'ACCEPTED' && <div className="row-meta"><Badge value="PENDING" /><span>Câu đang chờ duyệt trong ngân hàng.</span><NavLink to="/lecturer/questions?status=PENDING">Mở câu chờ duyệt</NavLink></div>}
+                    </>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </>
+  );
+}

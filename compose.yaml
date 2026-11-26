@@ -1,0 +1,73 @@
+services:
+  db:
+    restart: unless-stopped
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: examai
+      POSTGRES_USER: examai
+      POSTGRES_PASSWORD: examai
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - examai_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U examai -d examai"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  api:
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://examai:examai@db:5432/examai?schema=public
+      # nginx (container web) ghi đè X-Forwarded-For bằng IP thật; chỉ tin proxy trong mạng nội bộ Docker.
+      TRUST_PROXY: ${TRUST_PROXY:-uniquelocal}
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      # PDF gốc giảng viên tải lên (UPLOAD_DIR=./uploads tính từ /app). Sao lưu cùng database: scripts/backup.ps1.
+      - examai_uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/v1/health/live"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+  worker:
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://examai:examai@db:5432/examai?schema=public
+      AI_DISTRACTOR_CHECK: ${AI_DISTRACTOR_CHECK:-separate}
+      AI_SLOT_CONCURRENCY: ${AI_SLOT_CONCURRENCY:-1}
+      SIMILARITY_MIN_SCORE: ${SIMILARITY_MIN_SCORE:-}
+      # Model chạy trên máy chủ (Ollama ngoài Docker): worker gọi qua host.docker.internal.
+      # Đặt AI_BASE_URL trong .env thành http://host.docker.internal:11434/v1 khi dùng provider thật.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # Cho worker thời gian trả job AI đang chạy về hàng đợi trước khi bị dừng.
+    stop_grace_period: 20s
+    depends_on:
+      api:
+        condition: service_healthy
+  web:
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - "5173:80"
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  examai_postgres:
+  examai_uploads:

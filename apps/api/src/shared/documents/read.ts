@@ -1,0 +1,142 @@
+import { parse as parseCsv } from 'csv-parse/sync';
+import { parseInWorker } from './parse-safety';
+
+/** Định dạng tệp đọc được, nhận theo đuôi tệp và kiểm chữ ký nhị phân (không tin MIME trình duyệt gửi). */
+export type DocumentKind = 'pdf' | 'docx' | 'xlsx' | 'csv' | 'txt';
+
+export class DocumentReadError extends Error {}
+
+const ZIP_MAGIC = 'PK\u0003\u0004';
+
+export function detectKind(filename: string, buffer: Buffer): DocumentKind {
+  const name = filename.toLowerCase();
+  const head = buffer.subarray(0, 5).toString('latin1');
+  if (name.endsWith('.pdf')) {
+    if (head !== '%PDF-') throw new DocumentReadError('Tệp .pdf không đúng định dạng PDF');
+    return 'pdf';
+  }
+  if (name.endsWith('.docx') || name.endsWith('.xlsx')) {
+    if (!head.startsWith(ZIP_MAGIC)) throw new DocumentReadError(`Tệp ${name.endsWith('.docx') ? '.docx' : '.xlsx'} bị hỏng hoặc không đúng định dạng`);
+    return name.endsWith('.docx') ? 'docx' : 'xlsx';
+  }
+  if (name.endsWith('.csv') || name.endsWith('.tsv')) return 'csv';
+  if (name.endsWith('.txt') || name.endsWith('.md')) return 'txt';
+  if (name.endsWith('.doc') || name.endsWith('.xls')) throw new DocumentReadError('Định dạng Office cũ (.doc/.xls) chưa hỗ trợ; hãy lưu lại thành .docx hoặc .xlsx');
+  throw new DocumentReadError('Chỉ hỗ trợ tệp .pdf, .docx, .xlsx, .csv, .txt');
+}
+
+function decodeText(buffer: Buffer) {
+  return buffer.toString('utf8').replace(/^\u{FEFF}/u, '').normalize('NFC');
+}
+
+/** PDF và Office được đọc trong worker có thể ngắt khi hết hạn. */
+export async function extractPdfPages(buffer: Buffer, { cells = false } = {}): Promise<{ page: number; text: string }[]> {
+  return parseInWorker('pdf', buffer, cells);
+}
+async function readXlsxSheets(buffer: Buffer): Promise<{ name: string; rows: string[][] }[]> {
+  return parseInWorker('xlsx', buffer);
+}
+
+function decodeEntities(value: string) {
+  return value
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Bảng đầu tiên có ít nhất 2 dòng trong tệp Word; mammoth xuất HTML sạch nên tách thẻ là đủ. */
+export function tablesFromHtml(html: string): string[][][] {
+  const tables: string[][][] = [];
+  for (const table of html.match(/<table[\s\S]*?<\/table>/gi) ?? []) {
+    const rows = (table.match(/<tr[\s\S]*?<\/tr>/gi) ?? []).map((row) => (row.match(/<t[dh][\s\S]*?<\/t[dh]>/gi) ?? []).map(decodeEntities));
+    if (rows.length) tables.push(rows);
+  }
+  return tables;
+}
+
+/** Tách một dòng văn bản thường thành các ô: tab, dấu |, dấu ; hoặc , (khi có ít nhất 2), hoặc từ 2 khoảng trắng. */
+export function splitLine(line: string): string[] {
+  const trimmed = line.trim();
+  if (trimmed.includes('\t')) return trimmed.split('\t').map((cell) => cell.trim());
+  if (trimmed.includes('|')) return trimmed.replace(/^\||\|$/g, '').split('|').map((cell) => cell.trim());
+  for (const delimiter of [';', ',']) if (trimmed.split(delimiter).length >= 3) return trimmed.split(delimiter).map((cell) => cell.trim());
+  if (/\S\s{2,}\S/.test(trimmed)) return trimmed.split(/\s{2,}/).map((cell) => cell.trim());
+  return [trimmed];
+}
+
+function parseDelimited(text: string): string[][] {
+  const firstLine = text.split(/\r?\n/, 1)[0] ?? '';
+  const counts = [',', ';', '\t'].map((delimiter) => [delimiter, firstLine.split(delimiter).length - 1] as const);
+  const [delimiter] = counts.reduce((best, item) => (item[1] > best[1] ? item : best));
+  try {
+    return (parseCsv(text, { delimiter, relax_column_count: true, skip_empty_lines: true, trim: true, bom: true }) as string[][]).map((row) => row.map((cell) => cell.normalize('NFC')));
+  } catch {
+    throw new DocumentReadError('Không đọc được tệp CSV: kiểm tra dấu ngoặc kép và dấu phân cách');
+  }
+}
+
+/**
+ * Đọc dữ liệu dạng bảng từ bất kỳ định dạng hỗ trợ: CSV/TSV, Excel (sheet đầu có dữ liệu), Word (bảng đầu tiên,
+ * không có bảng thì từng dòng), PDF và TXT (từng dòng, tách theo tab/|/;/, hoặc nhiều khoảng trắng).
+ * Trả các dòng không rỗng; việc nhận diện dòng tiêu đề do nơi gọi làm.
+ */
+export async function readTable(filename: string, buffer: Buffer): Promise<string[][]> {
+  const kind = detectKind(filename, buffer);
+  let rows: string[][];
+  if (kind === 'csv') rows = parseDelimited(decodeText(buffer));
+  else if (kind === 'xlsx') rows = (await readXlsxSheets(buffer)).find((sheet) => sheet.rows.length)?.rows ?? [];
+  else if (kind === 'docx') {
+    const value = await parseInWorker<string>('docx-html', buffer);
+    const table = tablesFromHtml(value).sort((a, b) => b.length - a.length)[0];
+    rows = table ?? (await parseInWorker<string>('docx-text', buffer)).split(/\r?\n/).filter((line) => line.trim()).map(splitLine);
+  } else if (kind === 'pdf') {
+    const pages = await extractPdfPages(buffer, { cells: true }).catch(() => { throw new DocumentReadError('Không đọc được tệp PDF'); });
+    rows = pages.flatMap((page) => page.text.split(/\r?\n/)).filter((line) => line.trim()).map(splitLine);
+  } else {
+    const text = decodeText(buffer);
+    rows = /\t|;|,/.test(text.split(/\r?\n/, 1)[0] ?? '') ? parseDelimited(text) : text.split(/\r?\n/).filter((line) => line.trim()).map(splitLine);
+  }
+  return rows.map((row) => row.map((cell) => (cell ?? '').toString().trim())).filter((row) => row.some(Boolean));
+}
+
+/**
+ * Text theo "trang" cho học liệu AI. PDF giữ số trang thật; định dạng khác chia theo đoạn văn thành các phần
+ * khoảng `sectionChars` ký tự (số trang = số thứ tự phần) để trích dẫn nguồn vẫn trỏ được vị trí.
+ */
+export async function extractDocumentPages(filename: string, buffer: Buffer, sectionChars = 3000): Promise<{ kind: DocumentKind; pages: { page: number; text: string }[] }> {
+  const kind = detectKind(filename, buffer);
+  if (kind === 'pdf') return { kind, pages: await extractPdfPages(buffer) };
+  let paragraphs: string[];
+  if (kind === 'docx') {
+    const value = await parseInWorker<string>('docx-text', buffer);
+    paragraphs = value.normalize('NFC').split(/\n\s*\n|\r?\n/);
+  } else if (kind === 'xlsx') {
+    paragraphs = (await readXlsxSheets(buffer)).flatMap((sheet) => {
+      const [header, ...body] = sheet.rows;
+      if (!header) return [];
+      // Mỗi dòng thành một câu "Cột: giá trị; ..." để model đọc được quan hệ giữa cột và giá trị.
+      return [`Bảng ${sheet.name}`, ...body.map((row) => row.map((value, i) => (value ? `${header[i] || `Cột ${i + 1}`}: ${value}` : '')).filter(Boolean).join('; '))];
+    });
+  } else if (kind === 'csv') {
+    const [header, ...body] = parseDelimited(decodeText(buffer));
+    paragraphs = header ? body.map((row) => row.map((value, i) => (value ? `${header[i] || `Cột ${i + 1}`}: ${value}` : '')).filter(Boolean).join('; ')) : [];
+  } else paragraphs = decodeText(buffer).split(/\n\s*\n|\r?\n/);
+  const pages: { page: number; text: string }[] = [];
+  let current = '';
+  for (const paragraph of paragraphs.map((p) => p.replace(/[ \t]+/g, ' ').trim()).filter(Boolean)) {
+    if (current && current.length + paragraph.length + 1 > sectionChars) {
+      pages.push({ page: pages.length + 1, text: current });
+      current = '';
+    }
+    current = current ? `${current}\n${paragraph}` : paragraph;
+  }
+  if (current) pages.push({ page: pages.length + 1, text: current });
+  return { kind, pages };
+}

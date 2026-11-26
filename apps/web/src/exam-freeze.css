@@ -1,0 +1,33 @@
+/* transitions.dev recipes 06 / 22 / 04, using the existing shared motion scale. */
+:root {
+  --modal-open-dur: 250ms; --modal-close-dur: 150ms; --modal-scale: .96;
+  --modal-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --toast-open: 350ms; --toast-close: 250ms; --toast-distance: 16px;
+  --toast-blur: 2px; --toast-scale: .97; --toast-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --text-swap-dur: 150ms; --text-swap-translate-y: 4px; --text-swap-blur: 2px; --text-swap-ease: ease-in-out;
+  --freeze-ink: #075985; --freeze-bg: #e0f2fe; --freeze-border: #38bdf8;
+}
+[data-theme='dark'] { --freeze-ink: #bae6fd; --freeze-bg: #0c3549; --freeze-border: #0e7490; }
+.admin-status.is-frozen, .exam-state.is-frozen { background: var(--freeze-bg); color: var(--freeze-ink); }
+.live-exam-card.is-frozen { border-color: var(--freeze-border); }
+.live-exam-card.is-frozen .live-card-clock { color: var(--freeze-ink); }
+.freeze-dialog { width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); box-sizing: border-box; padding: 32px; color: var(--text); background: var(--surface); border: 1px solid var(--freeze-border); border-radius: var(--radius); box-shadow: var(--shadow); opacity: 0; transform: scale(var(--modal-scale)); transition: opacity var(--modal-open-dur) var(--modal-ease), transform var(--modal-open-dur) var(--modal-ease); }
+.freeze-dialog::backdrop { background: rgb(9 22 38 / .72); }
+.freeze-dialog > svg { color: var(--freeze-ink); }
+.freeze-dialog h2 { font-size: 21px; line-height: 1.5; margin: 16px 0 12px; outline: none; }
+/* Tiêu đề chỉ nhận focus để trình đọc màn hình đọc ngay; không vẽ khung focus vì không phải phần tử tương tác. */
+.freeze-dialog h2:focus, .freeze-dialog h2:focus-visible { outline: none; box-shadow: none; }
+.freeze-dialog p { font-size: 14px; line-height: 1.8; margin: 0; }
+.freeze-dialog.is-open { opacity: 1; transform: scale(1); }
+.freeze-dialog.is-closing { opacity: 0; transform: scale(var(--modal-scale)); transition-duration: var(--modal-close-dur); }
+.freeze-toast { position: fixed; z-index: 200; bottom: 24px; left: 50%; width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 16px 20px; background: var(--freeze-bg); color: var(--freeze-ink); border: 1px solid var(--freeze-border); border-radius: var(--radius); box-shadow: var(--shadow); pointer-events: none; opacity: 0; transform: translate(-50%, var(--toast-distance)) scale(var(--toast-scale)); filter: blur(var(--toast-blur)); transition: opacity var(--toast-close) var(--toast-ease), transform var(--toast-close) var(--toast-ease), filter var(--toast-close) var(--toast-ease); }
+.freeze-toast.is-open { opacity: 1; transform: translate(-50%, 0) scale(1); filter: blur(0); transition-duration: var(--toast-open); }
+.freeze-text { animation: freeze-text-in var(--text-swap-dur) var(--text-swap-ease); }
+@keyframes freeze-text-in { from { opacity: 0; transform: translateY(var(--text-swap-translate-y)); filter: blur(var(--text-swap-blur)); } }
+.exam-lifecycle-bar .button { min-height: 44px; transition: transform var(--dur-fast) var(--ease-smooth); }
+.exam-lifecycle-bar .button:hover { transform: translateY(-1px); }
+.exam-lifecycle-bar .button:active { transform: translateY(1px) scale(.985); }
+[data-state='FROZEN'] { --exam-accent: var(--freeze-ink); --exam-tint: var(--freeze-bg); }
+@media (prefers-reduced-motion: reduce) {
+  .freeze-dialog, .freeze-toast, .freeze-text, .exam-lifecycle-bar .button { transition: none !important; animation: none !important; }
+}

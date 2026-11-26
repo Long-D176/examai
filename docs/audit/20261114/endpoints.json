@@ -1,0 +1,1253 @@
+[
+  {
+    "id": "F-001",
+    "verb": "GET",
+    "route": "/api/v1/admin/subjects/:id/question-bank",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "@Param('id', ParseUUIDPipe) subjectId: string; @Query() query: QuestionBankMetadataQuery",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:19",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts"
+    ]
+  },
+  {
+    "id": "F-002",
+    "verb": "DELETE",
+    "route": "/api/v1/subjects/:id",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id', ParseUUIDPipe) id: string; @Body() dto: DeleteAcademicDto",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:37",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts"
+    ]
+  },
+  {
+    "id": "F-003",
+    "verb": "DELETE",
+    "route": "/api/v1/semesters/:id",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id', ParseUUIDPipe) id: string; @Body() dto: DeleteAcademicDto",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:40",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts"
+    ]
+  },
+  {
+    "id": "F-004",
+    "verb": "DELETE",
+    "route": "/api/v1/admin/administrative-classes/:id",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id', ParseUUIDPipe) id: string; @Body() dto: DeleteAcademicDto",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:43",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts"
+    ]
+  },
+  {
+    "id": "F-005",
+    "verb": "DELETE",
+    "route": "/api/v1/['course-sections/:id', 'classes/:id']",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id', ParseUUIDPipe) id: string; @Body() dto: DeleteAcademicDto",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:46",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts"
+    ]
+  },
+  {
+    "id": "F-006",
+    "verb": "GET",
+    "route": "/api/v1/my/academic-profile",
+    "roles": "STUDENT",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "—",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:80",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts"
+    ]
+  },
+  {
+    "id": "F-007",
+    "verb": "GET",
+    "route": "/api/v1/my/course-sections",
+    "roles": "STUDENT",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "—",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:87",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts",
+      "tests/e2e/student-course-profile.spec.ts"
+    ]
+  },
+  {
+    "id": "F-008",
+    "verb": "GET",
+    "route": "/api/v1/my/course-sections/:id/exams",
+    "roles": "STUDENT",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "@Param('id', ParseUUIDPipe) id: string",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:97",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts"
+    ]
+  },
+  {
+    "id": "F-009",
+    "verb": "GET",
+    "route": "/api/v1/subjects",
+    "roles": "ADMIN, LECTURER",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "—",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:109",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts",
+      "tests/academic/acceptance.spec.ts",
+      "tests/e2e/academic-concept-preview.spec.ts",
+      "tests/e2e/admin-api.spec.ts"
+    ]
+  },
+  {
+    "id": "F-010",
+    "verb": "POST",
+    "route": "/api/v1/subjects",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Body() dto: CreateSubjectDto",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:114",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts",
+      "tests/academic/acceptance.spec.ts",
+      "tests/e2e/academic-concept-preview.spec.ts",
+      "tests/e2e/admin-api.spec.ts"
+    ]
+  },
+  {
+    "id": "F-011",
+    "verb": "PATCH",
+    "route": "/api/v1/subjects/:id",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string; @Body() dto: CreateSubjectDto",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:123",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts"
+    ]
+  },
+  {
+    "id": "F-012",
+    "verb": "POST",
+    "route": "/api/v1/subjects/:id/topics",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') subjectId: string; @Body() dto: CreateTopicDto",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:133",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts"
+    ]
+  },
+  {
+    "id": "F-013",
+    "verb": "GET",
+    "route": "/api/v1/semesters",
+    "roles": "ADMIN, LECTURER",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "—",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:143",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts",
+      "tests/academic/controls-audit.spec.ts"
+    ]
+  },
+  {
+    "id": "F-014",
+    "verb": "POST",
+    "route": "/api/v1/semesters",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Body() dto: CreateSemesterDto",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:146",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts",
+      "tests/academic/controls-audit.spec.ts"
+    ]
+  },
+  {
+    "id": "F-015",
+    "verb": "PATCH",
+    "route": "/api/v1/semesters/:id",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string; @Body() dto: CreateSemesterDto",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:157",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts"
+    ]
+  },
+  {
+    "id": "F-016",
+    "verb": "GET",
+    "route": "/api/v1/admin/administrative-classes",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "—",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:170",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts"
+    ]
+  },
+  {
+    "id": "F-017",
+    "verb": "POST",
+    "route": "/api/v1/admin/administrative-classes",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Body() dto: CreateAdministrativeClassDto",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:173",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts"
+    ]
+  },
+  {
+    "id": "F-018",
+    "verb": "PATCH",
+    "route": "/api/v1/admin/administrative-classes/:id",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string; @Body() dto: CreateAdministrativeClassDto",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:182",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts"
+    ]
+  },
+  {
+    "id": "F-019",
+    "verb": "PUT",
+    "route": "/api/v1/admin/students/:id/profile",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') userId: string; @Body() dto: SetStudentProfileDto",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:191",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts"
+    ]
+  },
+  {
+    "id": "F-020",
+    "verb": "GET",
+    "route": "/api/v1/['course-sections', 'classes']",
+    "roles": "ADMIN, LECTURER",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "@Query('subjectId') subjectId?: string; @Query('semesterId') semesterId?: string; @Query('includeEnrollmentHistory') includeEnrollmentHistory?: string; @Query('page') pageQuery?: string; @Query('limit') limitQuery?: string; @Query('search') search?: string; @Query('lecturerId') lecturerId?: string",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:202",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts"
+    ]
+  },
+  {
+    "id": "F-021",
+    "verb": "POST",
+    "route": "/api/v1/['course-sections', 'classes']",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Body() dto: CreateClassDto",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:220",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts"
+    ]
+  },
+  {
+    "id": "F-022",
+    "verb": "GET",
+    "route": "/api/v1/course-sections/:id",
+    "roles": "ADMIN, LECTURER",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "@Param('id') id: string",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:244",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts"
+    ]
+  },
+  {
+    "id": "F-023",
+    "verb": "PATCH",
+    "route": "/api/v1/course-sections/:id",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string; @Body() dto: UpdateClassDto",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:251",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts"
+    ]
+  },
+  {
+    "id": "F-024",
+    "verb": "GET",
+    "route": "/api/v1/['course-sections/:id/enrollments', 'classes/:id/members']",
+    "roles": "ADMIN, LECTURER",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "@Param('id') id: string; @Query('page') pageQuery?: string; @Query('limit') limitQuery?: string; @Query('search') search?: string; @Query('status') enrollmentStatus?: string",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:268",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts"
+    ]
+  },
+  {
+    "id": "F-025",
+    "verb": "PUT",
+    "route": "/api/v1/course-sections/:id/enrollments",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') sectionId: string; @Body() dto: SetEnrollmentDto",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:287",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts"
+    ]
+  },
+  {
+    "id": "F-026",
+    "verb": "POST",
+    "route": "/api/v1/classes/:id/members",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') sectionId: string; @Body() dto: AddMemberDto",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:298",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts"
+    ]
+  },
+  {
+    "id": "F-027",
+    "verb": "PUT",
+    "route": "/api/v1/classes/:id/members",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') sectionId: string; @Body() dto: SetMembersDto",
+    "source": "apps/api/src/modules/academics/academics.controller.ts:306",
+    "tests": [
+      "apps/api/src/modules/academics/my-course-sections.spec.ts"
+    ]
+  },
+  {
+    "id": "F-028",
+    "verb": "GET",
+    "route": "/api/v1/admin/exam-management",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "—",
+    "source": "apps/api/src/modules/admin/admin.controller.ts:15",
+    "tests": [
+      "tests/e2e/admin-api.spec.ts",
+      "tests/e2e/admin-reference.spec.ts"
+    ]
+  },
+  {
+    "id": "F-029",
+    "verb": "GET",
+    "route": "/api/v1/admin/dashboard",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "—",
+    "source": "apps/api/src/modules/admin/admin.controller.ts:20",
+    "tests": [
+      "tests/e2e/admin-api.spec.ts",
+      "tests/e2e/admin-reference.spec.ts"
+    ]
+  },
+  {
+    "id": "F-030",
+    "verb": "GET",
+    "route": "/api/v1/admin/live-exams",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "—",
+    "source": "apps/api/src/modules/admin/admin.controller.ts:88",
+    "tests": [
+      "tests/academic/live-monitoring.spec.ts",
+      "tests/e2e/admin-api.spec.ts",
+      "tests/e2e/admin-reference.spec.ts"
+    ]
+  },
+  {
+    "id": "F-031",
+    "verb": "GET",
+    "route": "/api/v1/ai/config",
+    "roles": "LECTURER",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "—",
+    "source": "apps/api/src/modules/ai/ai.controller.ts:48",
+    "tests": [
+      "apps/api/src/modules/ai/ai.controller.spec.ts",
+      "apps/worker/src/ai-job.integration.spec.ts",
+      "apps/worker/src/ai.spec.ts",
+      "tests/ai/ai-generation.spec.ts",
+      "tests/ai/pdf-drop.spec.ts",
+      "ml/tests/test_export_training.py"
+    ]
+  },
+  {
+    "id": "F-032",
+    "verb": "POST",
+    "route": "/api/v1/ai/jobs",
+    "roles": "LECTURER",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Body() dto: CreateAiJobDto",
+    "source": "apps/api/src/modules/ai/ai.controller.ts:54",
+    "tests": [
+      "apps/api/src/modules/ai/ai.controller.spec.ts",
+      "apps/worker/src/ai-job.integration.spec.ts",
+      "apps/worker/src/ai.spec.ts",
+      "tests/ai/ai-generation.spec.ts",
+      "tests/ai/pdf-drop.spec.ts",
+      "ml/tests/test_export_training.py"
+    ]
+  },
+  {
+    "id": "F-033",
+    "verb": "GET",
+    "route": "/api/v1/ai/jobs/:id",
+    "roles": "LECTURER",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "@Param('id') id: string",
+    "source": "apps/api/src/modules/ai/ai.controller.ts:85",
+    "tests": [
+      "apps/api/src/modules/ai/ai.controller.spec.ts",
+      "apps/worker/src/ai-job.integration.spec.ts",
+      "apps/worker/src/ai.spec.ts",
+      "tests/ai/ai-generation.spec.ts",
+      "tests/ai/pdf-drop.spec.ts",
+      "ml/tests/test_export_training.py"
+    ]
+  },
+  {
+    "id": "F-034",
+    "verb": "POST",
+    "route": "/api/v1/ai/candidates/:id/accept",
+    "roles": "LECTURER",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string",
+    "source": "apps/api/src/modules/ai/ai.controller.ts:94",
+    "tests": [
+      "apps/api/src/modules/ai/ai.controller.spec.ts",
+      "apps/worker/src/ai-job.integration.spec.ts",
+      "apps/worker/src/ai.spec.ts",
+      "tests/ai/ai-generation.spec.ts",
+      "tests/ai/pdf-drop.spec.ts",
+      "ml/tests/test_export_training.py"
+    ]
+  },
+  {
+    "id": "F-035",
+    "verb": "PATCH",
+    "route": "/api/v1/ai/candidates/:id",
+    "roles": "LECTURER",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string; @Body() dto: UpdateAiCandidateDto",
+    "source": "apps/api/src/modules/ai/ai.controller.ts:130",
+    "tests": [
+      "apps/api/src/modules/ai/ai.controller.spec.ts",
+      "apps/worker/src/ai-job.integration.spec.ts",
+      "apps/worker/src/ai.spec.ts",
+      "tests/ai/ai-generation.spec.ts",
+      "tests/ai/pdf-drop.spec.ts",
+      "ml/tests/test_export_training.py"
+    ]
+  },
+  {
+    "id": "F-036",
+    "verb": "POST",
+    "route": "/api/v1/ai/candidates/:id/reject",
+    "roles": "LECTURER",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string",
+    "source": "apps/api/src/modules/ai/ai.controller.ts:166",
+    "tests": [
+      "apps/api/src/modules/ai/ai.controller.spec.ts",
+      "apps/worker/src/ai-job.integration.spec.ts",
+      "apps/worker/src/ai.spec.ts",
+      "tests/ai/ai-generation.spec.ts",
+      "tests/ai/pdf-drop.spec.ts",
+      "ml/tests/test_export_training.py"
+    ]
+  },
+  {
+    "id": "F-037",
+    "verb": "POST",
+    "route": "/api/v1/exams/:id/attempts",
+    "roles": "STUDENT",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string",
+    "source": "apps/api/src/modules/attempts/attempts.controller.ts:18",
+    "tests": [
+      "apps/api/src/modules/attempts/attempt-concurrency.integration.spec.ts",
+      "apps/api/src/modules/attempts/attempts.service.spec.ts"
+    ]
+  },
+  {
+    "id": "F-038",
+    "verb": "GET",
+    "route": "/api/v1/attempts/:id",
+    "roles": "STUDENT",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "@Param('id') id: string",
+    "source": "apps/api/src/modules/attempts/attempts.controller.ts:23",
+    "tests": [
+      "apps/api/src/modules/attempts/attempt-concurrency.integration.spec.ts",
+      "apps/api/src/modules/attempts/attempts.service.spec.ts"
+    ]
+  },
+  {
+    "id": "F-039",
+    "verb": "PUT",
+    "route": "/api/v1/attempts/:id/answers/:questionId",
+    "roles": "STUDENT",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string; @Param('questionId') questionId: string; @Body() dto: SaveAnswerDto",
+    "source": "apps/api/src/modules/attempts/attempts.controller.ts:27",
+    "tests": [
+      "apps/api/src/modules/attempts/attempt-concurrency.integration.spec.ts",
+      "apps/api/src/modules/attempts/attempts.service.spec.ts"
+    ]
+  },
+  {
+    "id": "F-040",
+    "verb": "POST",
+    "route": "/api/v1/attempts/:id/questions/:questionId/time",
+    "roles": "STUDENT",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string; @Param('questionId') questionId: string; @Body() dto: RecordQuestionTimeDto",
+    "source": "apps/api/src/modules/attempts/attempts.controller.ts:37",
+    "tests": [
+      "apps/api/src/modules/attempts/attempt-concurrency.integration.spec.ts",
+      "apps/api/src/modules/attempts/attempts.service.spec.ts"
+    ]
+  },
+  {
+    "id": "F-041",
+    "verb": "POST",
+    "route": "/api/v1/attempts/:id/submit",
+    "roles": "STUDENT",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string",
+    "source": "apps/api/src/modules/attempts/attempts.controller.ts:47",
+    "tests": [
+      "apps/api/src/modules/attempts/attempt-concurrency.integration.spec.ts",
+      "apps/api/src/modules/attempts/attempts.service.spec.ts"
+    ]
+  },
+  {
+    "id": "F-042",
+    "verb": "GET",
+    "route": "/api/v1/audit",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "—",
+    "source": "apps/api/src/modules/audit/audit.controller.ts:13",
+    "tests": [
+      "tests/academic/controls-audit.spec.ts"
+    ]
+  },
+  {
+    "id": "F-043",
+    "verb": "POST",
+    "route": "/api/v1/auth/login",
+    "roles": "Không khai báo role",
+    "guards": "{ default: { limit: Number(process.env.THROTTLE_LOGIN_LIMIT ?? 10), ttl: 60_000 }, network: { limit: 600, ttl: 60_000 } }",
+    "inputs": "@Body() dto: LoginDto",
+    "source": "apps/api/src/modules/auth/auth.controller.ts:19",
+    "tests": [
+      "apps/api/src/modules/auth/auth.service.spec.ts",
+      "apps/api/src/modules/auth/change-password.spec.ts",
+      "apps/api/src/shared/api-exception.filter.spec.ts",
+      "apps/api/src/shared/throttle-trackers.spec.ts",
+      "tests/e2e/admin-api.spec.ts"
+    ]
+  },
+  {
+    "id": "F-044",
+    "verb": "POST",
+    "route": "/api/v1/auth/logout",
+    "roles": "Không khai báo role",
+    "guards": "AuthGuard, CsrfGuard",
+    "inputs": "—",
+    "source": "apps/api/src/modules/auth/auth.controller.ts:33",
+    "tests": [
+      "apps/api/src/modules/auth/auth.service.spec.ts",
+      "apps/api/src/modules/auth/change-password.spec.ts"
+    ]
+  },
+  {
+    "id": "F-045",
+    "verb": "GET",
+    "route": "/api/v1/auth/me",
+    "roles": "Không khai báo role",
+    "guards": "AuthGuard",
+    "inputs": "—",
+    "source": "apps/api/src/modules/auth/auth.controller.ts:42",
+    "tests": [
+      "apps/api/src/modules/auth/auth.service.spec.ts",
+      "apps/api/src/modules/auth/change-password.spec.ts"
+    ]
+  },
+  {
+    "id": "F-046",
+    "verb": "POST",
+    "route": "/api/v1/auth/change-password",
+    "roles": "Không khai báo role",
+    "guards": "AuthGuard, CsrfGuard; { default: { limit: 5, ttl: 60000 } }",
+    "inputs": "@Body() dto: ChangePasswordDto",
+    "source": "apps/api/src/modules/auth/auth.controller.ts:46",
+    "tests": [
+      "apps/api/src/modules/auth/auth.service.spec.ts",
+      "apps/api/src/modules/auth/change-password.spec.ts"
+    ]
+  },
+  {
+    "id": "F-047",
+    "verb": "POST",
+    "route": "/api/v1/attempts/:id/events",
+    "roles": "STUDENT",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string; @Body() dto: CreateEventDto",
+    "source": "apps/api/src/modules/events/events.controller.ts:25",
+    "tests": []
+  },
+  {
+    "id": "F-048",
+    "verb": "GET",
+    "route": "/api/v1/exams/:id/events",
+    "roles": "LECTURER",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "@Param('id') id: string",
+    "source": "apps/api/src/modules/events/events.controller.ts:38",
+    "tests": []
+  },
+  {
+    "id": "F-049",
+    "verb": "GET",
+    "route": "/api/v1/exams",
+    "roles": "ADMIN, LECTURER",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "—",
+    "source": "apps/api/src/modules/exams/exams.controller.ts:24",
+    "tests": [
+      "apps/api/src/modules/exams/academic-exam.integration.spec.ts",
+      "apps/api/src/modules/exams/exam-schedule.spec.ts",
+      "apps/api/src/modules/exams/exams.controller.spec.ts",
+      "apps/api/src/modules/exams/question-selection.spec.ts",
+      "tests/academic/acceptance.spec.ts",
+      "tests/academic/exam-wizard.spec.ts",
+      "tests/academic/question-quality-ui.spec.ts",
+      "tests/academic/reports-rbac.spec.ts",
+      "tests/academic/student-exam-state.spec.ts",
+      "tests/e2e/admin-api.spec.ts",
+      "tests/e2e/asynchronous-exam.spec.ts",
+      "tests/e2e/exam-form-layout.spec.ts",
+      "tests/e2e/student-course-profile.spec.ts",
+      "tests/e2e/student-review-visual.spec.ts"
+    ]
+  },
+  {
+    "id": "F-050",
+    "verb": "GET",
+    "route": "/api/v1/exams/:id",
+    "roles": "ADMIN, LECTURER",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "@Param('id') id: string",
+    "source": "apps/api/src/modules/exams/exams.controller.ts:29",
+    "tests": [
+      "apps/api/src/modules/exams/academic-exam.integration.spec.ts",
+      "apps/api/src/modules/exams/exam-schedule.spec.ts",
+      "apps/api/src/modules/exams/exams.controller.spec.ts",
+      "apps/api/src/modules/exams/question-selection.spec.ts"
+    ]
+  },
+  {
+    "id": "F-051",
+    "verb": "POST",
+    "route": "/api/v1/exams/:id/lifecycle",
+    "roles": "ADMIN, LECTURER",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string; @Body() dto: ExamLifecycleDto",
+    "source": "apps/api/src/modules/exams/exams.controller.ts:34",
+    "tests": [
+      "apps/api/src/modules/exams/academic-exam.integration.spec.ts",
+      "apps/api/src/modules/exams/exam-schedule.spec.ts",
+      "apps/api/src/modules/exams/exams.controller.spec.ts",
+      "apps/api/src/modules/exams/question-selection.spec.ts"
+    ]
+  },
+  {
+    "id": "F-052",
+    "verb": "DELETE",
+    "route": "/api/v1/exams/:id",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string; @Body() dto: DeleteExamDto",
+    "source": "apps/api/src/modules/exams/exams.controller.ts:39",
+    "tests": [
+      "apps/api/src/modules/exams/academic-exam.integration.spec.ts",
+      "apps/api/src/modules/exams/exam-schedule.spec.ts",
+      "apps/api/src/modules/exams/exams.controller.spec.ts",
+      "apps/api/src/modules/exams/question-selection.spec.ts"
+    ]
+  },
+  {
+    "id": "F-053",
+    "verb": "POST",
+    "route": "/api/v1/exams",
+    "roles": "ADMIN, LECTURER",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Body() dto: CreateExamDto",
+    "source": "apps/api/src/modules/exams/exams.controller.ts:44",
+    "tests": [
+      "apps/api/src/modules/exams/academic-exam.integration.spec.ts",
+      "apps/api/src/modules/exams/exam-schedule.spec.ts",
+      "apps/api/src/modules/exams/exams.controller.spec.ts",
+      "apps/api/src/modules/exams/question-selection.spec.ts",
+      "tests/academic/acceptance.spec.ts",
+      "tests/academic/exam-wizard.spec.ts",
+      "tests/academic/question-quality-ui.spec.ts",
+      "tests/academic/reports-rbac.spec.ts",
+      "tests/academic/student-exam-state.spec.ts",
+      "tests/e2e/admin-api.spec.ts",
+      "tests/e2e/asynchronous-exam.spec.ts",
+      "tests/e2e/exam-form-layout.spec.ts",
+      "tests/e2e/student-course-profile.spec.ts",
+      "tests/e2e/student-review-visual.spec.ts"
+    ]
+  },
+  {
+    "id": "F-054",
+    "verb": "PATCH",
+    "route": "/api/v1/exams/:id",
+    "roles": "ADMIN, LECTURER",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string; @Body() dto: CreateExamDto",
+    "source": "apps/api/src/modules/exams/exams.controller.ts:54",
+    "tests": [
+      "apps/api/src/modules/exams/academic-exam.integration.spec.ts",
+      "apps/api/src/modules/exams/exam-schedule.spec.ts",
+      "apps/api/src/modules/exams/exams.controller.spec.ts",
+      "apps/api/src/modules/exams/question-selection.spec.ts"
+    ]
+  },
+  {
+    "id": "F-055",
+    "verb": "PUT",
+    "route": "/api/v1/exams/:id/rules",
+    "roles": "ADMIN, LECTURER",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string; @Body() dto: SetRulesDto",
+    "source": "apps/api/src/modules/exams/exams.controller.ts:72",
+    "tests": [
+      "apps/api/src/modules/exams/academic-exam.integration.spec.ts",
+      "apps/api/src/modules/exams/exam-schedule.spec.ts",
+      "apps/api/src/modules/exams/exams.controller.spec.ts",
+      "apps/api/src/modules/exams/question-selection.spec.ts"
+    ]
+  },
+  {
+    "id": "F-056",
+    "verb": "POST",
+    "route": "/api/v1/exams/:id/generate",
+    "roles": "ADMIN, LECTURER",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string",
+    "source": "apps/api/src/modules/exams/exams.controller.ts:81",
+    "tests": [
+      "apps/api/src/modules/exams/academic-exam.integration.spec.ts",
+      "apps/api/src/modules/exams/exam-schedule.spec.ts",
+      "apps/api/src/modules/exams/exams.controller.spec.ts",
+      "apps/api/src/modules/exams/question-selection.spec.ts"
+    ]
+  },
+  {
+    "id": "F-057",
+    "verb": "PUT",
+    "route": "/api/v1/exams/:id/questions",
+    "roles": "ADMIN, LECTURER",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string; @Body() dto: SetQuestionsDto",
+    "source": "apps/api/src/modules/exams/exams.controller.ts:97",
+    "tests": [
+      "apps/api/src/modules/exams/academic-exam.integration.spec.ts",
+      "apps/api/src/modules/exams/exam-schedule.spec.ts",
+      "apps/api/src/modules/exams/exams.controller.spec.ts",
+      "apps/api/src/modules/exams/question-selection.spec.ts"
+    ]
+  },
+  {
+    "id": "F-058",
+    "verb": "GET",
+    "route": "/api/v1/exams/:id/scope-preview",
+    "roles": "ADMIN, LECTURER",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "@Param('id') id: string",
+    "source": "apps/api/src/modules/exams/exams.controller.ts:108",
+    "tests": [
+      "apps/api/src/modules/exams/academic-exam.integration.spec.ts",
+      "apps/api/src/modules/exams/exam-schedule.spec.ts",
+      "apps/api/src/modules/exams/exams.controller.spec.ts",
+      "apps/api/src/modules/exams/question-selection.spec.ts"
+    ]
+  },
+  {
+    "id": "F-059",
+    "verb": "PUT",
+    "route": "/api/v1/exams/[':id/scope', ':id/assignments']",
+    "roles": "ADMIN, LECTURER",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string; @Body() dto: SetAssignmentsDto",
+    "source": "apps/api/src/modules/exams/exams.controller.ts:129",
+    "tests": [
+      "apps/api/src/modules/exams/academic-exam.integration.spec.ts",
+      "apps/api/src/modules/exams/exam-schedule.spec.ts",
+      "apps/api/src/modules/exams/exams.controller.spec.ts",
+      "apps/api/src/modules/exams/question-selection.spec.ts"
+    ]
+  },
+  {
+    "id": "F-060",
+    "verb": "GET",
+    "route": "/api/v1/exams/:id/candidates",
+    "roles": "ADMIN, LECTURER",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "@Param('id') id: string",
+    "source": "apps/api/src/modules/exams/exams.controller.ts:144",
+    "tests": [
+      "apps/api/src/modules/exams/academic-exam.integration.spec.ts",
+      "apps/api/src/modules/exams/exam-schedule.spec.ts",
+      "apps/api/src/modules/exams/exams.controller.spec.ts",
+      "apps/api/src/modules/exams/question-selection.spec.ts"
+    ]
+  },
+  {
+    "id": "F-061",
+    "verb": "POST",
+    "route": "/api/v1/exams/:id/candidates/reconcile",
+    "roles": "ADMIN, LECTURER",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string; @Body() dto: ReconcileCandidatesDto",
+    "source": "apps/api/src/modules/exams/exams.controller.ts:150",
+    "tests": [
+      "apps/api/src/modules/exams/academic-exam.integration.spec.ts",
+      "apps/api/src/modules/exams/exam-schedule.spec.ts",
+      "apps/api/src/modules/exams/exams.controller.spec.ts",
+      "apps/api/src/modules/exams/question-selection.spec.ts"
+    ]
+  },
+  {
+    "id": "F-062",
+    "verb": "POST",
+    "route": "/api/v1/exams/:id/publish",
+    "roles": "ADMIN, LECTURER",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string; @Body() body: PublishExamDto",
+    "source": "apps/api/src/modules/exams/exams.controller.ts:153",
+    "tests": [
+      "apps/api/src/modules/exams/academic-exam.integration.spec.ts",
+      "apps/api/src/modules/exams/exam-schedule.spec.ts",
+      "apps/api/src/modules/exams/exams.controller.spec.ts",
+      "apps/api/src/modules/exams/question-selection.spec.ts"
+    ]
+  },
+  {
+    "id": "F-063",
+    "verb": "GET",
+    "route": "/api/v1/exams/:id/publish-preview",
+    "roles": "ADMIN, LECTURER",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "@Param('id') id: string",
+    "source": "apps/api/src/modules/exams/exams.controller.ts:156",
+    "tests": [
+      "apps/api/src/modules/exams/academic-exam.integration.spec.ts",
+      "apps/api/src/modules/exams/exam-schedule.spec.ts",
+      "apps/api/src/modules/exams/exams.controller.spec.ts",
+      "apps/api/src/modules/exams/question-selection.spec.ts"
+    ]
+  },
+  {
+    "id": "F-064",
+    "verb": "GET",
+    "route": "/api/v1/health/live",
+    "roles": "Không khai báo role",
+    "guards": "",
+    "inputs": "—",
+    "source": "apps/api/src/modules/health/health.controller.ts:10",
+    "tests": [
+      "apps/api/src/modules/health/health.controller.spec.ts",
+      "apps/api/src/shared/throttle-trackers.spec.ts"
+    ]
+  },
+  {
+    "id": "F-065",
+    "verb": "GET",
+    "route": "/api/v1/health/ready",
+    "roles": "Không khai báo role",
+    "guards": "",
+    "inputs": "—",
+    "source": "apps/api/src/modules/health/health.controller.ts:16",
+    "tests": [
+      "apps/api/src/modules/health/health.controller.spec.ts"
+    ]
+  },
+  {
+    "id": "F-066",
+    "verb": "POST",
+    "route": "/api/v1/imports/preview",
+    "roles": "LECTURER",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@UploadedFile() file: Express.Multer.File",
+    "source": "apps/api/src/modules/imports/imports.controller.ts:57",
+    "tests": []
+  },
+  {
+    "id": "F-067",
+    "verb": "GET",
+    "route": "/api/v1/imports/:id",
+    "roles": "LECTURER",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "@Param('id') id: string",
+    "source": "apps/api/src/modules/imports/imports.controller.ts:120",
+    "tests": []
+  },
+  {
+    "id": "F-068",
+    "verb": "POST",
+    "route": "/api/v1/imports/:id/commit",
+    "roles": "LECTURER",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string; @Body() mapping: ImportMappingDto",
+    "source": "apps/api/src/modules/imports/imports.controller.ts:130",
+    "tests": []
+  },
+  {
+    "id": "F-069",
+    "verb": "POST",
+    "route": "/api/v1/knowledge/documents",
+    "roles": "LECTURER",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@UploadedFile() file: Express.Multer.File",
+    "source": "apps/api/src/modules/knowledge/knowledge.controller.ts:44",
+    "tests": [
+      "apps/api/src/modules/knowledge/knowledge.controller.spec.ts"
+    ]
+  },
+  {
+    "id": "F-070",
+    "verb": "GET",
+    "route": "/api/v1/knowledge/documents/:id",
+    "roles": "LECTURER",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "@Param('id') id: string",
+    "source": "apps/api/src/modules/knowledge/knowledge.controller.ts:68",
+    "tests": [
+      "apps/api/src/modules/knowledge/knowledge.controller.spec.ts"
+    ]
+  },
+  {
+    "id": "F-071",
+    "verb": "GET",
+    "route": "/api/v1/questions",
+    "roles": "ADMIN, LECTURER",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "@Query('status') status?: 'DRAFT' | 'PENDING' | 'APPROVED' | 'ARCHIVED'; @Query('examId') examId?: string; @Query('page') pageQuery?: string; @Query('limit') limitQuery?: string; @Query('search') search?: string; @Query('subjectId') subjectId?: string; @Query('difficulty') difficulty?: string; @Query('sort') sort?: string; @Query('quality') quality?: string",
+    "source": "apps/api/src/modules/questions/questions.controller.ts:36",
+    "tests": [
+      "apps/api/src/modules/questions/difficulty-import.integration.spec.ts",
+      "apps/api/src/modules/questions/difficulty-import.spec.ts",
+      "apps/api/src/modules/questions/question-quality.spec.ts",
+      "tests/academic/acceptance.spec.ts",
+      "tests/e2e/lecturer-management.spec.ts",
+      "tests/e2e/question-quality-readonly.spec.ts"
+    ]
+  },
+  {
+    "id": "F-072",
+    "verb": "GET",
+    "route": "/api/v1/questions/:id",
+    "roles": "LECTURER",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "@Param('id') id: string",
+    "source": "apps/api/src/modules/questions/questions.controller.ts:111",
+    "tests": [
+      "apps/api/src/modules/questions/difficulty-import.integration.spec.ts",
+      "apps/api/src/modules/questions/difficulty-import.spec.ts",
+      "apps/api/src/modules/questions/question-quality.spec.ts"
+    ]
+  },
+  {
+    "id": "F-073",
+    "verb": "POST",
+    "route": "/api/v1/questions",
+    "roles": "LECTURER",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Body() dto: CreateQuestionDto",
+    "source": "apps/api/src/modules/questions/questions.controller.ts:116",
+    "tests": [
+      "apps/api/src/modules/questions/difficulty-import.integration.spec.ts",
+      "apps/api/src/modules/questions/difficulty-import.spec.ts",
+      "apps/api/src/modules/questions/question-quality.spec.ts",
+      "tests/academic/acceptance.spec.ts",
+      "tests/e2e/lecturer-management.spec.ts",
+      "tests/e2e/question-quality-readonly.spec.ts"
+    ]
+  },
+  {
+    "id": "F-074",
+    "verb": "PATCH",
+    "route": "/api/v1/questions/:id",
+    "roles": "LECTURER",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string; @Body() dto: UpdateQuestionDto",
+    "source": "apps/api/src/modules/questions/questions.controller.ts:122",
+    "tests": [
+      "apps/api/src/modules/questions/difficulty-import.integration.spec.ts",
+      "apps/api/src/modules/questions/difficulty-import.spec.ts",
+      "apps/api/src/modules/questions/question-quality.spec.ts"
+    ]
+  },
+  {
+    "id": "F-075",
+    "verb": "POST",
+    "route": "/api/v1/questions/:id/submit-review",
+    "roles": "LECTURER",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string",
+    "source": "apps/api/src/modules/questions/questions.controller.ts:128",
+    "tests": [
+      "apps/api/src/modules/questions/difficulty-import.integration.spec.ts",
+      "apps/api/src/modules/questions/difficulty-import.spec.ts",
+      "apps/api/src/modules/questions/question-quality.spec.ts"
+    ]
+  },
+  {
+    "id": "F-076",
+    "verb": "POST",
+    "route": "/api/v1/questions/:id/approve",
+    "roles": "LECTURER",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string",
+    "source": "apps/api/src/modules/questions/questions.controller.ts:139",
+    "tests": [
+      "apps/api/src/modules/questions/difficulty-import.integration.spec.ts",
+      "apps/api/src/modules/questions/difficulty-import.spec.ts",
+      "apps/api/src/modules/questions/question-quality.spec.ts"
+    ]
+  },
+  {
+    "id": "F-077",
+    "verb": "POST",
+    "route": "/api/v1/questions/bulk-approve",
+    "roles": "LECTURER",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Body() dto: BulkApproveDto",
+    "source": "apps/api/src/modules/questions/questions.controller.ts:155",
+    "tests": [
+      "apps/api/src/modules/questions/difficulty-import.integration.spec.ts",
+      "apps/api/src/modules/questions/difficulty-import.spec.ts",
+      "apps/api/src/modules/questions/question-quality.spec.ts"
+    ]
+  },
+  {
+    "id": "F-078",
+    "verb": "POST",
+    "route": "/api/v1/questions/:id/reject",
+    "roles": "LECTURER",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string; @Body() dto: RejectQuestionDto",
+    "source": "apps/api/src/modules/questions/questions.controller.ts:207",
+    "tests": [
+      "apps/api/src/modules/questions/difficulty-import.integration.spec.ts",
+      "apps/api/src/modules/questions/difficulty-import.spec.ts",
+      "apps/api/src/modules/questions/question-quality.spec.ts"
+    ]
+  },
+  {
+    "id": "F-079",
+    "verb": "POST",
+    "route": "/api/v1/questions/:id/archive",
+    "roles": "LECTURER",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string",
+    "source": "apps/api/src/modules/questions/questions.controller.ts:226",
+    "tests": [
+      "apps/api/src/modules/questions/difficulty-import.integration.spec.ts",
+      "apps/api/src/modules/questions/difficulty-import.spec.ts",
+      "apps/api/src/modules/questions/question-quality.spec.ts"
+    ]
+  },
+  {
+    "id": "F-080",
+    "verb": "GET",
+    "route": "/api/v1/exams/:id/attempts",
+    "roles": "ADMIN, LECTURER",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "@Param('id') id: string; @Query('page') pageQuery?: string; @Query('limit') limitQuery?: string",
+    "source": "apps/api/src/modules/reports/reports.controller.ts:40",
+    "tests": [
+      "apps/api/src/modules/reports/question-analysis.spec.ts",
+      "apps/api/src/modules/reports/snapshot-quality.spec.ts",
+      "tests/academic/reports-rbac.spec.ts"
+    ]
+  },
+  {
+    "id": "F-081",
+    "verb": "GET",
+    "route": "/api/v1/exams/:id/statistics",
+    "roles": "ADMIN, LECTURER",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "@Param('id') id: string",
+    "source": "apps/api/src/modules/reports/reports.controller.ts:89",
+    "tests": [
+      "apps/api/src/modules/reports/question-analysis.spec.ts",
+      "apps/api/src/modules/reports/snapshot-quality.spec.ts",
+      "tests/academic/reports-rbac.spec.ts"
+    ]
+  },
+  {
+    "id": "F-082",
+    "verb": "GET",
+    "route": "/api/v1/exams/:id/question-times",
+    "roles": "ADMIN, LECTURER",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "@Param('id') id: string",
+    "source": "apps/api/src/modules/reports/reports.controller.ts:224",
+    "tests": [
+      "apps/api/src/modules/reports/question-analysis.spec.ts",
+      "apps/api/src/modules/reports/snapshot-quality.spec.ts",
+      "tests/academic/reports-rbac.spec.ts"
+    ]
+  },
+  {
+    "id": "F-083",
+    "verb": "POST",
+    "route": "/api/v1/exams/:id/publish-results",
+    "roles": "ADMIN, LECTURER",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string; @Body() dto: PublishResultsDto",
+    "source": "apps/api/src/modules/reports/reports.controller.ts:260",
+    "tests": [
+      "apps/api/src/modules/reports/question-analysis.spec.ts",
+      "apps/api/src/modules/reports/snapshot-quality.spec.ts",
+      "tests/academic/reports-rbac.spec.ts"
+    ]
+  },
+  {
+    "id": "F-084",
+    "verb": "GET",
+    "route": "/api/v1/admin/reports/exams",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "@Query('subjectId') subjectId?: string; @Query('semesterId') semesterId?: string; @Query('type') type?: string; @Query('creatorId') creatorId?: string; @Query('status') status?: string",
+    "source": "apps/api/src/modules/reports/reports.controller.ts:286",
+    "tests": [
+      "apps/api/src/modules/reports/question-analysis.spec.ts",
+      "apps/api/src/modules/reports/snapshot-quality.spec.ts",
+      "tests/academic/reports-rbac.spec.ts"
+    ]
+  },
+  {
+    "id": "F-085",
+    "verb": "GET",
+    "route": "/api/v1/attempts/:id/result",
+    "roles": "STUDENT",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "@Param('id') id: string",
+    "source": "apps/api/src/modules/reports/reports.controller.ts:310",
+    "tests": [
+      "apps/api/src/modules/reports/question-analysis.spec.ts",
+      "apps/api/src/modules/reports/snapshot-quality.spec.ts",
+      "tests/academic/reports-rbac.spec.ts"
+    ]
+  },
+  {
+    "id": "F-086",
+    "verb": "GET",
+    "route": "/api/v1/my/exams",
+    "roles": "STUDENT",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "—",
+    "source": "apps/api/src/modules/student-exams/student-exams.controller.ts:15",
+    "tests": []
+  },
+  {
+    "id": "F-087",
+    "verb": "GET",
+    "route": "/api/v1/my/exams/:id",
+    "roles": "STUDENT",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "@Param('id') id: string",
+    "source": "apps/api/src/modules/student-exams/student-exams.controller.ts:49",
+    "tests": []
+  },
+  {
+    "id": "F-088",
+    "verb": "POST",
+    "route": "/api/v1/users/:id/reset-password",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard; { default: { limit: 5, ttl: 60000 } }",
+    "inputs": "@Param('id') id: string; @Body() dto: ResetPasswordDto",
+    "source": "apps/api/src/modules/users/users.controller.ts:40",
+    "tests": []
+  },
+  {
+    "id": "F-089",
+    "verb": "GET",
+    "route": "/api/v1/users",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard",
+    "inputs": "@Query('search') search = ''; @Query('role') role = ''; @Query('status') status = ''; @Query('classId') classId = ''; @Query('page') pageValue = '1'; @Query('pageSize') pageSizeValue = '10'",
+    "source": "apps/api/src/modules/users/users.controller.ts:73",
+    "tests": [
+      "tests/e2e/admin-api.spec.ts"
+    ]
+  },
+  {
+    "id": "F-090",
+    "verb": "PUT",
+    "route": "/api/v1/users/:id/classes",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string; @Body() dto: SetUserClassesDto",
+    "source": "apps/api/src/modules/users/users.controller.ts:140",
+    "tests": []
+  },
+  {
+    "id": "F-091",
+    "verb": "PUT",
+    "route": "/api/v1/users/:id/subjects",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string; @Body() dto: SetLecturerSubjectsDto",
+    "source": "apps/api/src/modules/users/users.controller.ts:160",
+    "tests": []
+  },
+  {
+    "id": "F-092",
+    "verb": "POST",
+    "route": "/api/v1/users",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Body() dto: CreateUserDto",
+    "source": "apps/api/src/modules/users/users.controller.ts:193",
+    "tests": [
+      "tests/e2e/admin-api.spec.ts"
+    ]
+  },
+  {
+    "id": "F-093",
+    "verb": "PATCH",
+    "route": "/api/v1/users/:id",
+    "roles": "ADMIN",
+    "guards": "AuthGuard, RolesGuard; CsrfGuard",
+    "inputs": "@Param('id') id: string; @Body() dto: UpdateUserDto",
+    "source": "apps/api/src/modules/users/users.controller.ts:229",
+    "tests": []
+  }
+]

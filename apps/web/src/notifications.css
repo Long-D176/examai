@@ -1,0 +1,66 @@
+/* Existing ExamAI product tokens; variance 4 / motion 4 / density 5. */
+.notification-root { position: relative; }
+.notification-root button, .notification-popover button { transition: transform var(--dur-fast) var(--ease-smooth), opacity var(--dur-quick) var(--ease-smooth), filter var(--dur-fast) var(--ease-smooth); }
+.notification-bell { position: relative; width: 40px; height: 40px; color: var(--text); }
+.notification-badge { position: absolute; top: -2px; right: -3px; display: flex; align-items: center; justify-content: center; min-width: 19px; height: 19px; padding: 0 4px; border-radius: 99px; background: var(--danger); color: var(--surface); font-size: 11px; font-weight: 700; border: 2px solid var(--surface); animation: notification-pop var(--dur-xslow) var(--ease-bounce) backwards; }
+.notification-digit-slot, .notification-digit { display: inline-block; }
+.notification-digit { animation: notification-number calc(var(--dur-slow) + var(--dur-quick) * .366666667) var(--ease-smooth) backwards; }
+.notification-digit.increasing { --digit-direction: 1; }
+.notification-digit.decreasing { --digit-direction: -1; }
+.notification-popover { position: fixed; z-index: 100; outline: none; display: flex; flex-direction: column; max-height: calc(100dvh - 32px); width: 380px; max-width: calc(100vw - 24px); background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; transform-origin: top left; animation: notification-open var(--dur-fast) var(--ease-smooth) backwards; }
+.notification-popover.is-closing { pointer-events: none; animation: notification-close var(--dur-quick) var(--ease-smooth) forwards; }
+.notification-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 0; }
+.notification-header h2 { font-size: 17px; margin: 0; }
+.notification-read-all { display: flex; align-items: center; gap: 6px; padding: 12px 16px; border: 0; background: none; color: var(--primary); font-size: 12px; cursor: pointer; }
+.notification-read-all:disabled { opacity: .5; cursor: default; }
+.notification-tabs { display: flex; gap: 16px; padding: 0 16px; border-bottom: 1px solid var(--border); }
+.notification-tabs button { min-height: 44px; padding: 8px 0; color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer; font-size: 13px; }
+.notification-tabs button[aria-selected='true'] { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+.notification-list { min-height: 0; max-height: min(520px, 65dvh); overflow-y: auto; overscroll-behavior: contain; }
+.notification-group > h3 { margin: 0; padding: 14px 16px 8px; font-size: 11px; color: var(--muted); font-weight: 600; }
+.notification-item { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 12px 16px; text-align: left; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); cursor: pointer; }
+.notification-item:hover { background: var(--bg); }
+.notification-item.is-unread { background: color-mix(in srgb, var(--primary) 5%, var(--surface)); }
+.notification-icon { display: grid; place-items: center; flex: 0 0 34px; height: 34px; border-radius: var(--radius); background: var(--bg); }
+.notification-icon.info { color: var(--primary); }
+.notification-icon.warning { color: var(--warning); }
+.notification-icon.success { color: var(--success); }
+.notification-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 5px; }
+.notification-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; line-height: 1.5; font-weight: 500; }
+.is-unread .notification-title { font-weight: 700; }
+.notification-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--primary); flex-shrink: 0; }
+.notification-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.notification-copy time { color: var(--muted); font-size: 10px; }
+.notification-item.is-new { animation: notification-new var(--dur-medium) var(--ease-smooth) backwards; }
+.notification-state { padding: 32px 24px; text-align: center; color: var(--muted); }
+.notification-state h3 { color: var(--text); font-size: 14px; }
+.notification-state p { font-size: 12px; line-height: 1.7; }
+.notification-more { width: 100%; min-height: 44px; border: 0; background: var(--surface); color: var(--primary); font-size: 13px; cursor: pointer; }
+.notification-skeleton { display: grid; gap: 12px; padding: 16px; }
+.notification-skeleton > div { height: 72px; border-radius: var(--radius); }
+.notification-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@keyframes notification-open { from { opacity: 0; transform: scale(var(--scale-pop)); } }
+@keyframes notification-close { to { opacity: 0; transform: scale(.99); } }
+@keyframes notification-pop { from { opacity: 0; transform: translate(var(--move-sm), calc(-1 * var(--move-sm))) scale(var(--scale-pop)); } }
+@keyframes notification-number { from { opacity: 0; transform: translateY(calc(.14em * var(--digit-direction))); filter: blur(var(--blur-sm)); } }
+@keyframes notification-new { from { opacity: 0; transform: translateY(var(--move-sm)) scale(var(--scale-pop)); filter: blur(var(--blur-sm)); } }
+/* Sidebar stays dark in both themes. */
+.sidebar-top .notification-bell { color: #dadada; background: transparent; border-color: transparent; flex-shrink: 0; }
+.sidebar-top .notification-bell:hover { color: white; background: #1d337b; }
+.sidebar-top .notification-bell:focus-visible { outline: 3px solid #829df5; outline-offset: 2px; }
+.notification-scrim { position: fixed; inset: 0; z-index: 99; background: rgb(0 0 0 / 45%); animation: t-backdrop-in var(--dur-fast) var(--ease-smooth) backwards; }
+.notification-scrim.is-closing { animation: t-backdrop-out var(--dur-quick) var(--ease-smooth) forwards; }
+.notification-handle { flex-shrink: 0; width: 32px; height: 4px; margin: 8px auto 0; border-radius: 99px; background: var(--muted); opacity: .5; }
+@keyframes notification-sheet-open { from { opacity: 0; transform: translateY(var(--move-lg)); } }
+@keyframes notification-sheet-close { to { opacity: 0; transform: translateY(var(--move-lg)); } }
+@media (max-width: 800px) {
+  .notification-popover { top: auto; bottom: 0; right: 0; width: 100%; max-width: none; max-height: 80dvh; border-radius: var(--radius) var(--radius) 0 0; padding-bottom: env(safe-area-inset-bottom); animation-name: notification-sheet-open; }
+  .notification-popover.is-closing { animation-name: notification-sheet-close; }
+  .notification-list { max-height: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notification-root *, .notification-popover, .notification-popover *, .notification-scrim { animation: none !important; transition: none !important; }
+}
+
+/* Dialog nhận focus bằng code để bàn phím vào được danh sách; không vẽ vòng focus quanh cả khung. */
+.notification-popover:focus-visible { outline: none; }

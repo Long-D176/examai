@@ -1,0 +1,648 @@
+{
+ "prompts": [
+  {
+   "input": {
+    "context": "Một đoạn tài liệu.",
+    "subject": null,
+    "topic": null,
+    "difficulty": null
+   },
+   "messages": [
+    {
+     "role": "system",
+     "content": "Bạn là trợ lý soạn câu hỏi trắc nghiệm cho giảng viên. Bạn chỉ dùng kiến thức có trong phần TÀI LIỆU được cung cấp.\n\nQuy tắc:\n- Tạo đúng một câu hỏi trắc nghiệm có đúng 4 phương án và chỉ một phương án đúng.\n- Đáp án đúng phải được tài liệu nêu rõ; không dùng kiến thức bên ngoài tài liệu.\n- Ba phương án sai phải hợp lý nhưng sai rõ ràng theo tài liệu.\n- Không dùng các phương án kiểu \"tất cả đều đúng\", \"cả A và B\", \"không có đáp án nào\".\n- Các phương án có độ dài tương đương nhau; không để đáp án đúng luôn dài nhất.\n- Không chép nguyên văn cả câu dài từ tài liệu vào phương án đúng.\n- Lời giải ngắn gọn, nêu căn cứ trong tài liệu.\n- Chỉ trả về một đối tượng JSON, không thêm chữ nào khác."
+    },
+    {
+     "role": "user",
+     "content": "TÀI LIỆU:\nMột đoạn tài liệu.\n\nDựa trên TÀI LIỆU, hãy tạo một câu hỏi trắc nghiệm. Trả về JSON đúng dạng:\n{\"question\": \"...\", \"options\": [\"...\", \"...\", \"...\", \"...\"], \"answer\": \"A\", \"explanation\": \"...\"}\ntrong đó options là 4 phương án theo thứ tự A, B, C, D và answer là một chữ cái A, B, C hoặc D."
+    }
+   ]
+  },
+  {
+   "input": {
+    "context": "  Dòng 1  \n\n\n\nDòng\t2 ",
+    "subject": "unknown",
+    "topic": "",
+    "difficulty": "unknown"
+   },
+   "messages": [
+    {
+     "role": "system",
+     "content": "Bạn là trợ lý soạn câu hỏi trắc nghiệm cho giảng viên. Bạn chỉ dùng kiến thức có trong phần TÀI LIỆU được cung cấp.\n\nQuy tắc:\n- Tạo đúng một câu hỏi trắc nghiệm có đúng 4 phương án và chỉ một phương án đúng.\n- Đáp án đúng phải được tài liệu nêu rõ; không dùng kiến thức bên ngoài tài liệu.\n- Ba phương án sai phải hợp lý nhưng sai rõ ràng theo tài liệu.\n- Không dùng các phương án kiểu \"tất cả đều đúng\", \"cả A và B\", \"không có đáp án nào\".\n- Các phương án có độ dài tương đương nhau; không để đáp án đúng luôn dài nhất.\n- Không chép nguyên văn cả câu dài từ tài liệu vào phương án đúng.\n- Lời giải ngắn gọn, nêu căn cứ trong tài liệu.\n- Chỉ trả về một đối tượng JSON, không thêm chữ nào khác."
+    },
+    {
+     "role": "user",
+     "content": "TÀI LIỆU:\nDòng 1\n\nDòng 2\n\nDựa trên TÀI LIỆU, hãy tạo một câu hỏi trắc nghiệm. Trả về JSON đúng dạng:\n{\"question\": \"...\", \"options\": [\"...\", \"...\", \"...\", \"...\"], \"answer\": \"A\", \"explanation\": \"...\"}\ntrong đó options là 4 phương án theo thứ tự A, B, C, D và answer là một chữ cái A, B, C hoặc D."
+    }
+   ]
+  },
+  {
+   "input": {
+    "context": "Tiếng Việt​ có NFD.",
+    "subject": "Mạng máy tính",
+    "topic": "TLS",
+    "difficulty": "hard"
+   },
+   "messages": [
+    {
+     "role": "system",
+     "content": "Bạn là trợ lý soạn câu hỏi trắc nghiệm cho giảng viên. Bạn chỉ dùng kiến thức có trong phần TÀI LIỆU được cung cấp.\n\nQuy tắc:\n- Tạo đúng một câu hỏi trắc nghiệm có đúng 4 phương án và chỉ một phương án đúng.\n- Đáp án đúng phải được tài liệu nêu rõ; không dùng kiến thức bên ngoài tài liệu.\n- Ba phương án sai phải hợp lý nhưng sai rõ ràng theo tài liệu.\n- Không dùng các phương án kiểu \"tất cả đều đúng\", \"cả A và B\", \"không có đáp án nào\".\n- Các phương án có độ dài tương đương nhau; không để đáp án đúng luôn dài nhất.\n- Không chép nguyên văn cả câu dài từ tài liệu vào phương án đúng.\n- Lời giải ngắn gọn, nêu căn cứ trong tài liệu.\n- Chỉ trả về một đối tượng JSON, không thêm chữ nào khác."
+    },
+    {
+     "role": "user",
+     "content": "Môn học: Mạng máy tính\nChủ đề: TLS\nĐộ khó: khó (vận dụng hoặc so sánh nhiều ý trong tài liệu)\n\nTÀI LIỆU:\nTiếng Việt có NFD.\n\nDựa trên TÀI LIỆU, hãy tạo một câu hỏi trắc nghiệm. Trả về JSON đúng dạng:\n{\"question\": \"...\", \"options\": [\"...\", \"...\", \"...\", \"...\"], \"answer\": \"A\", \"explanation\": \"...\"}\ntrong đó options là 4 phương án theo thứ tự A, B, C, D và answer là một chữ cái A, B, C hoặc D."
+    }
+   ]
+  },
+  {
+   "input": {
+    "context": "abc",
+    "subject": "CSDL",
+    "topic": null,
+    "difficulty": "easy"
+   },
+   "messages": [
+    {
+     "role": "system",
+     "content": "Bạn là trợ lý soạn câu hỏi trắc nghiệm cho giảng viên. Bạn chỉ dùng kiến thức có trong phần TÀI LIỆU được cung cấp.\n\nQuy tắc:\n- Tạo đúng một câu hỏi trắc nghiệm có đúng 4 phương án và chỉ một phương án đúng.\n- Đáp án đúng phải được tài liệu nêu rõ; không dùng kiến thức bên ngoài tài liệu.\n- Ba phương án sai phải hợp lý nhưng sai rõ ràng theo tài liệu.\n- Không dùng các phương án kiểu \"tất cả đều đúng\", \"cả A và B\", \"không có đáp án nào\".\n- Các phương án có độ dài tương đương nhau; không để đáp án đúng luôn dài nhất.\n- Không chép nguyên văn cả câu dài từ tài liệu vào phương án đúng.\n- Lời giải ngắn gọn, nêu căn cứ trong tài liệu.\n- Chỉ trả về một đối tượng JSON, không thêm chữ nào khác."
+    },
+    {
+     "role": "user",
+     "content": "Môn học: CSDL\nĐộ khó: dễ (nhớ hoặc nhận biết một ý nêu trực tiếp trong tài liệu)\n\nTÀI LIỆU:\nabc\n\nDựa trên TÀI LIỆU, hãy tạo một câu hỏi trắc nghiệm. Trả về JSON đúng dạng:\n{\"question\": \"...\", \"options\": [\"...\", \"...\", \"...\", \"...\"], \"answer\": \"A\", \"explanation\": \"...\"}\ntrong đó options là 4 phương án theo thứ tự A, B, C, D và answer là một chữ cái A, B, C hoặc D."
+    }
+   ]
+  },
+  {
+   "input": {
+    "context": "abc",
+    "subject": "CSDL",
+    "topic": null,
+    "difficulty": "MEDIUM"
+   },
+   "messages": [
+    {
+     "role": "system",
+     "content": "Bạn là trợ lý soạn câu hỏi trắc nghiệm cho giảng viên. Bạn chỉ dùng kiến thức có trong phần TÀI LIỆU được cung cấp.\n\nQuy tắc:\n- Tạo đúng một câu hỏi trắc nghiệm có đúng 4 phương án và chỉ một phương án đúng.\n- Đáp án đúng phải được tài liệu nêu rõ; không dùng kiến thức bên ngoài tài liệu.\n- Ba phương án sai phải hợp lý nhưng sai rõ ràng theo tài liệu.\n- Không dùng các phương án kiểu \"tất cả đều đúng\", \"cả A và B\", \"không có đáp án nào\".\n- Các phương án có độ dài tương đương nhau; không để đáp án đúng luôn dài nhất.\n- Không chép nguyên văn cả câu dài từ tài liệu vào phương án đúng.\n- Lời giải ngắn gọn, nêu căn cứ trong tài liệu.\n- Chỉ trả về một đối tượng JSON, không thêm chữ nào khác."
+    },
+    {
+     "role": "user",
+     "content": "Môn học: CSDL\nĐộ khó: trung bình (hiểu và phân biệt khái niệm trong tài liệu)\n\nTÀI LIỆU:\nabc\n\nDựa trên TÀI LIỆU, hãy tạo một câu hỏi trắc nghiệm. Trả về JSON đúng dạng:\n{\"question\": \"...\", \"options\": [\"...\", \"...\", \"...\", \"...\"], \"answer\": \"A\", \"explanation\": \"...\"}\ntrong đó options là 4 phương án theo thứ tự A, B, C, D và answer là một chữ cái A, B, C hoặc D."
+    }
+   ]
+  }
+ ],
+ "self_check": {
+  "input": {
+   "context": "Ngữ cảnh.",
+   "question": "Câu?",
+   "options": [
+    "w",
+    "x",
+    "y",
+    "z"
+   ]
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "Bạn là người giải đề cẩn thận. Chỉ dựa vào TÀI LIỆU để chọn phương án đúng. Chỉ trả về một đối tượng JSON."
+   },
+   {
+    "role": "user",
+    "content": "TÀI LIỆU:\nNgữ cảnh.\n\nCÂU HỎI: Câu?\nA. w\nB. x\nC. y\nD. z\n\nChọn phương án đúng duy nhất cho câu hỏi dựa trên TÀI LIỆU. Trả về JSON: {\"answer\": \"A\", \"evidence\": \"...\"} trong đó evidence là một câu trích NGUYÊN VĂN từ TÀI LIỆU chứng minh đáp án; nếu tài liệu không đủ căn cứ thì để evidence là chuỗi rỗng."
+   }
+  ]
+ },
+ "normalize": [
+  {
+   "input": "a  \t b\n\nc d",
+   "output": "a b c d"
+  },
+  {
+   "input": "C:\\system",
+   "output": "C:\\system"
+  },
+  {
+   "input": "x\u0000y\u0007z﻿",
+   "output": "xyz"
+  },
+  {
+   "input": "Tiếng",
+   "output": "Tiếng"
+  }
+ ],
+ "catch_all": [
+  {
+   "input": "Tất cả đều đúng",
+   "output": true
+  },
+  {
+   "input": "Tất cả các đáp án trên đều đúng",
+   "output": true
+  },
+  {
+   "input": "Cả A và B",
+   "output": true
+  },
+  {
+   "input": "cả A, B",
+   "output": true
+  },
+  {
+   "input": "Không có đáp án nào đúng",
+   "output": true
+  },
+  {
+   "input": "Các đáp án trên đều sai",
+   "output": true
+  },
+  {
+   "input": "All of the above",
+   "output": true
+  },
+  {
+   "input": "None of the above.",
+   "output": true
+  },
+  {
+   "input": "Both A and B",
+   "output": true
+  },
+  {
+   "input": "Tất cả tiến trình con",
+   "output": false
+  },
+  {
+   "input": "Cả hệ thống bị treo",
+   "output": false
+  },
+  {
+   "input": "Không gian địa chỉ ảo",
+   "output": false
+  },
+  {
+   "input": "Toàn bộ bộ nhớ RAM",
+   "output": false
+  },
+  {
+   "input": "ClientHello",
+   "output": false
+  }
+ ],
+ "parse": [
+  {
+   "input": "<think>x</think>{\"question\":\"Q?\",\"options\":[\"a\",\"b\",\"c\",\"d\"],\"answer\":\"b\",\"explanation\":\"e\"}",
+   "schema_errors": [],
+   "structure_errors": []
+  },
+  {
+   "input": "```json\n{\"question\":\"Q?\",\"options\":[\"a\",\"b\",\"c\",\"d\"],\"answer\":\"B\",\"explanation\":\"e\"}\n```",
+   "schema_errors": [],
+   "structure_errors": []
+  },
+  {
+   "input": "trước {\"question\":\"Q?\",\"options\":[\"a\",\"b\",\"c\"],\"answer\":\"B\",\"explanation\":\"e\"} sau",
+   "schema_errors": [
+    "options_not_4_strings"
+   ],
+   "structure_errors": null
+  },
+  {
+   "input": "{\"question\":\"Q?\",\"options\":[\"a\",\"A\",\"c\",\"d\"],\"answer\":\"E\",\"explanation\":\"\"}",
+   "schema_errors": [
+    "answer_not_letter"
+   ],
+   "structure_errors": null
+  },
+  {
+   "input": "{\"question\":\"Q { } ?\",\"options\":[\"a\",\"b\",\"c\",\"Tất cả đều đúng\"],\"answer\":\"A\",\"explanation\":\" \"}",
+   "schema_errors": [],
+   "structure_errors": [
+    "catch_all_option",
+    "empty_explanation"
+   ]
+  },
+  {
+   "input": "<think>chưa đóng {\"question\":",
+   "schema_errors": [
+    "invalid_json"
+   ],
+   "structure_errors": null
+  },
+  {
+   "input": "không có json",
+   "schema_errors": [
+    "invalid_json"
+   ],
+   "structure_errors": null
+  },
+  {
+   "input": "{\"question\":\"Q?\",\"options\":[\"A. a\",\"B. A\",\"C. c\",\"D. d\"],\"answer\":\"A\",\"explanation\":\"e\"}",
+   "schema_errors": [],
+   "structure_errors": [
+    "duplicate_options"
+   ]
+  }
+ ],
+ "copy_corruption": [
+  {
+   "text": "Sự kiện lỗi trang xảy ra và hệ điều: hành sẽ nạp trang.",
+   "context": "lỗi trang sẽ xảy ra và hệ điều hành sẽ tiến hành nạp trang",
+   "output": true
+  },
+  {
+   "text": "Phần đuôi chứa mã sửa sai (E: ECC)",
+   "context": "phần đuôi chứa mã sửa sai (ECC).",
+   "output": true
+  },
+  {
+   "text": "Intel Pent: Đầu tiên",
+   "context": "vi xử lý Intel Pentium diễn ra qua hai giai đoạn. Đầu tiên",
+   "output": true
+  },
+  {
+   "text": "Truy: truy vấn phân tách",
+   "context": "các truy vấn đối xứng trả về kết quả",
+   "output": true
+  },
+  {
+   "text": "Theo tài liệu: 'Tiến trình là một thực thể động'",
+   "context": "Tiến trình là một thực thể động",
+   "output": false
+  },
+  {
+   "text": "Bước 4: Cải thiện lược đồ",
+   "context": "Bước 4 là cải thiện lược đồ",
+   "output": false
+  },
+  {
+   "text": "các quan hệ: S (sinh viên)",
+   "context": "các quan hệ S (sinh viên)",
+   "output": false
+  },
+  {
+   "text": "Mức trừu tượng: vật lý",
+   "context": "mức vật lý",
+   "output": false
+  },
+  {
+   "text": "Tiến trình: một thực thể",
+   "context": "Tiến trình: một thực thể",
+   "output": false
+  },
+  {
+   "text": "Phần đuôi chứa mã sửa sai (E:CC)",
+   "context": "phần đuôi chứa mã sửa sai (ECC).",
+   "output": true
+  },
+  {
+   "text": "Tỉ lệ 3:4 và tỉ lệ a:b",
+   "context": "tỉ lệ 34 và ab",
+   "output": true
+  },
+  {
+   "text": "Giờ bắt đầu 8:30",
+   "context": "8:30 là giờ bắt đầu",
+   "output": false
+  },
+  {
+   "text": "Hệ thống file FAT12 và FAT1.6",
+   "context": "Trong hệ thống file FAT12 và FAT16, thư mục gốc",
+   "output": true
+  },
+  {
+   "text": "P aaS cung cấp phần mềm",
+   "context": "Mô hình PaaS cung cấp",
+   "output": true
+  },
+  {
+   "text": "Hệ điều hành quản lý",
+   "context": "hệ điều hành quản lý tài nguyên",
+   "output": false
+  },
+  {
+   "text": "Mô hình Paa S",
+   "context": "Mô hình Paa S và PaaS",
+   "output": false
+  },
+  {
+   "text": "Trong giao thức khóa hai pha (2PL), điều nào sau đây là đúng về hoạt động của một giao dịch?",
+   "context": "5. Khóa và giao thức khóa hai pha\nKhóa chia sẻ (shared lock, ký hiệu S) được dùng khi giao dịch chỉ đọc một mục dữ liệu.\nNhiều giao dịch có thể cùng giữ khóa chia sẻ trên một mục dữ liệu. Khóa độc quyền\n(exclusive lock, ký hiệu X) được dùng khi giao dịch ghi một mục dữ liệu, và tại một thời\nđiểm chỉ một giao dịch được giữ khóa độc quyền trên mục đó.\nGiao thức khóa hai pha (two-phase locking, viết tắt 2PL) chia hoạt động của mỗi giao\ndịch thành hai pha. Trong pha mở rộng, giao dịch chỉ được xin thêm khóa và không\nđược nhả khóa nào. Trong pha thu hẹp, giao dịch chỉ được nhả khóa và không được xin\nthêm khóa mới. Giao thức này bảo đảm lịch thực hiện là khả tuần tự xung đột.\n6. Bế tắc\nGiao thức khóa hai pha không ngăn được bế tắc (deadlock). Bế tắc xảy ra khi hai giao\ndịch chờ lẫn nhau: giao dịch thứ nhất giữ khóa trên mục A và chờ khóa trên mục B, trong\nkhi giao dịch thứ hai giữ khóa trên mục B và chờ khóa trên mục A.\nĐể phát hiện bế tắc, hệ quản trị xây dựng đồ thị chờ (wait-for graph), trong đó mỗi đỉnh là\nmột giao dịch và mỗi cung chỉ từ giao dịch đang chờ sang giao dịch đang giữ khóa. Hệ\nthống có bế tắc khi và chỉ khi đồ thị chờ có chu trình. Khi đó hệ quản trị chọn một giao\ndịch làm nạn nhân, hủy nó bằng ROLLBACK để các giao dịch còn lại tiếp tục.",
+   "output": false
+  },
+  {
+   "text": "Giao thức khóa hai pha cho phép một giao dịch xin thêm khóa và nhả khóa trong cùng một thời điểm.",
+   "context": "5. Khóa và giao thức khóa hai pha\nKhóa chia sẻ (shared lock, ký hiệu S) được dùng khi giao dịch chỉ đọc một mục dữ liệu.\nNhiều giao dịch có thể cùng giữ khóa chia sẻ trên một mục dữ liệu. Khóa độc quyền\n(exclusive lock, ký hiệu X) được dùng khi giao dịch ghi một mục dữ liệu, và tại một thời\nđiểm chỉ một giao dịch được giữ khóa độc quyền trên mục đó.\nGiao thức khóa hai pha (two-phase locking, viết tắt 2PL) chia hoạt động của mỗi giao\ndịch thành hai pha. Trong pha mở rộng, giao dịch chỉ được xin thêm khóa và không\nđược nhả khóa nào. Trong pha thu hẹp, giao dịch chỉ được nhả khóa và không được xin\nthêm khóa mới. Giao thức này bảo đảm lịch thực hiện là khả tuần tự xung đột.\n6. Bế tắc\nGiao thức khóa hai pha không ngăn được bế tắc (deadlock). Bế tắc xảy ra khi hai giao\ndịch chờ lẫn nhau: giao dịch thứ nhất giữ khóa trên mục A và chờ khóa trên mục B, trong\nkhi giao dịch thứ hai giữ khóa trên mục B và chờ khóa trên mục A.\nĐể phát hiện bế tắc, hệ quản trị xây dựng đồ thị chờ (wait-for graph), trong đó mỗi đỉnh là\nmột giao dịch và mỗi cung chỉ từ giao dịch đang chờ sang giao dịch đang giữ khóa. Hệ\nthống có bế tắc khi và chỉ khi đồ thị chờ có chu trình. Khi đó hệ quản trị chọn một giao\ndịch làm nạn nhân, hủy nó bằng ROLLBACK để các giao dịch còn lại tiếp tục.",
+   "output": false
+  },
+  {
+   "text": "Khóa chia sẻ (S) được dùng khi giao dịch ghi dữ liệu và chỉ một giao dịch có thể giữ khóa đó tại một thời điểm.",
+   "context": "5. Khóa và giao thức khóa hai pha\nKhóa chia sẻ (shared lock, ký hiệu S) được dùng khi giao dịch chỉ đọc một mục dữ liệu.\nNhiều giao dịch có thể cùng giữ khóa chia sẻ trên một mục dữ liệu. Khóa độc quyền\n(exclusive lock, ký hiệu X) được dùng khi giao dịch ghi một mục dữ liệu, và tại một thời\nđiểm chỉ một giao dịch được giữ khóa độc quyền trên mục đó.\nGiao thức khóa hai pha (two-phase locking, viết tắt 2PL) chia hoạt động của mỗi giao\ndịch thành hai pha. Trong pha mở rộng, giao dịch chỉ được xin thêm khóa và không\nđược nhả khóa nào. Trong pha thu hẹp, giao dịch chỉ được nhả khóa và không được xin\nthêm khóa mới. Giao thức này bảo đảm lịch thực hiện là khả tuần tự xung đột.\n6. Bế tắc\nGiao thức khóa hai pha không ngăn được bế tắc (deadlock). Bế tắc xảy ra khi hai giao\ndịch chờ lẫn nhau: giao dịch thứ nhất giữ khóa trên mục A và chờ khóa trên mục B, trong\nkhi giao dịch thứ hai giữ khóa trên mục B và chờ khóa trên mục A.\nĐể phát hiện bế tắc, hệ quản trị xây dựng đồ thị chờ (wait-for graph), trong đó mỗi đỉnh là\nmột giao dịch và mỗi cung chỉ từ giao dịch đang chờ sang giao dịch đang giữ khóa. Hệ\nthống có bế tắc khi và chỉ khi đồ thị chờ có chu trình. Khi đó hệ quản trị chọn một giao\ndịch làm nạn nhân, hủy nó bằng ROLLBACK để các giao dịch còn lại tiếp tục.",
+   "output": false
+  },
+  {
+   "text": "Trong pha mở rộng của giao thức khóa hai pha, giao dịch chỉ được xin thêm khóa và không được nhả khóa nào.",
+   "context": "5. Khóa và giao thức khóa hai pha\nKhóa chia sẻ (shared lock, ký hiệu S) được dùng khi giao dịch chỉ đọc một mục dữ liệu.\nNhiều giao dịch có thể cùng giữ khóa chia sẻ trên một mục dữ liệu. Khóa độc quyền\n(exclusive lock, ký hiệu X) được dùng khi giao dịch ghi một mục dữ liệu, và tại một thời\nđiểm chỉ một giao dịch được giữ khóa độc quyền trên mục đó.\nGiao thức khóa hai pha (two-phase locking, viết tắt 2PL) chia hoạt động của mỗi giao\ndịch thành hai pha. Trong pha mở rộng, giao dịch chỉ được xin thêm khóa và không\nđược nhả khóa nào. Trong pha thu hẹp, giao dịch chỉ được nhả khóa và không được xin\nthêm khóa mới. Giao thức này bảo đảm lịch thực hiện là khả tuần tự xung đột.\n6. Bế tắc\nGiao thức khóa hai pha không ngăn được bế tắc (deadlock). Bế tắc xảy ra khi hai giao\ndịch chờ lẫn nhau: giao dịch thứ nhất giữ khóa trên mục A và chờ khóa trên mục B, trong\nkhi giao dịch thứ hai giữ khóa trên mục B và chờ khóa trên mục A.\nĐể phát hiện bế tắc, hệ quản trị xây dựng đồ thị chờ (wait-for graph), trong đó mỗi đỉnh là\nmột giao dịch và mỗi cung chỉ từ giao dịch đang chờ sang giao dịch đang giữ khóa. Hệ\nthống có bế tắc khi và chỉ khi đồ thị chờ có chu trình. Khi đó hệ quản trị chọn một giao\ndịch làm nạn nhân, hủy nó bằng ROLLBACK để các giao dịch còn lại tiếp tục.",
+   "output": false
+  },
+  {
+   "text": "Giao thức khóa hai pha ngăn được hoàn toàn bế tắc bằng cách hủy giao dịch khi phát hiện chu trình trong đồ thị chờ.",
+   "context": "5. Khóa và giao thức khóa hai pha\nKhóa chia sẻ (shared lock, ký hiệu S) được dùng khi giao dịch chỉ đọc một mục dữ liệu.\nNhiều giao dịch có thể cùng giữ khóa chia sẻ trên một mục dữ liệu. Khóa độc quyền\n(exclusive lock, ký hiệu X) được dùng khi giao dịch ghi một mục dữ liệu, và tại một thời\nđiểm chỉ một giao dịch được giữ khóa độc quyền trên mục đó.\nGiao thức khóa hai pha (two-phase locking, viết tắt 2PL) chia hoạt động của mỗi giao\ndịch thành hai pha. Trong pha mở rộng, giao dịch chỉ được xin thêm khóa và không\nđược nhả khóa nào. Trong pha thu hẹp, giao dịch chỉ được nhả khóa và không được xin\nthêm khóa mới. Giao thức này bảo đảm lịch thực hiện là khả tuần tự xung đột.\n6. Bế tắc\nGiao thức khóa hai pha không ngăn được bế tắc (deadlock). Bế tắc xảy ra khi hai giao\ndịch chờ lẫn nhau: giao dịch thứ nhất giữ khóa trên mục A và chờ khóa trên mục B, trong\nkhi giao dịch thứ hai giữ khóa trên mục B và chờ khóa trên mục A.\nĐể phát hiện bế tắc, hệ quản trị xây dựng đồ thị chờ (wait-for graph), trong đó mỗi đỉnh là\nmột giao dịch và mỗi cung chỉ từ giao dịch đang chờ sang giao dịch đang giữ khóa. Hệ\nthống có bế tắc khi và chỉ khi đồ thị chờ có chu trình. Khi đó hệ quản trị chọn một giao\ndịch làm nạn nhân, hủy nó bằng ROLLBACK để các giao dịch còn lại tiếp tục.",
+   "output": false
+  },
+  {
+   "text": "Theo tài liệu, giao thức khóa hai pha (2PL) chia hoạt động của mỗi giao dịch thành hai pha: pha mở rộng (trong đó chỉ được xin thêm khóa và không được nhả khóa) và pha thu hẹp (trong đó chỉ được nhả khóa và không được xin thêm khóa mới). Điều này đảm bảo lịch thực hiện là khả tuần tự xung đột. Do đó, phương án C đúng. Các phương án khác sai vì không phản ánh chính xác nội dung trong tài liệu.",
+   "context": "5. Khóa và giao thức khóa hai pha\nKhóa chia sẻ (shared lock, ký hiệu S) được dùng khi giao dịch chỉ đọc một mục dữ liệu.\nNhiều giao dịch có thể cùng giữ khóa chia sẻ trên một mục dữ liệu. Khóa độc quyền\n(exclusive lock, ký hiệu X) được dùng khi giao dịch ghi một mục dữ liệu, và tại một thời\nđiểm chỉ một giao dịch được giữ khóa độc quyền trên mục đó.\nGiao thức khóa hai pha (two-phase locking, viết tắt 2PL) chia hoạt động của mỗi giao\ndịch thành hai pha. Trong pha mở rộng, giao dịch chỉ được xin thêm khóa và không\nđược nhả khóa nào. Trong pha thu hẹp, giao dịch chỉ được nhả khóa và không được xin\nthêm khóa mới. Giao thức này bảo đảm lịch thực hiện là khả tuần tự xung đột.\n6. Bế tắc\nGiao thức khóa hai pha không ngăn được bế tắc (deadlock). Bế tắc xảy ra khi hai giao\ndịch chờ lẫn nhau: giao dịch thứ nhất giữ khóa trên mục A và chờ khóa trên mục B, trong\nkhi giao dịch thứ hai giữ khóa trên mục B và chờ khóa trên mục A.\nĐể phát hiện bế tắc, hệ quản trị xây dựng đồ thị chờ (wait-for graph), trong đó mỗi đỉnh là\nmột giao dịch và mỗi cung chỉ từ giao dịch đang chờ sang giao dịch đang giữ khóa. Hệ\nthống có bế tắc khi và chỉ khi đồ thị chờ có chu trình. Khi đó hệ quản trị chọn một giao\ndịch làm nạn nhân, hủy nó bằng ROLLBACK để các giao dịch còn lại tiếp tục.",
+   "output": false
+  },
+  {
+   "text": "Theo tài liệu, phát biểu nào sau đây đúng về giao thức khóa hai pha (2PL)?",
+   "context": "5. Khóa và giao thức khóa hai pha\nKhóa chia sẻ (shared lock, ký hiệu S) được dùng khi giao dịch chỉ đọc một mục dữ liệu.\nNhiều giao dịch có thể cùng giữ khóa chia sẻ trên một mục dữ liệu. Khóa độc quyền\n(exclusive lock, ký hiệu X) được dùng khi giao dịch ghi một mục dữ liệu, và tại một thời\nđiểm chỉ một giao dịch được giữ khóa độc quyền trên mục đó.\nGiao thức khóa hai pha (two-phase locking, viết tắt 2PL) chia hoạt động của mỗi giao\ndịch thành hai pha. Trong pha mở rộng, giao dịch chỉ được xin thêm khóa và không\nđược nhả khóa nào. Trong pha thu hẹp, giao dịch chỉ được nhả khóa và không được xin\nthêm khóa mới. Giao thức này bảo đảm lịch thực hiện là khả tuần tự xung đột.\n6. Bế tắc\nGiao thức khóa hai pha không ngăn được bế tắc (deadlock). Bế tắc xảy ra khi hai giao\ndịch chờ lẫn nhau: giao dịch thứ nhất giữ khóa trên mục A và chờ khóa trên mục B, trong\nkhi giao dịch thứ hai giữ khóa trên mục B và chờ khóa trên mục A.\nĐể phát hiện bế tắc, hệ quản trị xây dựng đồ thị chờ (wait-for graph), trong đó mỗi đỉnh là\nmột giao dịch và mỗi cung chỉ từ giao dịch đang chờ sang giao dịch đang giữ khóa. Hệ\nthống có bế tắc khi và chỉ khi đồ thị chờ có chu trình. Khi đó hệ quản trị chọn một giao\ndịch làm nạn nhân, hủy nó bằng ROLLBACK để các giao dịch còn lại tiếp tục.",
+   "output": false
+  },
+  {
+   "text": "Giao thức khóa hai pha cho phép giao dịch xin thêm khóa và nhả khóa trong cả hai pha.",
+   "context": "5. Khóa và giao thức khóa hai pha\nKhóa chia sẻ (shared lock, ký hiệu S) được dùng khi giao dịch chỉ đọc một mục dữ liệu.\nNhiều giao dịch có thể cùng giữ khóa chia sẻ trên một mục dữ liệu. Khóa độc quyền\n(exclusive lock, ký hiệu X) được dùng khi giao dịch ghi một mục dữ liệu, và tại một thời\nđiểm chỉ một giao dịch được giữ khóa độc quyền trên mục đó.\nGiao thức khóa hai pha (two-phase locking, viết tắt 2PL) chia hoạt động của mỗi giao\ndịch thành hai pha. Trong pha mở rộng, giao dịch chỉ được xin thêm khóa và không\nđược nhả khóa nào. Trong pha thu hẹp, giao dịch chỉ được nhả khóa và không được xin\nthêm khóa mới. Giao thức này bảo đảm lịch thực hiện là khả tuần tự xung đột.\n6. Bế tắc\nGiao thức khóa hai pha không ngăn được bế tắc (deadlock). Bế tắc xảy ra khi hai giao\ndịch chờ lẫn nhau: giao dịch thứ nhất giữ khóa trên mục A và chờ khóa trên mục B, trong\nkhi giao dịch thứ hai giữ khóa trên mục B và chờ khóa trên mục A.\nĐể phát hiện bế tắc, hệ quản trị xây dựng đồ thị chờ (wait-for graph), trong đó mỗi đỉnh là\nmột giao dịch và mỗi cung chỉ từ giao dịch đang chờ sang giao dịch đang giữ khóa. Hệ\nthống có bế tắc khi và chỉ khi đồ thị chờ có chu trình. Khi đó hệ quản trị chọn một giao\ndịch làm nạn nhân, hủy nó bằng ROLLBACK để các giao dịch còn lại tiếp tục.",
+   "output": false
+  },
+  {
+   "text": "Giao thức khóa hai",
+   "context": "5. Khóa và giao thức khóa hai pha\nKhóa chia sẻ (shared lock, ký hiệu S) được dùng khi giao dịch chỉ đọc một mục dữ liệu.\nNhiều giao dịch có thể cùng giữ khóa chia sẻ trên một mục dữ liệu. Khóa độc quyền\n(exclusive lock, ký hiệu X) được dùng khi giao dịch ghi một mục dữ liệu, và tại một thời\nđiểm chỉ một giao dịch được giữ khóa độc quyền trên mục đó.\nGiao thức khóa hai pha (two-phase locking, viết tắt 2PL) chia hoạt động của mỗi giao\ndịch thành hai pha. Trong pha mở rộng, giao dịch chỉ được xin thêm khóa và không\nđược nhả khóa nào. Trong pha thu hẹp, giao dịch chỉ được nhả khóa và không được xin\nthêm khóa mới. Giao thức này bảo đảm lịch thực hiện là khả tuần tự xung đột.\n6. Bế tắc\nGiao thức khóa hai pha không ngăn được bế tắc (deadlock). Bế tắc xảy ra khi hai giao\ndịch chờ lẫn nhau: giao dịch thứ nhất giữ khóa trên mục A và chờ khóa trên mục B, trong\nkhi giao dịch thứ hai giữ khóa trên mục B và chờ khóa trên mục A.\nĐể phát hiện bế tắc, hệ quản trị xây dựng đồ thị chờ (wait-for graph), trong đó mỗi đỉnh là\nmột giao dịch và mỗi cung chỉ từ giao dịch đang chờ sang giao dịch đang giữ khóa. Hệ\nthống có bế tắc khi và chỉ khi đồ thị chờ có chu trình. Khi đó hệ quản trị chọn một giao\ndịch làm nạn nhân, hủy nó bằng ROLLBACK để các giao dịch còn lại tiếp tục.",
+   "output": false
+  },
+  {
+   "text": "Trong pha mở rộng, giao dịch chỉ được xin thêm khóa và không được nhả khóa nào; trong pha thu hẹp, giao dịch chỉ được nhả khóa và không được xin thêm khóa mới.",
+   "context": "5. Khóa và giao thức khóa hai pha\nKhóa chia sẻ (shared lock, ký hiệu S) được dùng khi giao dịch chỉ đọc một mục dữ liệu.\nNhiều giao dịch có thể cùng giữ khóa chia sẻ trên một mục dữ liệu. Khóa độc quyền\n(exclusive lock, ký hiệu X) được dùng khi giao dịch ghi một mục dữ liệu, và tại một thời\nđiểm chỉ một giao dịch được giữ khóa độc quyền trên mục đó.\nGiao thức khóa hai pha (two-phase locking, viết tắt 2PL) chia hoạt động của mỗi giao\ndịch thành hai pha. Trong pha mở rộng, giao dịch chỉ được xin thêm khóa và không\nđược nhả khóa nào. Trong pha thu hẹp, giao dịch chỉ được nhả khóa và không được xin\nthêm khóa mới. Giao thức này bảo đảm lịch thực hiện là khả tuần tự xung đột.\n6. Bế tắc\nGiao thức khóa hai pha không ngăn được bế tắc (deadlock). Bế tắc xảy ra khi hai giao\ndịch chờ lẫn nhau: giao dịch thứ nhất giữ khóa trên mục A và chờ khóa trên mục B, trong\nkhi giao dịch thứ hai giữ khóa trên mục B và chờ khóa trên mục A.\nĐể phát hiện bế tắc, hệ quản trị xây dựng đồ thị chờ (wait-for graph), trong đó mỗi đỉnh là\nmột giao dịch và mỗi cung chỉ từ giao dịch đang chờ sang giao dịch đang giữ khóa. Hệ\nthống có bế tắc khi và chỉ khi đồ thị chờ có chu trình. Khi đó hệ quản trị chọn một giao\ndịch làm nạn nhân, hủy nó bằng ROLLBACK để các giao dịch còn lại tiếp tục.",
+   "output": false
+  },
+  {
+   "text": "Giao thức khóa hai pha ngăn được hoàn toàn bế tắc bằng cách hủy một giao dịch khi phát hiện bế tắc.",
+   "context": "5. Khóa và giao thức khóa hai pha\nKhóa chia sẻ (shared lock, ký hiệu S) được dùng khi giao dịch chỉ đọc một mục dữ liệu.\nNhiều giao dịch có thể cùng giữ khóa chia sẻ trên một mục dữ liệu. Khóa độc quyền\n(exclusive lock, ký hiệu X) được dùng khi giao dịch ghi một mục dữ liệu, và tại một thời\nđiểm chỉ một giao dịch được giữ khóa độc quyền trên mục đó.\nGiao thức khóa hai pha (two-phase locking, viết tắt 2PL) chia hoạt động của mỗi giao\ndịch thành hai pha. Trong pha mở rộng, giao dịch chỉ được xin thêm khóa và không\nđược nhả khóa nào. Trong pha thu hẹp, giao dịch chỉ được nhả khóa và không được xin\nthêm khóa mới. Giao thức này bảo đảm lịch thực hiện là khả tuần tự xung đột.\n6. Bế tắc\nGiao thức khóa hai pha không ngăn được bế tắc (deadlock). Bế tắc xảy ra khi hai giao\ndịch chờ lẫn nhau: giao dịch thứ nhất giữ khóa trên mục A và chờ khóa trên mục B, trong\nkhi giao dịch thứ hai giữ khóa trên mục B và chờ khóa trên mục A.\nĐể phát hiện bế tắc, hệ quản trị xây dựng đồ thị chờ (wait-for graph), trong đó mỗi đỉnh là\nmột giao dịch và mỗi cung chỉ từ giao dịch đang chờ sang giao dịch đang giữ khóa. Hệ\nthống có bế tắc khi và chỉ khi đồ thị chờ có chu trình. Khi đó hệ quản trị chọn một giao\ndịch làm nạn nhân, hủy nó bằng ROLLBACK để các giao dịch còn lại tiếp tục.",
+   "output": false
+  },
+  {
+   "text": "Theo tài liệu, giao thức khóa hai pha (2PL) chia hoạt động của mỗi giao dịch thành hai pha: pha mở rộng (trong đó chỉ được xin thêm khóa và không được nhả khóa) và pha thu hẹp (trong đó chỉ được nhả khóa và không được xin thêm khóa mới). Điều này đảm bảo lịch thực hiện là khả tuần tự xung đột. Phương án C nêu đúng nội dung này. Các phương án khác sai vì không phản ánh chính xác thông tin trong tài liệu.",
+   "context": "5. Khóa và giao thức khóa hai pha\nKhóa chia sẻ (shared lock, ký hiệu S) được dùng khi giao dịch chỉ đọc một mục dữ liệu.\nNhiều giao dịch có thể cùng giữ khóa chia sẻ trên một mục dữ liệu. Khóa độc quyền\n(exclusive lock, ký hiệu X) được dùng khi giao dịch ghi một mục dữ liệu, và tại một thời\nđiểm chỉ một giao dịch được giữ khóa độc quyền trên mục đó.\nGiao thức khóa hai pha (two-phase locking, viết tắt 2PL) chia hoạt động của mỗi giao\ndịch thành hai pha. Trong pha mở rộng, giao dịch chỉ được xin thêm khóa và không\nđược nhả khóa nào. Trong pha thu hẹp, giao dịch chỉ được nhả khóa và không được xin\nthêm khóa mới. Giao thức này bảo đảm lịch thực hiện là khả tuần tự xung đột.\n6. Bế tắc\nGiao thức khóa hai pha không ngăn được bế tắc (deadlock). Bế tắc xảy ra khi hai giao\ndịch chờ lẫn nhau: giao dịch thứ nhất giữ khóa trên mục A và chờ khóa trên mục B, trong\nkhi giao dịch thứ hai giữ khóa trên mục B và chờ khóa trên mục A.\nĐể phát hiện bế tắc, hệ quản trị xây dựng đồ thị chờ (wait-for graph), trong đó mỗi đỉnh là\nmột giao dịch và mỗi cung chỉ từ giao dịch đang chờ sang giao dịch đang giữ khóa. Hệ\nthống có bế tắc khi và chỉ khi đồ thị chờ có chu trình. Khi đó hệ quản trị chọn một giao\ndịch làm nạn nhân, hủy nó bằng ROLLBACK để các giao dịch còn lại tiếp tục.",
+   "output": false
+  }
+ ],
+ "distractor_check": {
+  "input": {
+   "context": "Phiên TLS bắt đầu khi máy khách gửi ClientHello. Máy chủ trả lời bằng ServerHello.",
+   "question": "Máy khách gửi gì đầu tiên?",
+   "option": "ServerHello"
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "Bạn là người kiểm định đề thi cẩn thận. Chỉ dựa vào TÀI LIỆU. Chỉ trả về một đối tượng JSON."
+   },
+   {
+    "role": "user",
+    "content": "TÀI LIỆU:\nPhiên TLS bắt đầu khi máy khách gửi ClientHello. Máy chủ trả lời bằng ServerHello.\n\nCâu hỏi: Máy khách gửi gì đầu tiên?\nPhương án cần xét: \"ServerHello\"\n\nTheo TÀI LIỆU, phương án này có phải là một câu trả lời ĐÚNG cho câu hỏi không? Nếu đúng, trích NGUYÊN VĂN câu trong TÀI LIỆU chứng minh. Trả về JSON {\"dung\": bool, \"trich\": \"...\"}."
+   }
+  ],
+  "parse": [
+   {
+    "text": "{\"dung\": true, \"trich\": \"Máy chủ trả lời bằng ServerHello.\"}",
+    "output": true
+   },
+   {
+    "text": "{\"dung\": true, \"trich\": \"Câu bịa không có trong tài liệu\"}",
+    "output": false
+   },
+   {
+    "text": "{\"dung\": false, \"trich\": \"\"}",
+    "output": false
+   },
+   {
+    "text": "không phải json",
+    "output": null
+   },
+   {
+    "text": "<think>x</think>{\"dung\": true, \"trich\": \"máy chủ trả lời bằng serverhello\"}",
+    "output": true
+   }
+  ]
+ },
+ "near_duplicate": [
+  {
+   "question": "Trong quá trình bắt tay (handshake) trong SSL/TLS, thông điệp nào được dùng để xác nhận tính toàn vẹn của các thông điệp bắt tay trước đó?",
+   "answer": "Finished",
+   "existing": [
+    [
+     "Trong quá trình bắt tay TLS, thông điệp nào được sử dụng để kết thúc quá trình và kiểm tra tính toàn vẹn của các thông điệp trước đó?",
+     "Finished"
+    ]
+   ],
+   "output": true
+  },
+  {
+   "question": "Trong quá trình bắt tay (handshake) trong SSL/TLS, thông điệp nào được dùng để xác nhận tính toàn vẹn của các thông điệp bắt tay trước đó?",
+   "answer": "ServerHello",
+   "existing": [
+    [
+     "Trong quá trình bắt tay TLS, thông điệp nào được sử dụng để kết thúc quá trình và kiểm tra tính toàn vẹn của các thông điệp trước đó?",
+     "Finished"
+    ]
+   ],
+   "output": false
+  },
+  {
+   "question": "Trong quá trình bắt tay TLS, thông điệp nào được sử dụng để kết thúc quá trình và kiểm tra tính toàn vẹn của các thông điệp trước đó? ",
+   "answer": "X",
+   "existing": [
+    [
+     "Trong quá trình bắt tay TLS, thông điệp nào được sử dụng để kết thúc quá trình và kiểm tra tính toàn vẹn của các thông điệp trước đó?",
+     "Y"
+    ]
+   ],
+   "output": true
+  },
+  {
+   "question": "Hệ điều hành là gì?",
+   "answer": "a",
+   "existing": [
+    [
+     "Trong quá trình bắt tay TLS, thông điệp nào được sử dụng để kết thúc quá trình và kiểm tra tính toàn vẹn của các thông điệp trước đó?",
+     "a"
+    ]
+   ],
+   "output": false
+  }
+ ],
+ "correct_much_longer": [
+  {
+   "options": [
+    "ngắn",
+    "ngắn hai",
+    "đáp án đúng dài hơn hẳn mọi phương án",
+    "ba"
+   ],
+   "answer": 2,
+   "output": true
+  },
+  {
+   "options": [
+    "ClientHello",
+    "ServerHello",
+    "Finished",
+    "Certificate"
+   ],
+   "answer": 0,
+   "output": false
+  },
+  {
+   "options": [
+    "dài dài dài dài dài",
+    "a",
+    "b",
+    "c"
+   ],
+   "answer": 1,
+   "output": false
+  },
+  {
+   "options": [
+    "abcdefghij",
+    "abcdef",
+    "ab",
+    "a"
+   ],
+   "answer": 0,
+   "output": true
+  }
+ ],
+ "option_labels": [
+  {
+   "input": [
+    "A. ClientHello",
+    "B. ServerHello",
+    "C. Finished",
+    "D. Certificate"
+   ],
+   "output": [
+    "ClientHello",
+    "ServerHello",
+    "Finished",
+    "Certificate"
+   ]
+  },
+  {
+   "input": [
+    "(A) x",
+    "(B) y",
+    "(C) z",
+    "(D) w"
+   ],
+   "output": [
+    "x",
+    "y",
+    "z",
+    "w"
+   ]
+  },
+  {
+   "input": [
+    "a) x",
+    "b) y",
+    "c) z",
+    "d) w"
+   ],
+   "output": [
+    "x",
+    "y",
+    "z",
+    "w"
+   ]
+  },
+  {
+   "input": [
+    "A. ClientHello",
+    "ServerHello",
+    "C. Finished",
+    "D. Certificate"
+   ],
+   "output": [
+    "A. ClientHello",
+    "ServerHello",
+    "C. Finished",
+    "D. Certificate"
+   ]
+  },
+  {
+   "input": [
+    "B. x",
+    "A. y",
+    "C. z",
+    "D. w"
+   ],
+   "output": [
+    "B. x",
+    "A. y",
+    "C. z",
+    "D. w"
+   ]
+  },
+  {
+   "input": [
+    "A.x",
+    "B:y",
+    "C) z",
+    "D. w"
+   ],
+   "output": [
+    "x",
+    "y",
+    "z",
+    "w"
+   ]
+  },
+  {
+   "input": [
+    "Apple",
+    "Banana",
+    "Cherry",
+    "Date"
+   ],
+   "output": [
+    "Apple",
+    "Banana",
+    "Cherry",
+    "Date"
+   ]
+  }
+ ],
+ "truncated_options": [
+  {
+   "question": "Trong giao thức khóa hai pha (2PL), điều nào sau đây là đúng về hoạt động của một giao dịch?",
+   "options": [
+    "Giao thức khóa hai pha cho phép một giao dịch xin thêm khóa và nhả khóa trong cùng một thời điểm.",
+    "Khóa chia sẻ (S) được dùng khi giao dịch ghi dữ liệu và chỉ một giao dịch có thể giữ khóa đó tại một thời điểm.",
+    "Trong pha mở rộng của giao thức khóa hai pha, giao dịch chỉ được xin thêm khóa và không được nhả khóa nào.",
+    "Giao thức khóa hai pha ngăn được hoàn toàn bế tắc bằng cách hủy giao dịch khi phát hiện chu trình trong đồ thị chờ."
+   ],
+   "output": false
+  },
+  {
+   "question": "Theo tài liệu, phát biểu nào sau đây đúng về giao thức khóa hai pha (2PL)?",
+   "options": [
+    "Giao thức khóa hai pha cho phép giao dịch xin thêm khóa và nhả khóa trong cả hai pha.",
+    "Giao thức khóa hai",
+    "Trong pha mở rộng, giao dịch chỉ được xin thêm khóa và không được nhả khóa nào; trong pha thu hẹp, giao dịch chỉ được nhả khóa và không được xin thêm khóa mới.",
+    "Giao thức khóa hai pha ngăn được hoàn toàn bế tắc bằng cách hủy một giao dịch khi phát hiện bế tắc."
+   ],
+   "output": true
+  },
+  {
+   "question": "Q?",
+   "options": [
+    "CSDL bao g?m l? c?c th?c th?",
+    "CSDL bao g?m l? c?c th?c th? v? m?i quan h? gi?a c?c th?c th?.",
+    "b",
+    "c"
+   ],
+   "output": false
+  }
+ ]
+}

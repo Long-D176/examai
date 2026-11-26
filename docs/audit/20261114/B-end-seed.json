@@ -1,0 +1,12 @@
+{
+  "name": "B-end-seed",
+  "command": "pnpm db:seed",
+  "database": "examai_audit_test",
+  "started": "2026-11-14T09:57:53.104Z",
+  "seconds": 2.2,
+  "exitCode": 0,
+  "summary": [
+    "> examai@0.1.0 db:seed C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\test-results\\audit\\workspace",
+    "> tsx prisma/seed.ts"
+  ]
+}

@@ -1,0 +1,204 @@
+import { notifyReviewRequested } from '../notifications/notices';
+import { SimilarQuestionsDto } from '../questions/similarity.dto';
+import {
+  BadRequestException,
+  Body,
+  ConflictException,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  NotFoundException,
+  Param,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiTags, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../../prisma/prisma.service';
+import { CurrentUser, Roles } from '../../shared/auth.decorators';
+import { AuthGuard } from '../../shared/auth.guard';
+import type { AuthUser } from '../../shared/auth.types';
+import { CsrfGuard } from '../../shared/csrf.guard';
+import { RolesGuard } from '../../shared/roles.guard';
+import { QuestionsService } from '../questions/questions.service';
+import { CreateAiJobDto, UpdateAiCandidateDto } from './dto';
+
+export function aiProvider(): string {
+  return (process.env.AI_PROVIDER || 'mock').trim().toLowerCase();
+}
+
+type CandidatePayload = {
+  question: string;
+  options: string[];
+  answer: number;
+  explanation?: string;
+  context?: string;
+};
+
+@ApiTags('ai')
+@Controller('ai')
+@UseGuards(AuthGuard, RolesGuard)
+@Roles('LECTURER')
+export class AiController {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly questions: QuestionsService,
+  ) {}
+  /** Cấu hình hiển thị cho giao diện: provider, model, có bắt buộc tài liệu không. Không lộ URL hay khoá. */
+  @Get('config')
+  config() {
+    const provider = aiProvider();
+    return { provider, disabled: provider === 'disabled', model: ['mock', 'disabled'].includes(provider) ? null : process.env.AI_MODEL || null, isMock: provider === 'mock', requiresDocument: !['mock', 'disabled'].includes(provider) };
+  }
+
+  @Get('candidates/:id/similar')
+  @ApiOperation({ summary: 'Gợi ý câu tương tự theo nội dung ứng viên hiện tại' })
+  @ApiOkResponse({ type: SimilarQuestionsDto })
+  async similar(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    const candidate = await this.prisma.aiGeneratedCandidate.findFirst({ where: { id, job: { ownerId: user.id } }, include: { job: true } });
+    if (!candidate) throw new NotFoundException('Không tìm thấy câu AI');
+    const payload = candidate.payload as unknown as CandidatePayload;
+    return this.questions.similarTo({ id: candidate.acceptedQuestionId ?? '', content: payload.question ?? '', correctOption: payload.options?.[payload.answer] ?? '' }, candidate.job.requestedSubjectId, user);
+  }
+
+  @Post('jobs')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @UseGuards(CsrfGuard)
+  async create(@Body() dto: CreateAiJobDto, @CurrentUser() user: AuthUser) {
+    if (aiProvider() === 'disabled') throw new ConflictException({ code: 'AI_DISABLED', message: 'Chức năng AI đang tắt trên máy chủ này' });
+    await this.questions.ensureSubject(dto.subjectId);
+    await this.questions.ensureSubjectAccess(user.id, dto.subjectId);
+    // Provider thật không sinh câu khi không có nguồn: sinh "tự do" là nguyên nhân chính gây sai kiến thức.
+    if (aiProvider() !== 'mock' && !dto.documentIds?.length)
+      throw new BadRequestException({ code: 'AI_DOCUMENT_REQUIRED', message: 'Cần chọn ít nhất một tài liệu nguồn đã sẵn sàng để sinh câu hỏi bằng AI' });
+    if (dto.documentIds?.length) {
+      const count = await this.prisma.knowledgeDocument.count({
+        where: { id: { in: dto.documentIds }, ownerId: user.id, status: 'READY' },
+      });
+      if (count !== dto.documentIds.length)
+        throw new BadRequestException('Có tài liệu chưa sẵn sàng hoặc không thuộc bạn');
+    }
+    const provider = aiProvider();
+    const job = await this.prisma.aiGenerationJob.create({
+      data: {
+        ownerId: user.id,
+        provider,
+        model: process.env.AI_MODEL || null,
+        requestedSubjectId: dto.subjectId,
+        requestedDifficulty: dto.difficulty,
+        requestedCount: dto.count,
+        quality: dto.quality ?? 'THOROUGH',
+        documents: { create: (dto.documentIds ?? []).map((documentId) => ({ documentId })) },
+      },
+      select: { id: true, status: true, provider: true, createdAt: true },
+    });
+    return { ...job, httpStatus: 202 };
+  }
+  @Get('jobs/:id')
+  async get(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    const job = await this.prisma.aiGenerationJob.findFirst({
+      where: { id, ownerId: user.id },
+      include: { candidates: true },
+    });
+    if (!job) throw new NotFoundException('Không tìm thấy AI job');
+    return job;
+  }
+  @Post('candidates/:id/accept')
+  @UseGuards(CsrfGuard)
+  async accept(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    // Tạo câu và đánh dấu ứng viên ACCEPTED trong cùng một giao dịch có khóa dòng ứng viên: lỗi giữa hai bước không còn
+    // để lại ứng viên DRAFT đã có câu (mọi lần nhận lại đều 409), và hai lần bấm đồng thời không tạo hai câu.
+    return this.prisma.$transaction(async (tx) => {
+      const candidate = await tx.aiGeneratedCandidate.findFirst({
+        where: { id, job: { ownerId: user.id } },
+        include: { job: true },
+      });
+      if (!candidate) throw new NotFoundException('Không tìm thấy câu AI');
+      await tx.$queryRaw`SELECT "id" FROM "AiGeneratedCandidate" WHERE "id" = ${id}::uuid FOR UPDATE`;
+      const current = await tx.aiGeneratedCandidate.findUniqueOrThrow({ where: { id } });
+      if (current.status !== 'DRAFT' || current.validationErrors)
+        throw new BadRequestException('Ứng viên không hợp lệ hoặc đã xử lý');
+      const source = `ai:${candidate.job.provider}`;
+      // Ứng viên kẹt từ phiên bản cũ (câu đã tạo nhưng chưa đánh dấu): nối lại với câu đó thay vì báo trùng mãi.
+      const existing = await tx.question.findFirst({
+        where: { source, externalId: candidate.id, ownerId: user.id },
+        include: { options: { orderBy: { position: 'asc' } } },
+      });
+      const payload = current.payload as unknown as CandidatePayload;
+      const question = existing ?? await this.questions.create(
+        user.id,
+        {
+          subjectId: candidate.job.requestedSubjectId,
+          content: payload.question,
+          options: payload.options.map((content, index) => ({
+            content,
+            isCorrect: index === payload.answer,
+          })),
+          explanation: payload.explanation,
+          context: payload.context,
+          difficulty: candidate.job.requestedDifficulty,
+          source,
+          sourceType: 'ai-generated',
+          externalId: candidate.id,
+        },
+        'PENDING',
+        tx,
+      );
+      await tx.aiGeneratedCandidate.update({
+        where: { id },
+        data: { status: 'ACCEPTED', acceptedQuestionId: question.id },
+      });
+      if (!existing) await notifyReviewRequested(tx, question.subjectId, 1, user.id, `ai-accept:${id}`);
+      return question;
+    });
+  }
+
+  @Patch('candidates/:id')
+  @UseGuards(CsrfGuard)
+  async updateCandidate(
+    @Param('id') id: string,
+    @Body() dto: UpdateAiCandidateDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const candidate = await this.prisma.aiGeneratedCandidate.findFirst({
+      where: { id, job: { ownerId: user.id } },
+    });
+    if (!candidate) throw new NotFoundException('Không tìm thấy câu AI');
+    if (candidate.status !== 'DRAFT')
+      throw new ConflictException('Chỉ có thể sửa câu AI chưa xử lý');
+    const currentPayload = candidate.payload as unknown as CandidatePayload;
+    const options = dto.options.map((option) => option.trim());
+    if (
+      options.some((option) => !option) ||
+      new Set(options.map((option) => option.toLocaleLowerCase('vi'))).size !== 4
+    ) {
+      throw new BadRequestException('Bốn phương án phải khác nhau và không được để trống');
+    }
+    return this.prisma.aiGeneratedCandidate.update({
+      where: { id },
+      data: {
+        payload: {
+          ...currentPayload,
+          question: dto.question.trim(),
+          options,
+          answer: dto.answer,
+          explanation: dto.explanation?.trim() || undefined,
+        },
+        validationErrors: Prisma.JsonNull,
+      },
+    });
+  }
+
+  @Post('candidates/:id/reject')
+  @UseGuards(CsrfGuard)
+  async rejectCandidate(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    const candidate = await this.prisma.aiGeneratedCandidate.findFirst({
+      where: { id, job: { ownerId: user.id } },
+    });
+    if (!candidate) throw new NotFoundException('Không tìm thấy câu AI');
+    if (candidate.status !== 'DRAFT') throw new ConflictException('Câu AI đã được xử lý');
+    return this.prisma.aiGeneratedCandidate.update({ where: { id }, data: { status: 'REJECTED' } });
+  }
+}

@@ -1,0 +1,2 @@
+ALTER TABLE "AttemptQuestion"
+ADD COLUMN "timeSpentSeconds" INTEGER NOT NULL DEFAULT 0;

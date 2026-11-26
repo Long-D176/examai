@@ -1,0 +1,532 @@
+{
+  "exitCode": 1,
+  "seconds": 3.045,
+  "metadata": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 4,
+      "moderate": 23,
+      "high": 30,
+      "critical": 0
+    },
+    "dependencies": 323,
+    "devDependencies": 0,
+    "optionalDependencies": 0,
+    "totalDependencies": 323
+  },
+  "advisories": [
+    {
+      "id": 1107326,
+      "module_name": "vite",
+      "severity": "low",
+      "title": "Vite middleware may serve files starting with the same name with the public directory",
+      "url": "https://github.com/advisories/GHSA-g4jq-h2w9-997c",
+      "vulnerable_versions": ">=7.1.0 <=7.1.4",
+      "patched_versions": ">=7.1.5"
+    },
+    {
+      "id": 1107330,
+      "module_name": "vite",
+      "severity": "low",
+      "title": "Vite's `server.fs` settings were not applied to HTML files",
+      "url": "https://github.com/advisories/GHSA-jqfw-vq24-v9c3",
+      "vulnerable_versions": ">=7.1.0 <=7.1.4",
+      "patched_versions": ">=7.1.5"
+    },
+    {
+      "id": 1109137,
+      "module_name": "vite",
+      "severity": "moderate",
+      "title": "vite allows server.fs.deny bypass via backslash on Windows",
+      "url": "https://github.com/advisories/GHSA-93m4-6634-74q7",
+      "vulnerable_versions": ">=7.1.0 <=7.1.10",
+      "patched_versions": ">=7.1.11"
+    },
+    {
+      "id": 1112053,
+      "module_name": "react-router",
+      "severity": "high",
+      "title": "React Router vulnerable to XSS via Open Redirects",
+      "url": "https://github.com/advisories/GHSA-2w69-qvjg-hvjx",
+      "vulnerable_versions": ">=7.0.0 <=7.11.0",
+      "patched_versions": ">=7.12.0"
+    },
+    {
+      "id": 1112056,
+      "module_name": "react-router",
+      "severity": "moderate",
+      "title": "React Router has unexpected external redirect via untrusted paths",
+      "url": "https://github.com/advisories/GHSA-9jcx-v3wj-wh4m",
+      "vulnerable_versions": ">=7.0.0 <7.9.6",
+      "patched_versions": ">=7.9.6"
+    },
+    {
+      "id": 1112715,
+      "module_name": "js-yaml",
+      "severity": "moderate",
+      "title": "js-yaml has prototype pollution in merge (<<)",
+      "url": "https://github.com/advisories/GHSA-mh29-5h37-fv8m",
+      "vulnerable_versions": ">=4.0.0 <4.1.1",
+      "patched_versions": ">=4.1.1"
+    },
+    {
+      "id": 1113635,
+      "module_name": "multer",
+      "severity": "high",
+      "title": "Multer vulnerable to Denial of Service via incomplete cleanup",
+      "url": "https://github.com/advisories/GHSA-xf7r-hgr6-v32p",
+      "vulnerable_versions": "<2.1.0",
+      "patched_versions": ">=2.1.0"
+    },
+    {
+      "id": 1113636,
+      "module_name": "multer",
+      "severity": "high",
+      "title": "Multer vulnerable to Denial of Service via resource exhaustion",
+      "url": "https://github.com/advisories/GHSA-v52c-386h-88mc",
+      "vulnerable_versions": "<2.1.0",
+      "patched_versions": ">=2.1.0"
+    },
+    {
+      "id": 1113996,
+      "module_name": "multer",
+      "severity": "high",
+      "title": "Multer Vulnerable to Denial of Service via Uncontrolled Recursion",
+      "url": "https://github.com/advisories/GHSA-5528-5vmv-3xc2",
+      "vulnerable_versions": "<2.1.1",
+      "patched_versions": ">=2.1.1"
+    },
+    {
+      "id": 1114301,
+      "module_name": "file-type",
+      "severity": "moderate",
+      "title": "file-type affected by infinite loop in ASF parser on malformed input with zero-size sub-header",
+      "url": "https://github.com/advisories/GHSA-5v7r-6r5c-r473",
+      "vulnerable_versions": ">=13.0.0 <21.3.1",
+      "patched_versions": ">=21.3.1"
+    },
+    {
+      "id": 1114726,
+      "module_name": "file-type",
+      "severity": "moderate",
+      "title": "file-type: ZIP Decompression Bomb DoS via [Content_Types].xml entry",
+      "url": "https://github.com/advisories/GHSA-j47w-4g3g-c36v",
+      "vulnerable_versions": ">=20.0.0 <=21.3.1",
+      "patched_versions": ">=21.3.2"
+    },
+    {
+      "id": 1115356,
+      "module_name": "effect",
+      "severity": "high",
+      "title": "Effect `AsyncLocalStorage` context lost/contaminated inside Effect fibers under concurrent load with RPC",
+      "url": "https://github.com/advisories/GHSA-38f7-945m-qr2g",
+      "vulnerable_versions": "<3.20.0",
+      "patched_versions": ">=3.20.0"
+    },
+    {
+      "id": 1115573,
+      "module_name": "path-to-regexp",
+      "severity": "high",
+      "title": "path-to-regexp vulnerable to Denial of Service via sequential optional groups",
+      "url": "https://github.com/advisories/GHSA-j3q9-mxjg-w52f",
+      "vulnerable_versions": ">=8.0.0 <8.4.0",
+      "patched_versions": ">=8.4.0"
+    },
+    {
+      "id": 1115582,
+      "module_name": "path-to-regexp",
+      "severity": "moderate",
+      "title": "path-to-regexp vulnerable to Regular Expression Denial of Service via multiple wildcards",
+      "url": "https://github.com/advisories/GHSA-27v5-c462-wpq7",
+      "vulnerable_versions": ">=8.0.0 <8.4.0",
+      "patched_versions": ">=8.4.0"
+    },
+    {
+      "id": 1115806,
+      "module_name": "lodash",
+      "severity": "high",
+      "title": "lodash vulnerable to Code Injection via `_.template` imports key names",
+      "url": "https://github.com/advisories/GHSA-r5fr-rjxr-66jc",
+      "vulnerable_versions": ">=4.0.0 <=4.17.23",
+      "patched_versions": ">=4.18.0"
+    },
+    {
+      "id": 1116230,
+      "module_name": "vite",
+      "severity": "moderate",
+      "title": "Vite Vulnerable to Path Traversal in Optimized Deps `.map` Handling",
+      "url": "https://github.com/advisories/GHSA-4w7w-66w2-5vf9",
+      "vulnerable_versions": ">=7.0.0 <=7.3.1",
+      "patched_versions": ">=7.3.2"
+    },
+    {
+      "id": 1116232,
+      "module_name": "vite",
+      "severity": "high",
+      "title": "Vite: `server.fs.deny` bypassed with queries",
+      "url": "https://github.com/advisories/GHSA-v2wj-q39q-566r",
+      "vulnerable_versions": ">=7.1.0 <=7.3.1",
+      "patched_versions": ">=7.3.2"
+    },
+    {
+      "id": 1116235,
+      "module_name": "vite",
+      "severity": "high",
+      "title": "Vite Vulnerable to Arbitrary File Read via Vite Dev Server WebSocket",
+      "url": "https://github.com/advisories/GHSA-p9ff-h696-f583",
+      "vulnerable_versions": ">=7.0.0 <=7.3.1",
+      "patched_versions": ">=7.3.2"
+    },
+    {
+      "id": 1117063,
+      "module_name": "@nestjs/core",
+      "severity": "moderate",
+      "title": "@nestjs/core Improperly Neutralizes Special Elements in Output Used by a Downstream Component ('Injection')",
+      "url": "https://github.com/advisories/GHSA-36xv-jgw5-4q75",
+      "vulnerable_versions": "<=11.1.17",
+      "patched_versions": ">=11.1.18"
+    },
+    {
+      "id": 1120063,
+      "module_name": "react-router",
+      "severity": "high",
+      "title": "React Router's vendored turbo-stream v2 allows arbitrary constructor invocation via TYPE_ERROR deserialization leading to Unauth RCE",
+      "url": "https://github.com/advisories/GHSA-49rj-9fvp-4h2h",
+      "vulnerable_versions": ">=7.0.0 <=7.14.1",
+      "patched_versions": ">=7.14.2"
+    },
+    {
+      "id": 1120066,
+      "module_name": "react-router",
+      "severity": "high",
+      "title": "React Router vulnerable to XSS in unstable RSC redirect handling via javascript: redirect targets",
+      "url": "https://github.com/advisories/GHSA-8646-j5j9-6r62",
+      "vulnerable_versions": ">=7.7.0 <7.13.2",
+      "patched_versions": ">=7.13.2"
+    },
+    {
+      "id": 1120069,
+      "module_name": "react-router",
+      "severity": "high",
+      "title": "React Router vulnerable to DoS via unbounded path expansion in __manifest endpoint",
+      "url": "https://github.com/advisories/GHSA-8x6r-g9mw-2r78",
+      "vulnerable_versions": ">=7.0.0 <7.15.0",
+      "patched_versions": ">=7.15.0"
+    },
+    {
+      "id": 1120081,
+      "module_name": "react-router",
+      "severity": "high",
+      "title": "React Router vulnerable to Denial of Service via reflected user input in single-fetch",
+      "url": "https://github.com/advisories/GHSA-rxv8-25v2-qmq8",
+      "vulnerable_versions": ">=7.0.0 <7.14.0",
+      "patched_versions": ">=7.14.0"
+    },
+    {
+      "id": 1120382,
+      "module_name": "react-router",
+      "severity": "moderate",
+      "title": "React Router has CSRF issue in Action/Server Action Request Processing",
+      "url": "https://github.com/advisories/GHSA-h5cw-625j-3rxh",
+      "vulnerable_versions": ">=7.0.0 <=7.11.0",
+      "patched_versions": ">=7.12.0"
+    },
+    {
+      "id": 1120785,
+      "module_name": "vite",
+      "severity": "moderate",
+      "title": "launch-editor: NTLMv2 hash disclosure via UNC path handling on Windows",
+      "url": "https://github.com/advisories/GHSA-v6wh-96g9-6wx3",
+      "vulnerable_versions": ">=7.0.0 <=7.3.4",
+      "patched_versions": ">=7.3.5"
+    },
+    {
+      "id": 1121089,
+      "module_name": "multer",
+      "severity": "high",
+      "title": "Multer vulnerable to Denial of Service via deeply nested field names",
+      "url": "https://github.com/advisories/GHSA-72gw-mp4g-v24j",
+      "vulnerable_versions": ">=1.0.0 <2.2.0",
+      "patched_versions": ">=2.2.0"
+    },
+    {
+      "id": 1121091,
+      "module_name": "multer",
+      "severity": "moderate",
+      "title": "Multer vulnerable to Denial of Service via incomplete cleanup of aborted uploads",
+      "url": "https://github.com/advisories/GHSA-3p4h-7m6x-2hcm",
+      "vulnerable_versions": ">=2.0.0-alpha.1 <2.2.0",
+      "patched_versions": ">=2.2.0"
+    },
+    {
+      "id": 1121860,
+      "module_name": "js-yaml",
+      "severity": "moderate",
+      "title": "JS-YAML: Quadratic-complexity DoS in merge key handling via repeated aliases",
+      "url": "https://github.com/advisories/GHSA-h67p-54hq-rp68",
+      "vulnerable_versions": ">=4.0.0 <=4.1.1",
+      "patched_versions": ">=4.2.0"
+    },
+    {
+      "id": 1123911,
+      "module_name": "js-yaml",
+      "severity": "high",
+      "title": "js-yaml: YAML merge-key chains can force quadratic CPU consumption",
+      "url": "https://github.com/advisories/GHSA-52cp-r559-cp3m",
+      "vulnerable_versions": ">=4.0.0 <4.3.0",
+      "patched_versions": ">=4.3.0"
+    },
+    {
+      "id": 1124268,
+      "module_name": "react-router",
+      "severity": "moderate",
+      "title": "React Router: Open redirect via backslash in <Link> and useNavigate (CVE-2025-68470 bypass)",
+      "url": "https://github.com/advisories/GHSA-wrjc-x8rr-h8h6",
+      "vulnerable_versions": ">=6.0.0 <7.18.0",
+      "patched_versions": ">=7.18.0"
+    },
+    {
+      "id": 1124272,
+      "module_name": "react-router",
+      "severity": "moderate",
+      "title": "React Router: Arbitrary Constructor Injection via deserializeErrors() in React Router SSR Hydration",
+      "url": "https://github.com/advisories/GHSA-337j-9hxr-rhxg",
+      "vulnerable_versions": ">=6.4.0 <7.18.0",
+      "patched_versions": ">=7.18.0"
+    },
+    {
+      "id": 1124276,
+      "module_name": "react-router",
+      "severity": "high",
+      "title": "React Router: Unauthenticated Denial of Service via Inefficient Route Matching",
+      "url": "https://github.com/advisories/GHSA-chx6-hx7r-mcp5",
+      "vulnerable_versions": ">=7.0.0 <7.18.0",
+      "patched_versions": ">=7.18.0"
+    },
+    {
+      "id": 1136304,
+      "module_name": "react-router",
+      "severity": "moderate",
+      "title": "React Router's same-origin redirect with path starting // causes open redirect via protocol-relative URL reinterpretation",
+      "url": "https://github.com/advisories/GHSA-2j2x-hqr9-3h42",
+      "vulnerable_versions": ">=7.0.0 <7.14.1",
+      "patched_versions": ">=7.14.1"
+    },
+    {
+      "id": 1138115,
+      "module_name": "js-yaml",
+      "severity": "high",
+      "title": "JS-YAML: Quadratic CPU consumption in !!omap resolution (3.x and 4.x) — CVE-2026-59870 fix not backported",
+      "url": "https://github.com/advisories/GHSA-5p4m-2wfm-xmqj",
+      "vulnerable_versions": ">=4.0.0 <4.3.1",
+      "patched_versions": ">=4.3.1"
+    },
+    {
+      "id": 1138810,
+      "module_name": "nanoid",
+      "severity": "high",
+      "title": "nanoid: non-secure generators can loop indefinitely with negative size",
+      "url": "https://github.com/advisories/GHSA-28wg-ghj8-5hjv",
+      "vulnerable_versions": ">=4.0.0 <5.1.16",
+      "patched_versions": ">=5.1.16"
+    },
+    {
+      "id": 1139455,
+      "module_name": "nanoid",
+      "severity": "high",
+      "title": "nanoid: custom generators can loop indefinitely when size is zero",
+      "url": "https://github.com/advisories/GHSA-2v37-7h3g-55p8",
+      "vulnerable_versions": ">=4.0.0 <5.1.6",
+      "patched_versions": ">=5.1.6"
+    },
+    {
+      "id": 1145093,
+      "module_name": "deepmerge-ts",
+      "severity": "high",
+      "title": "DeepmergeTS has stack exhaustion when merging recursive object graphs",
+      "url": "https://github.com/advisories/GHSA-ggr8-5vv4-36mx",
+      "vulnerable_versions": "<8.0.0",
+      "patched_versions": ">=8.0.0"
+    },
+    {
+      "id": 1153188,
+      "module_name": "nanoid",
+      "severity": "high",
+      "title": "nanoid: Integer Overflow or Wraparound",
+      "url": "https://github.com/advisories/GHSA-xwg4-73v4-xw9w",
+      "vulnerable_versions": ">=4.0.0 <5.1.11",
+      "patched_versions": ">=5.1.11"
+    },
+    {
+      "id": 1193653,
+      "module_name": "react-router",
+      "severity": "moderate",
+      "title": "React Router has stored XSS via unescaped Location header in prerendered redirect HTML",
+      "url": "https://github.com/advisories/GHSA-f22v-gfqf-p8f3",
+      "vulnerable_versions": ">=7.5.1 <7.13.2",
+      "patched_versions": ">=7.13.2"
+    },
+    {
+      "id": 1193655,
+      "module_name": "react-router",
+      "severity": "high",
+      "title": "React Router SSR XSS in ScrollRestoration",
+      "url": "https://github.com/advisories/GHSA-8v8x-cx79-35w7",
+      "vulnerable_versions": ">=7.0.0 <7.12.0",
+      "patched_versions": ">=7.12.0"
+    },
+    {
+      "id": 1193657,
+      "module_name": "react-router",
+      "severity": "high",
+      "title": "React Router has XSS Vulnerability",
+      "url": "https://github.com/advisories/GHSA-3cgp-3xvw-98x8",
+      "vulnerable_versions": ">=7.0.0 <=7.8.2",
+      "patched_versions": ">=7.9.0"
+    },
+    {
+      "id": 1193670,
+      "module_name": "csv-parse",
+      "severity": "moderate",
+      "title": "node-csv: Prototype replacement still reachable via columns path",
+      "url": "https://github.com/advisories/GHSA-8cw4-87c7-c6xx",
+      "vulnerable_versions": "<7.0.2",
+      "patched_versions": ">=7.0.2"
+    },
+    {
+      "id": 1193727,
+      "module_name": "js-yaml",
+      "severity": "high",
+      "title": "js-yaml: maxTotalMergeKeys does not limit CPU use for empty merge sources",
+      "url": "https://github.com/advisories/GHSA-2883-xcg3-v3hh",
+      "vulnerable_versions": ">=4.0.0 <4.3.2",
+      "patched_versions": ">=4.3.2"
+    },
+    {
+      "id": 1193790,
+      "module_name": "multer",
+      "severity": "high",
+      "title": "multer vulnerable to Denial of Service via crafted multipart field names",
+      "url": "https://github.com/advisories/GHSA-wc9g-mqfw-jrwm",
+      "vulnerable_versions": "<2.3.0",
+      "patched_versions": ">=2.3.0"
+    },
+    {
+      "id": 1193792,
+      "module_name": "multer",
+      "severity": "low",
+      "title": "multer vulnerable to file size limit bypass via async fileFilter race condition",
+      "url": "https://github.com/advisories/GHSA-qvfw-j98x-7q72",
+      "vulnerable_versions": "<2.3.0",
+      "patched_versions": ">=2.3.0"
+    },
+    {
+      "id": 1193793,
+      "module_name": "multer",
+      "severity": "high",
+      "title": "multer vulnerable to Denial of Service via oversized array index in field names",
+      "url": "https://github.com/advisories/GHSA-535w-7cp7-47q4",
+      "vulnerable_versions": "<2.3.0",
+      "patched_versions": ">=2.3.0"
+    },
+    {
+      "id": 1241209,
+      "module_name": "source-map-js",
+      "severity": "high",
+      "title": "source-map-js allows event-loop denial of service through indexed source-map section offsets",
+      "url": "https://github.com/advisories/GHSA-68fv-2mgg-jv7q",
+      "vulnerable_versions": ">=1.0.0 <1.2.2",
+      "patched_versions": ">=1.2.2"
+    },
+    {
+      "id": 1242623,
+      "module_name": "vite",
+      "severity": "moderate",
+      "title": "launch-editor: escapeCmdArgs() omits % escaping on Windows",
+      "url": "https://github.com/advisories/GHSA-698v-4r3x-3vcv",
+      "vulnerable_versions": ">=7.0.0 <=7.3.6",
+      "patched_versions": ">=7.3.7"
+    },
+    {
+      "id": 1242652,
+      "module_name": "vite",
+      "severity": "moderate",
+      "title": "launch-editor: Editor CLI flag misinterpretation causing arbitrary command execution for some editors",
+      "url": "https://github.com/advisories/GHSA-r825-w8mm-5pxw",
+      "vulnerable_versions": ">=7.0.0 <=7.3.6",
+      "patched_versions": ">=7.3.7"
+    },
+    {
+      "id": 1242659,
+      "module_name": "vite",
+      "severity": "high",
+      "title": "launch-editor: `fs.existsSync()` existence check can be bypassed on Windows",
+      "url": "https://github.com/advisories/GHSA-587h-7wmj-h5pm",
+      "vulnerable_versions": ">=7.0.0 <=7.3.6",
+      "patched_versions": ">=7.3.7"
+    },
+    {
+      "id": 1242725,
+      "module_name": "vite",
+      "severity": "low",
+      "title": "Vite: Cross origin script execution through Vite custom middleware",
+      "url": "https://github.com/advisories/GHSA-9jrq-w75r-8gcw",
+      "vulnerable_versions": ">=7.0.0 <=7.3.6",
+      "patched_versions": ">=7.3.7"
+    },
+    {
+      "id": 1242731,
+      "module_name": "vite",
+      "severity": "moderate",
+      "title": "Vite: Files outside `server.fs.allow` could be served when project paths match system paths on non-Windows machine",
+      "url": "https://github.com/advisories/GHSA-rq7h-c2jc-7f22",
+      "vulnerable_versions": ">=7.0.0 <=7.3.6",
+      "patched_versions": ">=7.3.7"
+    },
+    {
+      "id": 1243074,
+      "module_name": "body-parser",
+      "severity": "high",
+      "title": "body-parser vulnerable to Denial of Service via trailing bytes after a compressed request body",
+      "url": "https://github.com/advisories/GHSA-27r3-jxmh-p828",
+      "vulnerable_versions": ">=2.0.0 <2.4.0",
+      "patched_versions": ">=2.4.0"
+    },
+    {
+      "id": 1243083,
+      "module_name": "multer",
+      "severity": "high",
+      "title": "multer vulnerable to Denial of Service via a pending asynchronous fileFilter after request teardown",
+      "url": "https://github.com/advisories/GHSA-q7qp-rjg7-q26m",
+      "vulnerable_versions": ">=2.0.0 <2.5.0",
+      "patched_versions": ">=2.5.0"
+    },
+    {
+      "id": 1243433,
+      "module_name": "vite",
+      "severity": "moderate",
+      "title": "vite: `server.fs.deny` bypass on Windows alternate paths",
+      "url": "https://github.com/advisories/GHSA-fx2h-pf6j-xcff",
+      "vulnerable_versions": ">=7.0.0 <=7.3.4",
+      "patched_versions": ">=7.3.5"
+    },
+    {
+      "id": 1243687,
+      "module_name": "qs",
+      "severity": "moderate",
+      "title": "qs : qs.stringify with arrayFormat 'comma' throws an uncaught TypeError on array elements carrying a non-callable own toString (DoS)",
+      "url": "https://github.com/advisories/GHSA-6pq8-jhm2-2vcw",
+      "vulnerable_versions": ">=6.7.0 <=6.16.0",
+      "patched_versions": ">=6.16.1"
+    },
+    {
+      "id": 1244531,
+      "module_name": "lodash",
+      "severity": "moderate",
+      "title": "Lodash has Prototype Pollution Vulnerability in `_.unset`, `_.omit`, and `_.pullAt` functions",
+      "url": "https://github.com/advisories/GHSA-xxjr-mmjv-4gpg",
+      "vulnerable_versions": ">=4.0.0 <=4.17.22",
+      "patched_versions": ">=4.17.23"
+    }
+  ]
+}

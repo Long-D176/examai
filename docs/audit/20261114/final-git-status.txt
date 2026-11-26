@@ -1,0 +1,23 @@
+﻿ M STATUS.md
+ M apps/web/index.html
+ M apps/web/src/AdminCourseSections.tsx
+ M apps/web/src/AdminPages.tsx
+ M apps/web/src/App.tsx
+ M apps/web/src/ExamLifecycle.tsx
+ M apps/web/src/ThemeToggle.tsx
+ M apps/web/src/styles.css
+ M apps/web/tsconfig.tsbuildinfo
+ M tests/academic/acceptance.spec.ts
+ M tests/e2e/academic-concept-preview.spec.ts
+ M tests/e2e/student-review-visual.spec.ts
+?? .pnpm-store/
+?? apps/web/scripts/
+?? apps/web/src/AccountComponents.tsx
+?? apps/web/src/FilterBar.tsx
+?? apps/web/src/account-initials.ts
+?? docs/ADMIN_UI_REVIEW.md
+?? docs/audit/
+?? playwright.audit.config.ts
+?? scripts/codex-audit/
+?? scripts/codex-nightly/
+?? tests/audit/

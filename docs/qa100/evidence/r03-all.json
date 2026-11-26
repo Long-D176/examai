@@ -1,0 +1,1798 @@
+{
+  "config": {
+    "configFile": "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\playwright.qa100.config.ts",
+    "rootDir": "C:/ExamAI_Package/ExamAI_Agent_Handoff/tests/qa100",
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\tests\\qa100\\global-setup.ts",
+    "globalTeardown": "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\tests\\qa100\\global-teardown.ts",
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "test-results/qa100/results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "quiet": false,
+    "projects": [
+      {
+        "outputDir": "C:/ExamAI_Package/ExamAI_Agent_Handoff/test-results/qa100/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "",
+        "name": "",
+        "testDir": "C:/ExamAI_Package/ExamAI_Agent_Handoff/tests/qa100",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 45000
+      }
+    ],
+    "shard": null,
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.55.0",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "a-auth.spec.ts",
+      "file": "a-auth.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "A06 thiếu hoặc sai CSRF bị chặn ở mọi module có endpoint ghi",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 514,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:42:47.576Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "d0306d165409e8d6726a-132b9ed576c61069ca8f",
+          "file": "a-auth.spec.ts",
+          "line": 6,
+          "column": 5
+        },
+        {
+          "title": "A01 đăng nhập UI ba vai trò và lỗi không tiết lộ tài khoản",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1873,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:42:48.114Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "d0306d165409e8d6726a-4db5c30a118e716ca304",
+          "file": "a-auth.spec.ts",
+          "line": 23,
+          "column": 5
+        },
+        {
+          "title": "A02 cookie bảo vệ phiên, đăng xuất và hết hạn trả 401",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 705,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:42:50.202Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "d0306d165409e8d6726a-250912c994487eecb6df",
+          "file": "a-auth.spec.ts",
+          "line": 36,
+          "column": 5
+        },
+        {
+          "title": "A05 đổi mật khẩu thu hồi phiên, mật khẩu cũ và mật khẩu yếu bị từ chối",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 420,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:42:50.918Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "d0306d165409e8d6726a-da799b5a4f8bab2b03a2",
+          "file": "a-auth.spec.ts",
+          "line": 50,
+          "column": 5
+        },
+        {
+          "title": "A04 khóa thu hồi phiên đang mở, chặn đăng nhập, mở khóa dùng lại",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1073,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:42:51.347Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "d0306d165409e8d6726a-fa7dc629012250ed4c58",
+          "file": "a-auth.spec.ts",
+          "line": 63,
+          "column": 5
+        }
+      ]
+    },
+    {
+      "title": "d-admin.spec.ts",
+      "file": "d-admin.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "D04 danh mục 33 học kỳ cố định, UI và API không tạo hoặc xóa",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1194,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:42:52.437Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "26c80c2c3dfb2bbc24d0-23c77dd204be6a3b5628",
+          "file": "d-admin.spec.ts",
+          "line": 4,
+          "column": 5
+        }
+      ]
+    },
+    {
+      "title": "d-training.spec.ts",
+      "file": "d-training.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "D01 admin tạo GV và bốn SV thuộc hai lớp, sửa hồ sơ và khóa mở tài khoản",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2507,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:42:53.655Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "669b3bf0ed578bb23d68-8bd85ce96f4c752643b5",
+          "file": "d-training.spec.ts",
+          "line": 5,
+          "column": 5
+        },
+        {
+          "title": "D02 môn và chủ đề tạo sửa xóa có kiểm tra dữ liệu phụ thuộc",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1765,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:42:56.172Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "669b3bf0ed578bb23d68-d264c883efd33242bc37",
+          "file": "d-training.spec.ts",
+          "line": 37,
+          "column": 5
+        },
+        {
+          "title": "D03 lớp hành chính sửa tên và danh sách phân trang chỉ chứa sinh viên thuộc lớp",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1782,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:42:57.947Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "669b3bf0ed578bb23d68-4e2a6665d7d5166089a0",
+          "file": "d-training.spec.ts",
+          "line": 54,
+          "column": 5
+        },
+        {
+          "title": "D05 phân công môn lớp học phần và đăng ký bốn SV, trùng môn yêu cầu xác nhận",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1902,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:42:59.741Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "669b3bf0ed578bb23d68-2fa472a73bf59fac2270",
+          "file": "d-training.spec.ts",
+          "line": 66,
+          "column": 5
+        },
+        {
+          "title": "D06 tìm kiếm lọc phân trang server và giữ bộ lọc URL sau tải lại",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2934,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:43:01.654Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "669b3bf0ed578bb23d68-2053716cc417139b1cc9",
+          "file": "d-training.spec.ts",
+          "line": 89,
+          "column": 5
+        },
+        {
+          "title": "D07 hộp xóa yêu cầu mã và lý do, chặn lớp còn sinh viên và xóa được lớp rỗng",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3456,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:43:04.598Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "669b3bf0ed578bb23d68-c68c7866127f77456e59",
+          "file": "d-training.spec.ts",
+          "line": 114,
+          "column": 5
+        },
+        {
+          "title": "D08 audit ghi thao tác đào tạo, lọc ngày và xem chi tiết bằng bàn phím",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2324,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:43:08.065Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "669b3bf0ed578bb23d68-d9367ece83d129323563",
+          "file": "d-training.spec.ts",
+          "line": 141,
+          "column": 5
+        }
+      ]
+    },
+    {
+      "title": "e-exams.spec.ts",
+      "file": "e-exams.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "E07 xóa nháp, PAUSE RESUME DRAIN FORCE thực thi quyền và giữ deadline",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1131,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    },
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    },
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:43:10.412Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "a37eb5755d61cdf83634-8958de366526e9bc4c53",
+          "file": "e-exams.spec.ts",
+          "line": 19,
+          "column": 5
+        },
+        {
+          "title": "E07 lịch SYNC chỉ admin được đóng, giảng viên khác không thao tác nháp hoặc kỳ đã công bố",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 994,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    },
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:43:11.552Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "a37eb5755d61cdf83634-3779e02bb01be63c0e1f",
+          "file": "e-exams.spec.ts",
+          "line": 58,
+          "column": 5
+        },
+        {
+          "title": "E01 giảng viên tạo CLASS_BASED cho lớp mình, lớp khác và CENTRALIZED trả 403",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 345,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:43:12.553Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "a37eb5755d61cdf83634-d984f3fcf2c5f3583d4c",
+          "file": "e-exams.spec.ts",
+          "line": 86,
+          "column": 5
+        },
+        {
+          "title": "E02 chọn tay và ma trận chỉ nhận APPROVED, không trùng và báo thiếu đúng độ khó",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 578,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    },
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:43:12.906Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "a37eb5755d61cdf83634-bc13d741fbe89ba8bab2",
+          "file": "e-exams.spec.ts",
+          "line": 106,
+          "column": 5
+        },
+        {
+          "title": "E03 SYNC và ASYNC kiểm cửa sổ, thời lượng và số lượt trên server",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 178,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:43:13.491Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "a37eb5755d61cdf83634-e8436b122a8cd65119c8",
+          "file": "e-exams.spec.ts",
+          "line": 133,
+          "column": 5
+        },
+        {
+          "title": "E04 công bố chốt snapshot và candidate, chặn sửa nội dung trọng số lịch phạm vi",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 521,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    },
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:43:13.676Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "a37eb5755d61cdf83634-88ac1b93536f9199739b",
+          "file": "e-exams.spec.ts",
+          "line": 149,
+          "column": 5
+        },
+        {
+          "title": "E05 sửa nguồn và thay đăng ký sau công bố không đổi snapshot hoặc quyền thi",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1125,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    },
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:43:14.204Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "a37eb5755d61cdf83634-9dd8135152eb11647198",
+          "file": "e-exams.spec.ts",
+          "line": 169,
+          "column": 5
+        }
+      ]
+    },
+    {
+      "title": "q-questions.spec.ts",
+      "file": "q-questions.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "Q02 import ba định dạng qua UI, BOM tiếng Việt và lỗi theo dòng kể cả đáp án rỗng",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2269,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:43:15.345Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "48b9831284d872cafa0d-e7f8612fdd667bf1afa7",
+          "file": "q-questions.spec.ts",
+          "line": 19,
+          "column": 5
+        },
+        {
+          "title": "Q03 import lại ba định dạng không nhân bản và chỉ tạo PENDING",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 395,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    },
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:43:17.626Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "48b9831284d872cafa0d-615cf3c59368cc4a0156",
+          "file": "q-questions.spec.ts",
+          "line": 45,
+          "column": 5
+        },
+        {
+          "title": "Q01 tạo thủ công từ chối sai số lượng, trống, trùng NFC và số đáp án đúng",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 161,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:43:18.029Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "48b9831284d872cafa0d-ec65ca45bf26b0ef46f7",
+          "file": "q-questions.spec.ts",
+          "line": 78,
+          "column": 5
+        },
+        {
+          "title": "Q04 UNKNOWN bị chặn duyệt và phân loại độ khó cho phép duyệt",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 200,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:43:18.197Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "48b9831284d872cafa0d-146d815a4d542dcb8794",
+          "file": "q-questions.spec.ts",
+          "line": 92,
+          "column": 5
+        },
+        {
+          "title": "Q05 từ chối có lý do và người duyệt bản cũ không duyệt được bản đã sửa",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 275,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:43:18.406Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "48b9831284d872cafa0d-143a435d353ecc76d705",
+          "file": "q-questions.spec.ts",
+          "line": 104,
+          "column": 5
+        },
+        {
+          "title": "Q06 sửa APPROVED về PENDING tăng version, archive và không xóa câu đã dùng",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 637,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    },
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:43:18.689Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "48b9831284d872cafa0d-7bdbbdd819584bef029c",
+          "file": "q-questions.spec.ts",
+          "line": 125,
+          "column": 5
+        }
+      ]
+    },
+    {
+      "title": "r-results.spec.ts",
+      "file": "r-results.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "R04 giám sát lượt mới nhất và thống kê gộp ID phương án qua hai lượt xáo trộn",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2197,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:43:19.341Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c18d8821b8de5cdb210-d2cb41e6c8a6802d606a",
+          "file": "r-results.spec.ts",
+          "line": 7,
+          "column": 5
+        },
+        {
+          "title": "R06 lịch sử hai lượt xem lại đúng quyền trước và sau công bố",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2073,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:43:21.551Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c18d8821b8de5cdb210-2ba7b4008c9c3d8c8181",
+          "file": "r-results.spec.ts",
+          "line": 44,
+          "column": 5
+        },
+        {
+          "title": "R05 báo cáo GV theo lớp xuất CSV đủ cột BOM số bài và Admin lọc đúng kỳ",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2578,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:43:23.636Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c18d8821b8de5cdb210-31eea6e829ea662ebd96",
+          "file": "r-results.spec.ts",
+          "line": 79,
+          "column": 5
+        },
+        {
+          "title": "R02 trước công bố mọi endpoint thí sinh và màn hình không trả điểm hay đáp án",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1307,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:43:26.225Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c18d8821b8de5cdb210-3b4b6f026ef794886952",
+          "file": "r-results.spec.ts",
+          "line": 124,
+          "column": 5
+        },
+        {
+          "title": "R01 chấm trọng số khớp tính tay và làm tròn half-up ở biên .005",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 972,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    },
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:43:27.544Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c18d8821b8de5cdb210-90079d1cfb5241a542f1",
+          "file": "r-results.spec.ts",
+          "line": 155,
+          "column": 5
+        },
+        {
+          "title": "R03 bốn tổ hợp quyền công bố chỉ hiện phần được phép qua API và UI",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4505,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    },
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    },
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    },
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:43:28.526Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c18d8821b8de5cdb210-ce7aa9c189350a3788b5",
+          "file": "r-results.spec.ts",
+          "line": 177,
+          "column": 5
+        }
+      ]
+    },
+    {
+      "title": "s-attempt.spec.ts",
+      "file": "s-attempt.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "S09 save chờ khóa qua hạn bị từ chối và finalize không rollback",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 6141,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    },
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    },
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "steps": [
+                    {
+                      "title": "Expect \"poll toBeGreaterThan\"",
+                      "duration": 37
+                    }
+                  ],
+                  "startTime": "2026-11-18T12:43:33.054Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "dbc031f84885389e5a80-9d5e1f089be95c0e2764",
+          "file": "s-attempt.spec.ts",
+          "line": 10,
+          "column": 5
+        },
+        {
+          "title": "S10 worker tự chốt sau 60 giây thật và khôi phục bài quá hạn sau restart",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 95000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 71282,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    },
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    },
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "steps": [
+                    {
+                      "title": "Expect \"poll toBe\"",
+                      "duration": 52495
+                    },
+                    {
+                      "title": "Expect \"poll toBe\"",
+                      "duration": 4
+                    }
+                  ],
+                  "startTime": "2026-11-18T12:43:39.204Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "dbc031f84885389e5a80-62cb93b54a9bc33a2e72",
+          "file": "s-attempt.spec.ts",
+          "line": 48,
+          "column": 5
+        },
+        {
+          "title": "S11 ASYNC lượt hai, hết lượt và cửa sổ không còn đủ thời lượng",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 955,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    },
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:44:50.496Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "dbc031f84885389e5a80-9a0840e7580e166e5746",
+          "file": "s-attempt.spec.ts",
+          "line": 84,
+          "column": 5
+        },
+        {
+          "title": "S02 bắt đầu đồng thời hai lần chỉ tạo một lượt",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 175,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:44:51.459Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "dbc031f84885389e5a80-aa3fbb7c14225c1d7c77",
+          "file": "s-attempt.spec.ts",
+          "line": 104,
+          "column": 5
+        },
+        {
+          "title": "S03 thứ tự câu và phương án giữ nguyên sau refresh và đăng nhập lại",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2037,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:44:51.642Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "dbc031f84885389e5a80-f7508130588926a04577",
+          "file": "s-attempt.spec.ts",
+          "line": 116,
+          "column": 5
+        },
+        {
+          "title": "S12 sinh viên khác không đọc ghi hoặc nộp lượt thi của chủ sở hữu",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 320,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:44:53.690Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "dbc031f84885389e5a80-ad771b4194cd9e028fe0",
+          "file": "s-attempt.spec.ts",
+          "line": 140,
+          "column": 5
+        }
+      ]
+    },
+    {
+      "title": "s-room.spec.ts",
+      "file": "s-room.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "S04 chọn đổi bỏ chọn, đánh dấu, điều hướng và bàn phím",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1561,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "steps": [
+                    {
+                      "title": "Expect \"poll toEqual\"",
+                      "duration": 20
+                    }
+                  ],
+                  "startTime": "2026-11-18T12:44:54.027Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "30cc77702c785506aeb1-92b2c1c9dd2855c4ac26",
+          "file": "s-room.spec.ts",
+          "line": 20,
+          "column": 5
+        },
+        {
+          "title": "S05 mất mạng thật tự gửi lại và revision cũ không ghi đè",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1514,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    },
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "steps": [
+                    {
+                      "title": "Expect \"poll toBe\"",
+                      "duration": 25
+                    }
+                  ],
+                  "startTime": "2026-11-18T12:44:55.599Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "30cc77702c785506aeb1-15619b460a22fdc13c8f",
+          "file": "s-room.spec.ts",
+          "line": 43,
+          "column": 5
+        },
+        {
+          "title": "S06 phương án câu khác và ID giả đều bị từ chối",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1233,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:44:57.123Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "30cc77702c785506aeb1-1409f8fe9c6934497526",
+          "file": "s-room.spec.ts",
+          "line": 64,
+          "column": 5
+        },
+        {
+          "title": "S07 quét JSON toàn luồng thí sinh không rò đáp án lời giải context seed",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1579,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:44:58.366Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "30cc77702c785506aeb1-a6ba43964578cf817115",
+          "file": "s-room.spec.ts",
+          "line": 75,
+          "column": 5
+        },
+        {
+          "title": "S08 xác nhận nộp và nộp lặp không đổi điểm",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1535,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:44:59.956Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "30cc77702c785506aeb1-246daf2e7835702b6395",
+          "file": "s-room.spec.ts",
+          "line": 114,
+          "column": 5
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-11-18T12:42:33.798Z",
+    "duration": 150210.13400000002,
+    "expected": 43,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

@@ -1,0 +1,87 @@
+ M README.md
+ M STATUS.md
+ M apps/api/src/modules/academics/academics.controller.ts
+ M apps/api/src/modules/academics/dto.ts
+ M apps/api/src/modules/admin/admin.controller.ts
+ M apps/api/src/modules/audit/audit.controller.ts
+ M apps/api/src/modules/exams/dto.ts
+ M apps/api/src/modules/exams/exams.controller.ts
+ M apps/api/src/modules/exams/exams.service.ts
+ M apps/api/src/modules/questions/dto.ts
+ M apps/api/src/modules/student-exams/student-exams.controller.ts
+ M apps/api/src/modules/users/dto.ts
+ M apps/api/src/modules/users/users.controller.ts
+ M apps/api/src/shared/api-exception.filter.ts
+ M apps/web/package.json
+ D apps/web/src/AcademicCatalogEditor.tsx
+ D apps/web/src/AcademicProfiles.tsx
+ M apps/web/src/AccountComponents.tsx
+ M apps/web/src/AdminCourseSections.tsx
+ M apps/web/src/AdminPages.tsx
+ M apps/web/src/App.tsx
+ M apps/web/src/ExamLifecycle.tsx
+ M apps/web/src/ExamRoster.tsx
+ M apps/web/src/Shell.tsx
+ M apps/web/src/api.ts
+ M apps/web/src/exam-management.css
+ M apps/web/src/format.ts
+ M apps/web/src/pages/lecturer/Classes.tsx
+ M apps/web/src/pages/lecturer/ExamDetail.tsx
+ M apps/web/src/pages/lecturer/Exams.tsx
+ M apps/web/src/pages/lecturer/QuestionBank.tsx
+ M apps/web/src/pages/lecturer/Reports.tsx
+ M apps/web/src/pages/student/AttemptRoom.tsx
+ M apps/web/src/pages/student/StudentExams.tsx
+ M apps/web/src/styles.css
+ M apps/web/src/types.ts
+ M apps/web/src/ui.tsx
+ M docs/ADMIN_UI.md
+ M docs/API.md
+ M docs/DECISIONS.md
+ M docs/TEST_REPORT.md
+ M eslint.config.mjs
+ M pnpm-lock.yaml
+ M prisma/seed.ts
+ M tests/academic/acceptance.spec.ts
+ M tests/academic/controls-audit.spec.ts
+ M tests/academic/exam-wizard.spec.ts
+ M tests/academic/live-monitoring.spec.ts
+ M tests/audit/full-flow.spec.ts
+ M tests/e2e/admin-api.spec.ts
+ M tests/e2e/admin-reference.spec.ts
+ M tests/e2e/assessment-lifecycle.spec.ts
+ M tests/e2e/asynchronous-exam.spec.ts
+ M tests/e2e/exam-form-layout.spec.ts
+?? apps/web/src/AdminCatalogPages.tsx
+?? apps/web/src/AdminExams.tsx
+?? apps/web/src/LecturerSectionPicker.tsx
+?? apps/web/src/admin-ui.tsx
+?? apps/web/src/api.spec.ts
+?? apps/web/src/csv.spec.ts
+?? apps/web/src/csv.ts
+?? apps/web/src/pages/lecturer/ExamReportDetail.tsx
+?? apps/web/src/pages/lecturer/LecturerReports.tsx
+?? apps/web/src/report-csv.spec.ts
+?? apps/web/src/report-csv.ts
+?? apps/web/src/session.spec.ts
+?? apps/web/src/session.ts
+?? docs/CODEX_TASK_EXAM_DETAIL_FIXES.md
+?? docs/CODEX_TASK_UI_EXAM_REPORTS.md
+?? docs/CODEX_TASK_VERIFY_EXAM_REPORTS.md
+?? docs/ERD.md
+?? docs/KICH_BAN_BAO_CAO.md
+?? docs/Kich_ban_thuyet_trinh_ExamAI.docx
+?? docs/diagrams/
+?? docs/erd.html
+?? docs/qa100/
+?? playwright.qa100.config.ts
+?? prisma/fixed-semesters.ts
+?? scripts/codex-qa100/
+?? scripts/demo-exam-flow.ts
+?? scripts/render-diagrams.cjs
+?? scripts/semesters-fixed.ts
+?? scripts/usecase-diagrams.py
+?? tests/academic/delete-draft-exam.spec.ts
+?? tests/e2e/admin-restructure-visual.spec.ts
+?? tests/e2e/exam-reports-checks.ts
+?? tests/qa100/

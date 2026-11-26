@@ -1,0 +1,13 @@
+# Image nền đã ghim digest trong Dockerfile; archive có quyền postgres từ khi tạo volume.
+services:
+  db:
+    image: examai-staging-pitr:local
+    build:
+      context: ./deploy/pitr
+      dockerfile: Dockerfile
+    command: [postgres, -c, wal_level=replica, -c, archive_mode=on, -c, archive_timeout=60, -c, "archive_command=pgbackrest --stanza=examai archive-push %p"]
+    volumes:
+      - ./deploy/pitr/pgbackrest.conf:/etc/pgbackrest/pgbackrest.conf:ro
+      - wal_archive:/var/lib/pgbackrest
+volumes:
+  wal_archive:

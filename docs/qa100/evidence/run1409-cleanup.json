@@ -1,0 +1,12 @@
+{
+    "checkedAt":  "2026-11-18T14:23:31.3396206+07:00",
+    "containers":  [
+                       "examai_agent_handoff-web-1 Up About an hour",
+                       "examai_agent_handoff-api-1 Up About an hour (healthy)",
+                       "examai_agent_handoff-worker-1 Up 15 hours (healthy)",
+                       "examai_agent_handoff-db-1 Up 16 hours (healthy)"
+                   ],
+    "listeners":  [
+
+                  ]
+}

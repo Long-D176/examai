@@ -1,0 +1,2 @@
+# Đã xác minh dương tính giả (Claude 2026-11-26): chuỗi hash ID câu trong CSV audit độ khó, khớp qua nhiều dòng nên allowlist regex không bắt được.
+93b6ec098907e42fe87183137496e981a99e4c3d:data/derived/audit/difficulty_20261113/local.csv:generic-api-key:23

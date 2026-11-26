@@ -1,0 +1,206 @@
+import { isIP } from 'node:net';
+import type { ChatMessage } from './spec';
+
+/**
+ * Provider tương thích OpenAI (/v1/chat/completions): Ollama, llama.cpp server, vLLM...
+ * Mặc định chỉ chấp nhận máy cục bộ để học liệu không rời máy.
+ */
+export class ProviderError extends Error {
+  constructor(public readonly code: string) {
+    super(code);
+  }
+}
+
+const DEFAULT_LOCAL_HOSTS = ['localhost', '127.0.0.1', '::1', 'host.docker.internal', 'ollama', 'llm'];
+
+export function localHosts(env: NodeJS.ProcessEnv = process.env): Set<string> {
+  const extra = (env.AI_LOCAL_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
+  return new Set([...DEFAULT_LOCAL_HOSTS, ...extra]);
+}
+
+export function isLocalUrl(url: string, hosts = localHosts()): boolean {
+  let host: string;
+  try {
+    const parsed = new URL(url);
+    if (!['http:', 'https:'].includes(parsed.protocol)) return false;
+    host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  } catch {
+    return false;
+  }
+  if (hosts.has(host)) return true;
+  if (isIP(host) === 4) return host.startsWith('127.');
+  return host === '::1';
+}
+
+export type ChatResult = { modelCalls?: number; content: string; latencyMs: number; promptTokens: number; completionTokens: number; usedSchema: boolean };
+
+export type ChatOptions = { schema?: Record<string, unknown>; schemaName?: string; temperature?: number; maxTokens?: number; signal?: AbortSignal };
+
+export type ChatProvider = { name: string; model: string; chat(messages: ChatMessage[], options?: ChatOptions): Promise<ChatResult> };
+
+export class OpenAiCompatibleProvider implements ChatProvider {
+  readonly name = 'openai_compatible';
+  /** undefined = chưa biết; false = endpoint đã từ chối response_format kiểu json_schema */
+  private schemaSupported: boolean | undefined;
+  constructor(
+    private readonly baseUrl: string,
+    readonly model: string,
+    private readonly apiKey: string,
+    private readonly timeoutMs: number,
+    private readonly tuning: ProviderTuning = {},
+  ) {}
+
+  /** 429/503 (giới hạn tốc độ gói free của API ngoài): chờ Retry-After hoặc lùi dần, tối đa `rateLimitRetries` lần. */
+  private async postWithRetry(body: Record<string, unknown>, signal?: AbortSignal): Promise<Record<string, unknown>> {
+    const retries = this.tuning.rateLimitRetries ?? 0;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.post(body, signal);
+      } catch (error) {
+        const retryable = error instanceof RateLimitError;
+        if (!retryable || attempt >= retries) throw retryable ? new ProviderError(error.code) : error;
+        const wait = Math.min(60_000, error.retryAfterMs ?? (this.tuning.retryBaseMs ?? 2000) * 2 ** attempt);
+        await sleep(wait, signal);
+      }
+    }
+  }
+
+  private async post(body: Record<string, unknown>, signal?: AbortSignal): Promise<Record<string, unknown>> {
+    const timeout = AbortSignal.timeout(this.timeoutMs);
+    const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
+    let response: Response;
+    try {
+      response = await fetch(`${this.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...(this.apiKey ? { authorization: `Bearer ${this.apiKey}` } : {}) },
+        body: JSON.stringify(body),
+        signal: combined,
+        // Không theo chuyển hướng: 307/308 giữ nguyên body POST (có học liệu) và có thể trỏ ra ngoài
+        // danh sách địa chỉ được phép đã kiểm ở readProviderConfig.
+        redirect: 'manual',
+      });
+    } catch {
+      if (signal?.aborted) throw new ProviderError('WORKER_SHUTDOWN');
+      if (timeout.aborted) throw new ProviderError('PROVIDER_TIMEOUT');
+      throw new ProviderError('PROVIDER_UNREACHABLE');
+    }
+    if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
+      await response.body?.cancel().catch(() => undefined);
+      throw new ProviderError('PROVIDER_REDIRECT_REFUSED');
+    }
+    let text: string;
+    try {
+      text = await response.text();
+    } catch {
+      throw new ProviderError(timeout.aborted ? 'PROVIDER_TIMEOUT' : 'PROVIDER_BAD_RESPONSE');
+    }
+    if (response.status === 429 || response.status === 503) throw new RateLimitError(`PROVIDER_HTTP_${response.status}`, retryAfterMs(response.headers.get('retry-after')));
+    if (!response.ok) throw new ProviderError(`PROVIDER_HTTP_${response.status}`);
+    try {
+      return JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      throw new ProviderError('PROVIDER_BAD_RESPONSE');
+    }
+  }
+
+  async chat(messages: ChatMessage[], options: ChatOptions = {}): Promise<ChatResult> {
+    const body: Record<string, unknown> = {
+      model: this.model,
+      messages,
+      temperature: options.temperature ?? 0.7,
+      max_tokens: options.maxTokens ?? 1024,
+    };
+    // Tắt chế độ suy nghĩ: Ollama và Gemini (endpoint OpenAI) đọc reasoning_effort; với Gemini, token suy nghĩ
+    // còn bị trừ vào max_tokens. AI_REASONING_EFFORT=omit để không gửi trường này.
+    const effort = this.tuning.reasoningEffort ?? 'none';
+    if (effort !== 'omit') body.reasoning_effort = effort;
+    // vLLM/llama.cpp đọc chat_template_kwargs; API ngoài (Gemini) từ chối trường lạ nên chỉ gửi cho máy cục bộ.
+    if (this.tuning.localExtras ?? true) body.chat_template_kwargs = { enable_thinking: false };
+    let usedSchema = Boolean(options.schema) && this.schemaSupported !== false;
+    if (usedSchema) body.response_format = { type: 'json_schema', json_schema: { name: options.schemaName ?? 'mcq', strict: true, schema: options.schema } };
+    let modelCalls = 1;
+    const started = Date.now();
+    let data: Record<string, unknown>;
+    try {
+      data = await this.postWithRetry(body, options.signal);
+    } catch (error) {
+      if (usedSchema && error instanceof ProviderError && ['PROVIDER_HTTP_400', 'PROVIDER_HTTP_422'].includes(error.code)) {
+        this.schemaSupported = false;
+        delete body.response_format;
+        usedSchema = false;
+        modelCalls++;
+        data = await this.postWithRetry(body, options.signal);
+      } else throw error;
+    }
+    if (usedSchema) this.schemaSupported = true;
+    const choices = data.choices as { message?: { content?: unknown } }[] | undefined;
+    const content = choices?.[0]?.message?.content;
+    if (typeof content !== 'string') throw new ProviderError('PROVIDER_BAD_RESPONSE');
+    const usage = (data.usage ?? {}) as { prompt_tokens?: number; completion_tokens?: number };
+    return {
+      content,
+      modelCalls,
+      latencyMs: Date.now() - started,
+      promptTokens: Number(usage.prompt_tokens) || 0,
+      completionTokens: Number(usage.completion_tokens) || 0,
+      usedSchema,
+    };
+  }
+}
+
+export type ProviderConfig = { provider: string; baseUrl: string; model: string; apiKey: string; timeoutMs: number; allowRemote: boolean; localHosts: Set<string>; reasoningEffort?: string; rateLimitRetries?: number };
+export type ProviderTuning = { localExtras?: boolean; reasoningEffort?: string; rateLimitRetries?: number; retryBaseMs?: number };
+
+class RateLimitError extends ProviderError {
+  constructor(code: string, readonly retryAfterMs?: number) {
+    super(code);
+  }
+}
+
+function retryAfterMs(header: string | null): number | undefined {
+  if (!header) return undefined;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
+  const at = Date.parse(header);
+  return Number.isFinite(at) ? Math.max(0, at - Date.now()) : undefined;
+}
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new ProviderError('WORKER_SHUTDOWN'));
+    const timer = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(); }, ms);
+    const onAbort = () => { clearTimeout(timer); reject(new ProviderError('WORKER_SHUTDOWN')); };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+export function readProviderConfig(env: NodeJS.ProcessEnv = process.env): ProviderConfig {
+  return {
+    provider: (env.AI_PROVIDER ?? 'mock').trim().toLowerCase(),
+    baseUrl: (env.AI_BASE_URL ?? '').trim(),
+    model: (env.AI_MODEL ?? '').trim(),
+    apiKey: env.AI_API_KEY ?? '',
+    timeoutMs: Number(env.AI_REQUEST_TIMEOUT_MS ?? 240_000),
+    allowRemote: env.AI_ALLOW_REMOTE === 'true',
+    localHosts: localHosts(env),
+    reasoningEffort: (env.AI_REASONING_EFFORT ?? 'none').trim().toLowerCase() || 'none',
+    rateLimitRetries: Math.max(0, Math.min(6, Number(env.AI_RATE_LIMIT_RETRIES ?? 3) || 0)),
+  };
+}
+
+export const REAL_PROVIDER_NAMES = new Set(['openai_compatible', 'openai-compatible', 'ollama', 'openai']);
+
+/** Ném ProviderError với mã rõ ràng nếu cấu hình không dùng được; không bao giờ trả về provider gọi ra ngoài trái phép. */
+export function createProvider(config: ProviderConfig, jobModel?: string | null): ChatProvider {
+  if (!REAL_PROVIDER_NAMES.has(config.provider)) throw new ProviderError('UNKNOWN_PROVIDER');
+  if (!config.baseUrl) throw new ProviderError('AI_BASE_URL_NOT_CONFIGURED');
+  const model = jobModel || config.model;
+  if (!model) throw new ProviderError('AI_MODEL_NOT_CONFIGURED');
+  if (!isLocalUrl(config.baseUrl, config.localHosts) && !config.allowRemote) throw new ProviderError('REMOTE_ENDPOINT_NOT_ALLOWED');
+  if (!Number.isFinite(config.timeoutMs) || config.timeoutMs <= 0) throw new ProviderError('AI_TIMEOUT_INVALID');
+  return new OpenAiCompatibleProvider(config.baseUrl, model, config.apiKey, config.timeoutMs, {
+    localExtras: isLocalUrl(config.baseUrl, config.localHosts),
+    reasoningEffort: config.reasoningEffort,
+    rateLimitRetries: config.rateLimitRetries,
+  });
+}

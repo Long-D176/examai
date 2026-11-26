@@ -1,0 +1,34 @@
+/* transitions.dev 17 (tooltip): mở chậm bằng fade + scale từ phía nút, đóng tức thì. */
+:root {
+  --hint-open-dur: 180ms; --hint-scale: .96; --hint-shift: 4px;
+  --hint-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Không tạo hộp bố cục: nút vẫn là phần tử flex của thanh thao tác như trước. */
+.hint-anchor { display: contents; }
+.hint-bubble {
+  position: fixed; top: 0; left: 0; z-index: 300;
+  width: max-content; max-width: min(340px, calc(100vw - 32px)); box-sizing: border-box;
+  padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface); color: var(--text); box-shadow: 0 10px 30px rgb(15 23 42 / .14);
+  font-size: 13px; font-weight: 400; line-height: 1.55; text-align: left; white-space: normal;
+  visibility: hidden; opacity: 0; pointer-events: none;
+  transform: translateY(var(--hint-shift)) scale(var(--hint-scale)); transform-origin: 50% 100%;
+}
+.hint-bubble.is-below { transform: translateY(calc(var(--hint-shift) * -1)) scale(var(--hint-scale)); transform-origin: 50% 0; }
+.hint-bubble.is-open {
+  visibility: visible; opacity: 1; pointer-events: auto; transform: none;
+  transition: opacity var(--hint-open-dur) var(--hint-ease), transform var(--hint-open-dur) var(--hint-ease);
+}
+/* Cầu nối vô hình qua khe giữa nút và bong bóng, để rê chuột vào bong bóng mà không bị tắt. */
+.hint-bubble::before { content: ''; position: absolute; left: 0; right: 0; height: 10px; top: 100%; }
+.hint-bubble.is-below::before { top: auto; bottom: 100%; }
+[data-theme='dark'] .hint-bubble { box-shadow: 0 10px 30px rgb(0 0 0 / .5); }
+
+/* Nội dung cơ chế: tiêu đề ngắn rồi các dòng "ai — chuyện gì xảy ra". */
+.hint-title { display: block; margin-bottom: 8px; font-weight: 650; font-size: 13px; }
+.hint-rows { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 0; }
+.hint-rows dt { color: var(--muted); font-weight: 600; }
+.hint-rows dd { margin: 0; }
+.hint-foot { display: block; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); color: var(--muted); }
+@media (max-width: 480px) { .hint-rows { grid-template-columns: 1fr; gap: 2px; } .hint-rows dd { margin-bottom: 6px; } }
+@media (prefers-reduced-motion: reduce) { .hint-bubble, .hint-bubble.is-open { transition: none; transform: none; } }

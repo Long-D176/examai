@@ -1,0 +1,27 @@
+FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS build
+RUN corepack enable
+WORKDIR /app
+COPY . .
+RUN pnpm install --frozen-lockfile && pnpm db:generate && pnpm --filter @examai/api build
+# Chỉ dependency production của API (kèm Prisma CLI để chạy migrate khi khởi động), không mang cả cây monorepo.
+RUN pnpm --filter @examai/api deploy --prod --legacy /out \
+  && cp -r prisma /out/prisma \
+  && node /out/node_modules/prisma/build/index.js generate --schema /out/prisma/schema.prisma
+
+FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+# Runtime chỉ gọi node; bỏ công cụ quản lý gói đi kèm base image.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+  /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg \
+  /usr/local/bin/pnpm /usr/local/bin/pnpx /opt/yarn*
+WORKDIR /app
+COPY --from=build --chown=node:node /out/node_modules ./node_modules
+COPY --from=build --chown=node:node /out/prisma ./prisma
+COPY --from=build --chown=node:node /out/package.json ./package.json
+COPY --from=build --chown=node:node /app/apps/api/dist ./dist
+# Font tiếng Việt (OFL) cho xuất PDF; write.ts tìm ở ../../../assets/fonts tính từ dist/shared/documents.
+COPY --from=build --chown=node:node /app/apps/api/assets ./assets
+# Thư mục tải lên được mount volume `examai_uploads` (compose.yaml); tạo sẵn để volume mới nhận quyền của user node.
+RUN mkdir -p /app/uploads && chown node:node /app/uploads
+USER node
+EXPOSE 3000
+CMD ["sh", "-c", "if [ \"$RUN_MIGRATIONS\" != false ]; then node node_modules/prisma/build/index.js migrate deploy || exit 1; fi; exec node dist/main.js"]

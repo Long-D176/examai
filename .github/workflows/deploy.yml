@@ -1,0 +1,121 @@
+name: Deploy
+on:
+  workflow_run:
+    workflows: [CI, Security]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    runs-on: ubuntu-24.04
+    outputs:
+      prefix: ${{ steps.names.outputs.prefix }}
+      sha: ${{ steps.names.outputs.sha }}
+    steps:
+      # nosemgrep: yaml.github-actions.security.workflow-run-target-code-checkout.workflow-run-target-code-checkout -- job khóa push/main/chính repo; chỉ checkout SHA đã qua CI và Security.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - id: names
+        env:
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          echo "prefix=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          echo "sha=$RELEASE_SHA" >> "$GITHUB_OUTPUT"
+      - name: Cùng SHA phải qua cả CI và Security
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_SHA: ${{ steps.names.outputs.sha }}
+        run: |
+          set -euo pipefail
+          for workflow in CI Security; do
+            conclusion=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$RELEASE_SHA&event=push" --jq ".workflow_runs | map(select(.name == \"$workflow\")) | sort_by(.run_number) | last | .conclusion")
+            test "$conclusion" = success
+          done
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: true
+          tags: ${{ steps.names.outputs.prefix }}/api:${{ steps.names.outputs.sha }}
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: apps/worker/Dockerfile
+          push: true
+          tags: ${{ steps.names.outputs.prefix }}/worker:${{ steps.names.outputs.sha }}
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: true
+          tags: ${{ steps.names.outputs.prefix }}/web:${{ steps.names.outputs.sha }}
+  staging:
+    permissions:
+      contents: read
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: staging
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.build.outputs.sha }}
+      - name: SSH backup migrate deploy smoke rollback
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          IMAGE_PREFIX: ${{ needs.build.outputs.prefix }}
+          RELEASE_SHA: ${{ needs.build.outputs.sha }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key=$(mktemp); hosts=$(mktemp)
+          trap 'rm -f "$key" "$hosts"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$hosts"
+          ssh -i "$key" -o UserKnownHostsFile="$hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" "DEPLOY_ENVIRONMENT=staging bash -s -- '$RELEASE_SHA' '$IMAGE_PREFIX'" < deploy/remote-deploy.sh
+  production:
+    permissions:
+      contents: read
+    needs: [build, staging]
+    runs-on: ubuntu-24.04
+    # Bắt buộc cấu hình required reviewers cho Environment này trên GitHub.
+    environment: production
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.build.outputs.sha }}
+      - name: SSH sau khi được người duyệt cho phép
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          IMAGE_PREFIX: ${{ needs.build.outputs.prefix }}
+          RELEASE_SHA: ${{ needs.build.outputs.sha }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key=$(mktemp); hosts=$(mktemp)
+          trap 'rm -f "$key" "$hosts"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$hosts"
+          ssh -i "$key" -o UserKnownHostsFile="$hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" "DEPLOY_ENVIRONMENT=production bash -s -- '$RELEASE_SHA' '$IMAGE_PREFIX'" < deploy/remote-deploy.sh

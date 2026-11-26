@@ -1,0 +1,113 @@
+ M .github/workflows/ci.yml
+ M STATUS.md
+ M apps/api/Dockerfile
+ M apps/api/package.json
+ M apps/api/src/main.ts
+ M apps/api/src/modules/admin/admin.controller.ts
+ M apps/api/src/modules/ai/ai.controller.spec.ts
+ M apps/api/src/modules/ai/ai.controller.ts
+ M apps/api/src/modules/attempts/attempts.service.ts
+ M apps/api/src/modules/auth/auth.controller.ts
+ M apps/api/src/modules/auth/auth.service.ts
+ M apps/api/src/modules/auth/dto.ts
+ M apps/api/src/modules/imports/docx-questions.ts
+ M apps/api/src/modules/knowledge/knowledge.controller.ts
+ M apps/api/src/modules/questions/question-approval.integration.spec.ts
+ M apps/api/src/modules/questions/questions.controller.ts
+ M apps/api/src/modules/questions/questions.service.ts
+ M apps/api/src/modules/questions/similarity-access.spec.ts
+ M apps/api/src/modules/users/student-roster.controller.ts
+ M apps/api/src/modules/users/users.controller.ts
+ M apps/api/src/shared/auth.guard.ts
+ M apps/api/src/shared/csrf.guard.ts
+ M apps/api/src/shared/documents/read.ts
+ M apps/api/src/shared/documents/write.ts
+ M apps/api/src/shared/throttle-trackers.ts
+ M apps/api/vitest.config.ts
+ M apps/web/Dockerfile
+ M apps/web/index.html
+ M apps/web/nginx.conf
+ M apps/web/src/App.tsx
+ M apps/web/src/api.spec.ts
+ M apps/web/src/api.ts
+ M apps/web/src/pages/account.tsx
+ M apps/web/src/pages/lecturer/AiQuestions.tsx
+ M apps/web/src/session.ts
+ M apps/web/src/types.ts
+ M apps/worker/Dockerfile
+ M apps/worker/src/ai-job.integration.spec.ts
+ M apps/worker/src/worker.ts
+ M compose.yaml
+ M docs/API.md
+ M docs/DECISIONS.md
+ M docs/OPERATIONS.md
+ M docs/qa100/RUNNER-SCORE.json
+ M docs/qa100/evidence/db-migrate.json
+ M docs/qa100/evidence/db-seed.json
+ M docs/qa100/evidence/o01-load.txt
+ M docs/qa100/evidence/pid-api-3008.json
+ M docs/qa100/evidence/pid-api-3009.json
+ M docs/qa100/evidence/pid-api.json
+ M docs/qa100/evidence/pid-web.json
+ M docs/qa100/evidence/pid-worker.json
+ M docs/qa100/evidence/pids.json
+ M docs/qa100/evidence/x01-permission-matrix.txt
+ M package.json
+ M packages/contracts/src/index.d.ts
+ M playwright.isolated.config.ts
+ M pnpm-lock.yaml
+ M pnpm-workspace.yaml
+ M prisma/schema.prisma
+ M prisma/seed.ts
+ M scripts/backup-offsite.ps1
+ M scripts/codex-qa100/history.md
+ M tests/e2e/anti-cheat.spec.ts
+?? .env.production.example
+?? .github/workflows/deploy.yml
+?? .github/workflows/security.yml
+?? apps/api/assets/parser-worker.mjs
+?? apps/api/assets/pdf-pages.mjs
+?? apps/api/src/shared/cookies.spec.ts
+?? apps/api/src/shared/cookies.ts
+?? apps/api/src/shared/documents/formula.spec.ts
+?? apps/api/src/shared/documents/parse-safety.spec.ts
+?? apps/api/src/shared/documents/parse-safety.ts
+?? apps/api/src/shared/documents/pdf-comparison.spec.ts
+?? apps/api/src/shared/login-metrics.ts
+?? apps/api/src/shared/password-required.spec.ts
+?? apps/api/src/shared/production-config.spec.ts
+?? apps/api/src/shared/production-config.ts
+?? apps/api/src/shared/revoke-sessions.spec.ts
+?? apps/api/src/shared/revoke-sessions.ts
+?? apps/api/src/shared/security-completion.integration.spec.ts
+?? apps/api/src/shared/security-routes.spec.ts
+?? apps/web/public/
+?? apps/web/src/security-xss.spec.ts
+?? compose.prod.yaml
+?? deploy/
+?? docs/CODEX_TASK_SECURITY_COMPLETION.md
+?? docs/CODEX_TASK_SECURITY_HARDENING.md
+?? docs/DEPLOY_SECURITY_PLAN.md
+?? docs/SECURITY_COMPLETION_CHECKLIST.md
+?? docs/SECURITY_HARDENING_REPORT.md
+?? docs/briefs/runs/security-completion-r1-20261126-1929.last.md
+?? docs/briefs/runs/security-hardening-20261126-1826.last.md
+?? docs/runbooks/
+?? docs/security/
+?? output/npm-cache/
+?? output/security-completion/
+?? output/security-hardening/
+?? output/security-scan/
+?? prisma/migrations/202611260001_force_password_change/
+?? scripts/bootstrap-admin.ts
+?? scripts/codex-nightly/run-security-completion.ps1
+?? scripts/codex-nightly/run-security-hardening.ps1
+?? scripts/codex-nightly/security-completion.prompt.md
+?? scripts/codex-nightly/security-hardening.prompt.md
+?? scripts/codex-qa100/run-20261126-2034/
+?? scripts/pin-base-images.mjs
+?? scripts/revoke-all-sessions.ts
+?? scripts/security-csp-smoke.ts
+?? scripts/security-scan.ps1
+?? tests/e2e/first-password.spec.ts
+?? tests/security/

@@ -1,0 +1,22 @@
+# Tạo lại 2026-11-26 (tệp gốc bị xóa khoảng 22/11). Dockerfile chạy `pnpm install` trong image,
+# nên không được chép node_modules của máy vào (lỗi ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY).
+**/node_modules
+.pnpm-store
+**/dist
+**/.turbo
+**/coverage
+
+# Bí mật và cấu hình máy
+.env
+.env.*
+!.env.example
+.git
+.claude
+
+# Không cần cho build
+backups
+output
+test-results
+playwright-report
+docs/briefs/runs
+*.log

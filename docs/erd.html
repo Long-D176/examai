@@ -1,0 +1,567 @@
+<title>ExamAI ERD</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: một cột tài liệu kỹ thuật, mục lục dính ở đầu, mỗi miền dữ liệu là một sơ đồ cuộn ngang riêng */
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --fg: #18202b; --muted: #5a6575;
+  --line: #dde2ea; --accent: #1f6f8b; --accent-soft: #e3f0f4; --chip: #eef1f5;
+  --font-ui: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11161d; --surface: #18202a; --fg: #e4e9f0; --muted: #98a3b3;
+  --line: #2a3441; --accent: #5fb6d3; --accent-soft: #1c3440; --chip: #222c38; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #11161d; --surface: #18202a; --fg: #e4e9f0; --muted: #98a3b3;
+  --line: #2a3441; --accent: #5fb6d3; --accent-soft: #1c3440; --chip: #222c38; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 15px; line-height: 1.6; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 64px; }
+header { padding-block: 40px 20px; display: grid; gap: 8px; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+h1 { font-size: clamp(28px, 4vw, 38px); line-height: 1.15; margin: 0; text-wrap: balance; }
+h2 { font-size: 22px; margin: 0; text-wrap: balance; }
+h3 { font-size: 15px; margin: 0; }
+p { margin: 0; max-width: 70ch; }
+.lede { color: var(--muted); }
+.stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.stat { background: var(--chip); border-radius: 6px; padding: 4px 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.stat b { font-weight: 600; }
+nav.toc { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+nav.toc .wrap { display: flex; gap: 4px; overflow-x: auto; padding-block: 8px; }
+nav.toc a { white-space: nowrap; color: var(--muted); text-decoration: none; font-size: 13px; padding: 4px 10px; border-radius: 6px; }
+nav.toc a:hover, nav.toc a:focus-visible { background: var(--accent-soft); color: var(--fg); outline: none; }
+main { display: grid; gap: 40px; margin-top: 28px; }
+section { display: grid; gap: 12px; scroll-margin-top: 60px; }
+.diagram { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; padding: 16px; }
+.diagram pre { margin: 0; min-width: 640px; }
+code, .mono { font-family: var(--font-mono); font-size: 13px; }
+code { background: var(--chip); padding: 1px 5px; border-radius: 4px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.grid2 > * { min-width: 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 10px; align-content: start; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.legend { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">prisma/schema.prisma · PostgreSQL</div>
+    <h1>Sơ đồ quan hệ thực thể ExamAI</h1>
+    <p class="lede">Vẽ từ schema Prisma hiện tại. Mỗi miền nghiệp vụ có một sơ đồ riêng kèm cột; sơ đồ tổng quan chỉ hiện quan hệ. Cột <code>createdAt</code>/<code>updatedAt</code> được lược bớt để sơ đồ gọn.</p>
+    <div class="stats">
+      <span class="stat"><b>33</b> bảng</span>
+      <span class="stat"><b>14</b> enum</span>
+      <span class="stat"><b>5</b> miền nghiệp vụ</span>
+      <span class="stat"><b>14</b> migration</span>
+    </div>
+  </header>
+</div>
+
+<nav class="toc" aria-label="Mục lục"><div class="wrap">
+  <a href="#overview">Tổng quan</a>
+  <a href="#academic">Người dùng &amp; học vụ</a>
+  <a href="#bank">Ngân hàng câu hỏi</a>
+  <a href="#exam">Đề thi &amp; thí sinh</a>
+  <a href="#attempt">Lượt làm bài</a>
+  <a href="#ai">AI &amp; nhật ký</a>
+  <a href="#notes">Ghi chú &amp; enum</a>
+</div></nav>
+
+<div class="wrap">
+<main>
+
+<section id="overview">
+  <h2>Tổng quan</h2>
+  <p class="lede">Toàn bộ 33 bảng và quan hệ khóa ngoại. <code>User</code> là trung tâm: giảng viên, sinh viên và quản trị viên dùng chung một bảng, phân biệt bằng <code>role</code>.</p>
+  <div class="diagram"><pre class="mermaid">
+erDiagram
+  User ||--o{ Session : ""
+  User ||--o| StudentProfile : ""
+  AdministrativeClass |o--o{ StudentProfile : ""
+  User ||--o{ LecturerSubject : ""
+  Subject ||--o{ LecturerSubject : ""
+  Subject ||--o{ SubjectTopic : ""
+  Subject ||--o{ CourseSection : ""
+  Semester ||--o{ CourseSection : ""
+  User ||--o{ CourseSection : "lecturer"
+  CourseSection ||--o{ Enrollment : ""
+  User ||--o{ Enrollment : "student"
+  User ||--o{ Question : "owner"
+  User |o--o{ Question : "reviewer"
+  Subject ||--o{ Question : ""
+  Question ||--o{ QuestionOption : ""
+  User ||--o{ ImportBatch : ""
+  ImportBatch ||--o{ ImportError : ""
+  User ||--o{ Exam : "creator"
+  Subject ||--o{ Exam : ""
+  Semester |o--o{ Exam : ""
+  Exam ||--o{ ExamRule : ""
+  Exam ||--o{ ExamSelection : ""
+  Question ||--o{ ExamSelection : ""
+  Exam ||--o{ ExamScope : ""
+  CourseSection ||--o{ ExamScope : ""
+  Exam ||--o{ ExamCandidate : ""
+  User ||--o{ ExamCandidate : ""
+  ExamCandidate ||--o{ CandidateEnrollmentSource : ""
+  Enrollment ||--o{ CandidateEnrollmentSource : ""
+  Exam ||--o{ ExamQuestion : ""
+  Question ||--o{ ExamQuestion : "snapshot of"
+  ExamQuestion ||--o{ ExamQuestionOption : ""
+  Exam ||--o{ Attempt : ""
+  User ||--o{ Attempt : ""
+  Attempt ||--o{ AttemptQuestion : ""
+  ExamQuestion ||--o{ AttemptQuestion : ""
+  AttemptQuestion ||--o{ AttemptOptionOrder : ""
+  ExamQuestionOption ||--o{ AttemptOptionOrder : ""
+  AttemptQuestion ||--o| AttemptAnswer : ""
+  ExamQuestionOption |o--o{ AttemptAnswer : "selected"
+  Attempt ||--o{ ProctoringEvent : ""
+  User |o--o{ AuditLog : "actor"
+  User ||--o{ AiGenerationJob : ""
+  User ||--o{ KnowledgeDocument : ""
+  KnowledgeDocument ||--o{ KnowledgeChunk : ""
+  AiGenerationJob ||--o{ AiJobDocument : ""
+  KnowledgeDocument ||--o{ AiJobDocument : ""
+  AiGenerationJob ||--o{ AiGeneratedCandidate : ""
+  Question |o--o| AiGeneratedCandidate : "accepted as"
+</pre></div>
+</section>
+
+<section id="academic">
+  <h2>Người dùng &amp; học vụ</h2>
+  <p class="lede">Tài khoản, phiên đăng nhập, hồ sơ sinh viên, môn học, học kỳ, lớp học phần và đăng ký học.</p>
+  <div class="diagram"><pre class="mermaid">
+erDiagram
+  User {
+    uuid id PK
+    string email UK
+    string displayName
+    string passwordHash
+    Role role
+    UserStatus status
+    bool canReviewQuestions
+  }
+  Session {
+    uuid id PK
+    uuid userId FK
+    string tokenHash UK
+    datetime expiresAt
+    datetime revokedAt
+  }
+  StudentProfile {
+    uuid userId PK,FK
+    string studentCode UK
+    uuid administrativeClassId FK
+  }
+  AdministrativeClass {
+    uuid id PK
+    string code UK
+    string name
+  }
+  Subject {
+    uuid id PK
+    string code UK
+    string name
+  }
+  SubjectTopic {
+    uuid id PK
+    uuid subjectId FK
+    string name "unique theo subjectId"
+  }
+  LecturerSubject {
+    uuid lecturerId PK,FK
+    uuid subjectId PK,FK
+    datetime assignedAt
+  }
+  Semester {
+    uuid id PK
+    string code UK
+    string name
+    string academicYear
+    bool mappingVerified
+    datetime startsAt
+    datetime endsAt
+  }
+  CourseSection {
+    uuid id PK
+    uuid subjectId FK
+    uuid semesterId FK
+    uuid lecturerId FK
+    string code UK
+    string name
+    string legacyTerm "cột term"
+  }
+  Enrollment {
+    uuid sectionId PK,FK "cột classId"
+    uuid studentId PK,FK
+    EnrollmentStatus status
+    datetime enrolledAt "cột joinedAt"
+    datetime withdrawnAt
+  }
+  User ||--o{ Session : "cascade"
+  User ||--o| StudentProfile : ""
+  AdministrativeClass |o--o{ StudentProfile : ""
+  User ||--o{ LecturerSubject : "cascade"
+  Subject ||--o{ LecturerSubject : "cascade"
+  Subject ||--o{ SubjectTopic : "cascade"
+  Subject ||--o{ CourseSection : ""
+  Semester ||--o{ CourseSection : ""
+  User ||--o{ CourseSection : "lecturer"
+  CourseSection ||--o{ Enrollment : ""
+  User ||--o{ Enrollment : "student"
+</pre></div>
+</section>
+
+<section id="bank">
+  <h2>Ngân hàng câu hỏi</h2>
+  <p class="lede">Câu hỏi trắc nghiệm có phiên bản, quy trình duyệt và lô nhập từ file.</p>
+  <div class="diagram"><pre class="mermaid">
+erDiagram
+  Question {
+    uuid id PK
+    uuid ownerId FK
+    uuid subjectId FK
+    string content
+    string explanation
+    string context
+    Difficulty difficulty
+    string bloomLevel
+    QuestionStatus status
+    int version
+    string source "unique cùng externalId"
+    string sourceType
+    string license
+    string externalId
+    uuid reviewedById FK
+    datetime reviewedAt
+    string reviewComment
+    json aiAudit "cảnh báo rà soát AI"
+  }
+  QuestionOption {
+    uuid id PK
+    uuid questionId FK
+    string content
+    int position "unique theo questionId"
+    bool isCorrect
+  }
+  ImportBatch {
+    uuid id PK
+    uuid ownerId FK
+    ImportStatus status
+    string inputHash
+    string filePath
+    int totalCount
+    int validCount
+    int errorCount
+    json payload
+    datetime committedAt
+  }
+  ImportError {
+    uuid id PK
+    uuid batchId FK
+    int rowNumber
+    string code
+    string message
+  }
+  User ||--o{ Question : "owner"
+  User |o--o{ Question : "reviewer, set null"
+  Subject ||--o{ Question : ""
+  Question ||--o{ QuestionOption : "cascade"
+  User ||--o{ ImportBatch : ""
+  ImportBatch ||--o{ ImportError : "cascade"
+</pre></div>
+</section>
+
+<section id="exam">
+  <h2>Đề thi &amp; thí sinh</h2>
+  <p class="lede">Đề thi chọn câu theo quy tắc độ khó hoặc chọn tay, gán cho lớp học phần, rồi chụp lại câu hỏi (snapshot) khi phát hành.</p>
+  <div class="diagram"><pre class="mermaid">
+erDiagram
+  Exam {
+    uuid id PK
+    uuid creatorId FK
+    uuid subjectId FK
+    uuid semesterId FK
+    ExamType type
+    string title
+    datetime opensAt
+    datetime closesAt
+    int durationSeconds
+    ExamMode mode
+    int maxAttempts
+    bool admissionPaused
+    ExamStatus status
+    bool shuffleQuestions
+    bool shuffleOptions
+    datetime publishedAt
+    datetime resultsPublishedAt
+    bool showScore
+    bool showAnswers
+    bool showExplanations
+  }
+  ExamRule {
+    uuid id PK
+    uuid examId FK
+    Difficulty difficulty "unique theo examId"
+    int count
+    decimal weight
+  }
+  ExamSelection {
+    uuid examId PK,FK
+    uuid questionId PK,FK
+    int baseOrder
+    decimal weight
+  }
+  ExamScope {
+    uuid examId PK,FK
+    uuid sectionId PK,FK "cột classId"
+  }
+  ExamCandidate {
+    uuid id PK
+    uuid examId FK
+    uuid studentId FK
+    ExamCandidateStatus status
+    datetime addedAt
+    datetime revokedAt
+    string reason
+  }
+  CandidateEnrollmentSource {
+    uuid candidateId PK,FK
+    uuid sectionId PK,FK
+    uuid studentId FK
+  }
+  ExamQuestion {
+    uuid id PK
+    uuid examId FK
+    uuid originalQuestionId FK
+    int originalQuestionVersion
+    string content
+    string explanation
+    string context
+    Difficulty difficultySnapshot
+    decimal weight
+    int baseOrder
+    bool shuffleOptions
+    string source
+    string license
+  }
+  ExamQuestionOption {
+    uuid id PK
+    uuid examQuestionId FK
+    string content
+    int position
+    bool isCorrect
+  }
+  User ||--o{ Exam : "creator"
+  Subject ||--o{ Exam : ""
+  Semester |o--o{ Exam : ""
+  Exam ||--o{ ExamRule : "cascade"
+  Exam ||--o{ ExamSelection : "cascade"
+  Question ||--o{ ExamSelection : ""
+  Exam ||--o{ ExamScope : "cascade"
+  CourseSection ||--o{ ExamScope : ""
+  Exam ||--o{ ExamCandidate : ""
+  User ||--o{ ExamCandidate : "student"
+  ExamCandidate ||--o{ CandidateEnrollmentSource : ""
+  Enrollment ||--o{ CandidateEnrollmentSource : "sectionId + studentId"
+  Exam ||--o{ ExamQuestion : ""
+  Question ||--o{ ExamQuestion : "snapshot of"
+  ExamQuestion ||--o{ ExamQuestionOption : ""
+</pre></div>
+</section>
+
+<section id="attempt">
+  <h2>Lượt làm bài</h2>
+  <p class="lede">Mỗi lượt có thứ tự câu và thứ tự đáp án riêng, câu trả lời có số revision, kèm sự kiện giám sát từ trình duyệt.</p>
+  <div class="diagram"><pre class="mermaid">
+erDiagram
+  Attempt {
+    uuid id PK
+    uuid examId FK
+    uuid studentId FK
+    int attemptNumber "unique cùng examId, studentId"
+    AttemptStatus status
+    datetime startedAt
+    datetime deadlineAt
+    datetime submittedAt
+    int correctCount
+    decimal rawEarnedWeight
+    decimal totalWeight
+    decimal score
+  }
+  AttemptQuestion {
+    uuid id PK
+    uuid attemptId FK
+    uuid examQuestionId FK
+    int displayOrder
+    int timeSpentSeconds
+    decimal earnedWeight
+  }
+  AttemptOptionOrder {
+    uuid attemptQuestionId PK,FK
+    uuid examOptionId PK,FK
+    int displayOrder
+  }
+  AttemptAnswer {
+    uuid attemptQuestionId PK,FK
+    uuid selectedExamOptionId FK
+    int revision
+    bool flagged
+    datetime savedAt
+  }
+  ProctoringEvent {
+    uuid id PK
+    uuid attemptId FK
+    string clientEventId "unique theo attemptId"
+    string type
+    datetime clientTime
+    datetime receivedAt
+    json metadata
+  }
+  Exam ||--o{ Attempt : ""
+  User ||--o{ Attempt : "student"
+  Attempt ||--o{ AttemptQuestion : ""
+  ExamQuestion ||--o{ AttemptQuestion : ""
+  AttemptQuestion ||--o{ AttemptOptionOrder : ""
+  ExamQuestionOption ||--o{ AttemptOptionOrder : ""
+  AttemptQuestion ||--o| AttemptAnswer : ""
+  ExamQuestionOption |o--o{ AttemptAnswer : "selected"
+  Attempt ||--o{ ProctoringEvent : ""
+</pre></div>
+</section>
+
+<section id="ai">
+  <h2>AI &amp; nhật ký</h2>
+  <p class="lede">Job sinh câu hỏi từ tài liệu, ứng viên chờ duyệt, kho tài liệu chia chunk và nhật ký kiểm toán.</p>
+  <div class="diagram"><pre class="mermaid">
+erDiagram
+  AiGenerationJob {
+    uuid id PK
+    uuid ownerId FK
+    JobStatus status
+    string provider
+    string model
+    uuid requestedSubjectId "không có FK"
+    Difficulty requestedDifficulty
+    int requestedCount
+    string errorCode
+    int attemptCount
+    datetime leaseUntil
+    int promptTokens
+    int completionTokens
+    json stats
+  }
+  AiGeneratedCandidate {
+    uuid id PK
+    uuid jobId FK
+    json payload
+    json validationErrors
+    CandidateStatus status
+    uuid acceptedQuestionId FK,UK
+    int slot "unique theo jobId"
+    json generationMeta
+  }
+  KnowledgeDocument {
+    uuid id PK
+    uuid ownerId FK
+    string sourceName
+    string license
+    string permissionNote
+    string contentHash "unique theo ownerId"
+    string storagePath
+    DocumentStatus status
+  }
+  KnowledgeChunk {
+    uuid id PK
+    uuid documentId FK
+    int page
+    int ordinal
+    string text
+    json metadata
+  }
+  AiJobDocument {
+    uuid jobId PK,FK
+    uuid documentId PK,FK
+  }
+  AuditLog {
+    uuid id PK
+    uuid actorId FK
+    string action
+    string entityType
+    string entityId
+    json diff
+    string requestId
+  }
+  User ||--o{ AiGenerationJob : "owner"
+  AiGenerationJob ||--o{ AiGeneratedCandidate : "cascade"
+  Question |o--o| AiGeneratedCandidate : "accepted as, set null"
+  User ||--o{ KnowledgeDocument : "owner"
+  KnowledgeDocument ||--o{ KnowledgeChunk : "cascade"
+  AiGenerationJob ||--o{ AiJobDocument : "cascade"
+  KnowledgeDocument ||--o{ AiJobDocument : ""
+  User |o--o{ AuditLog : "actor, set null"
+</pre></div>
+</section>
+
+<section id="notes">
+  <h2>Ghi chú &amp; enum</h2>
+  <div class="grid2">
+    <div class="panel">
+      <h3>Đọc sơ đồ</h3>
+      <div class="legend">
+        <span class="mono">||--o{</span><span>một – nhiều (bên nhiều có thể rỗng)</span>
+        <span class="mono">||--o|</span><span>một – không hoặc một</span>
+        <span class="mono">|o--o{</span><span>FK cho phép NULL</span>
+        <span class="mono">cascade</span><span>xóa cha thì xóa con; nhãn trống nghĩa là <code>Restrict</code></span>
+      </div>
+      <h3>Tên bảng khác tên model</h3>
+      <ul>
+        <li><code>CourseSection</code> lưu ở bảng <code>"Class"</code></li>
+        <li><code>Enrollment</code> lưu ở bảng <code>"ClassMember"</code></li>
+        <li><code>ExamScope</code> lưu ở bảng <code>"ExamAssignment"</code></li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>Điểm thiết kế đáng chú ý</h3>
+      <ul>
+        <li><code>ExamQuestion</code> và <code>ExamQuestionOption</code> là bản chụp câu hỏi lúc phát hành, nên sửa ngân hàng câu hỏi không làm đổi đề đã phát.</li>
+        <li><code>CandidateEnrollmentSource</code> ghi lại thí sinh được thêm vào đề qua đăng ký lớp nào (khóa ngoại kép tới <code>Enrollment</code>).</li>
+        <li><code>AiGenerationJob.requestedSubjectId</code> không có ràng buộc khóa ngoại tới <code>Subject</code>.</li>
+        <li>Hầu hết quan hệ dùng <code>Restrict</code> để giữ lịch sử thi; chỉ dữ liệu phụ (phiên, đáp án câu hỏi, quy tắc đề, chunk) dùng <code>Cascade</code>.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="panel">
+    <h3>Enum</h3>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Enum</th><th>Giá trị</th><th>Dùng ở</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">Role</td><td>ADMIN, LECTURER, STUDENT</td><td>User.role</td></tr>
+        <tr><td class="mono">UserStatus</td><td>ACTIVE, LOCKED</td><td>User.status</td></tr>
+        <tr><td class="mono">QuestionStatus</td><td>DRAFT, PENDING, APPROVED, ARCHIVED</td><td>Question.status</td></tr>
+        <tr><td class="mono">Difficulty</td><td>UNKNOWN, EASY, MEDIUM, HARD</td><td>Question, ExamRule, ExamQuestion, AiGenerationJob</td></tr>
+        <tr><td class="mono">ExamStatus</td><td>DRAFT, PUBLISHED, CLOSED</td><td>Exam.status</td></tr>
+        <tr><td class="mono">ExamMode</td><td>SYNCHRONOUS, ASYNCHRONOUS</td><td>Exam.mode</td></tr>
+        <tr><td class="mono">ExamType</td><td>CENTRALIZED, CLASS_BASED</td><td>Exam.type</td></tr>
+        <tr><td class="mono">EnrollmentStatus</td><td>ENROLLED, WITHDRAWN, COMPLETED</td><td>Enrollment.status</td></tr>
+        <tr><td class="mono">ExamCandidateStatus</td><td>ELIGIBLE, REVOKED</td><td>ExamCandidate.status</td></tr>
+        <tr><td class="mono">AttemptStatus</td><td>IN_PROGRESS, SUBMITTED, AUTO_SUBMITTED</td><td>Attempt.status</td></tr>
+        <tr><td class="mono">JobStatus</td><td>PENDING, RUNNING, SUCCEEDED, FAILED</td><td>AiGenerationJob.status</td></tr>
+        <tr><td class="mono">CandidateStatus</td><td>DRAFT, ACCEPTED, REJECTED</td><td>AiGeneratedCandidate.status</td></tr>
+        <tr><td class="mono">ImportStatus</td><td>PREVIEWED, COMMITTED, FAILED</td><td>ImportBatch.status</td></tr>
+        <tr><td class="mono">DocumentStatus</td><td>PENDING, READY, NEEDS_OCR, FAILED</td><td>KnowledgeDocument.status</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+</main>
+</div>

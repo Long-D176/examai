@@ -1,0 +1,52 @@
+import { BadRequestException } from '@nestjs/common';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AiController } from './ai.controller';
+
+function controller() {
+  const prisma = {
+    knowledgeDocument: { count: vi.fn().mockResolvedValue(1) },
+    aiGenerationJob: { create: vi.fn().mockResolvedValue({ id: 'job', status: 'PENDING', provider: 'x', createdAt: new Date(0) }) },
+  };
+  const questions = { ensureSubject: vi.fn(), ensureSubjectAccess: vi.fn() };
+  return { ctrl: new AiController(prisma as never, questions as never), prisma };
+}
+const user = { id: 'u1' } as never;
+const dto = (documentIds?: string[]) => ({ subjectId: 's1', difficulty: 'EASY' as const, count: 2, documentIds });
+
+describe('AI job creation', () => {
+  const original = { provider: process.env.AI_PROVIDER, model: process.env.AI_MODEL };
+  afterEach(() => {
+    process.env.AI_PROVIDER = original.provider;
+    process.env.AI_MODEL = original.model;
+  });
+
+  it('keeps mock jobs without documents working (demo/test mode)', async () => {
+    process.env.AI_PROVIDER = 'mock';
+    const { ctrl, prisma } = controller();
+    await expect(ctrl.create(dto(), user)).resolves.toMatchObject({ id: 'job', httpStatus: 202 });
+    expect(prisma.aiGenerationJob.create.mock.calls[0][0].data.provider).toBe('mock');
+    expect(ctrl.config()).toEqual({ provider: 'mock', disabled: false, model: null, isMock: true, requiresDocument: false });
+  });
+
+  it('refuses a real-provider job without a source document with a stable code', async () => {
+    process.env.AI_PROVIDER = 'openai_compatible';
+    process.env.AI_MODEL = 'qwen3:4b';
+    const { ctrl, prisma } = controller();
+    const error = await ctrl.create(dto([]), user).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect((error as BadRequestException).getResponse()).toMatchObject({ code: 'AI_DOCUMENT_REQUIRED' });
+    expect(prisma.aiGenerationJob.create).not.toHaveBeenCalled();
+    await expect(ctrl.create(dto(['11111111-1111-4111-8111-111111111111']), user)).resolves.toMatchObject({ id: 'job' });
+    expect(prisma.aiGenerationJob.create.mock.calls[0][0].data).toMatchObject({ provider: 'openai_compatible', model: 'qwen3:4b' });
+    expect(ctrl.config()).toEqual({ provider: 'openai_compatible', disabled: false, model: 'qwen3:4b', isMock: false, requiresDocument: true });
+  });
+  it('tắt AI trước mọi truy cập dữ liệu hoặc tạo job', async () => {
+    process.env.AI_PROVIDER = 'disabled';
+    const { ctrl, prisma } = controller();
+    expect(ctrl.config()).toMatchObject({ disabled: true, model: null, requiresDocument: false });
+    const error = await ctrl.create(dto(), user).catch((e: unknown) => e);
+    expect((error as BadRequestException).getStatus()).toBe(409);
+    expect((error as BadRequestException).getResponse()).toMatchObject({ code: 'AI_DISABLED' });
+    expect(prisma.aiGenerationJob.create).not.toHaveBeenCalled();
+  });
+});

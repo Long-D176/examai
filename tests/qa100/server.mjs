@@ -1,0 +1,25 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const name = new URL(process.env.DATABASE_URL || '').pathname.slice(1);
+console.info(`QA database: ${name}`);
+if (name !== 'examai_qa100_test' || !name.endsWith('_test')) throw new Error('Unsafe database');
+const kind = process.argv[2];
+if (!['api', 'web', 'worker'].includes(kind)) throw new Error('Unknown process');
+const root = process.cwd();
+const env = { ...process.env, NODE_ENV: 'development', PORT: process.env.QA100_API_PORT || '3007', APP_ORIGIN: 'http://127.0.0.1:5180', API_PROXY_TARGET: 'http://127.0.0.1:3007', THROTTLE_LOGIN_LIMIT: process.env.QA100_DEFAULT_THROTTLE === '1' ? undefined : '1000', AI_PROVIDER: process.env.QA100_AI_PROVIDER || 'mock', AI_MODEL: process.env.QA100_AI_MODEL || process.env.AI_MODEL, AI_ALLOW_REMOTE: 'false', AI_BASE_URL: process.env.QA100_AI_BASE_URL || 'http://127.0.0.1:11434/v1', AI_EMBEDDING_MODEL: '', UPLOAD_DIR: path.join(root, 'test-results/qa100/uploads'), WORKER_POLL_MS: '500', WORKER_HEARTBEAT_FILE: path.join(root, 'test-results/qa100/heartbeat') };
+const args = kind === 'web' ? [path.join(root, 'apps/web/node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', '5180', '--strictPort'] : [require.resolve('ts-node/dist/bin.js'), '--transpile-only', 'src/main.ts'];
+fs.mkdirSync('docs/qa100/evidence', { recursive: true });
+// Output is mirrored to test-results/qa100/logs so X05 can scan what the services actually log.
+fs.mkdirSync(path.join(root, 'test-results/qa100/logs'), { recursive: true });
+const logFile = fs.createWriteStream(path.join(root, `test-results/qa100/logs/${kind}${process.env.QA100_API_PORT ? `-${process.env.QA100_API_PORT}` : ''}.log`), { flags: 'a' });
+const child = spawn(process.execPath, args, { cwd: path.join(root, `apps/${kind}`), env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+child.stdout.on('data', chunk => { process.stdout.write(chunk); logFile.write(chunk); });
+child.stderr.on('data', chunk => { process.stderr.write(chunk); logFile.write(chunk); });
+const file = `docs/qa100/evidence/pid-${kind}${process.env.QA100_API_PORT ? `-${process.env.QA100_API_PORT}` : ''}.json`;
+fs.writeFileSync(file, JSON.stringify({ kind, wrapper: process.pid, pid: child.pid, runId: process.env.QA100_RUN_ID, startedAt: new Date().toISOString() }, null, 2));
+child.on('exit', code => process.exit(code || 0));
+process.on('SIGTERM', () => child.kill());
+process.on('SIGINT', () => child.kill());

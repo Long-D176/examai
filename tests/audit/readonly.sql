@@ -1,0 +1,10 @@
+SELECT current_database() AS database, current_setting('transaction_read_only') AS read_only;
+SELECT "subjectId",status,difficulty,count(*) FROM "Question" GROUP BY 1,2,3 ORDER BY 1,2,3;
+SELECT count(*) AS pending_unknown FROM "Question" WHERE status='PENDING' AND difficulty='UNKNOWN';
+SELECT count(*) AS duplicate_groups,coalesce(sum(n-1),0) AS redundant_rows FROM (SELECT count(*) n FROM "Question" GROUP BY md5(lower(trim(content))) HAVING count(*)>1) d;
+SELECT id,status,"deadlineAt" FROM "Attempt" WHERE status='IN_PROGRESS' AND "deadlineAt"<now();
+SELECT e.id,e.status FROM "Exam" e WHERE e.status IN ('PUBLISHED','CLOSED') AND NOT EXISTS(SELECT 1 FROM "ExamQuestion" q WHERE q."examId"=e.id);
+SELECT j.id,j.status,j."attemptCount",j."leaseUntil" FROM "AiGenerationJob" j WHERE j.status='RUNNING' AND j."leaseUntil"<now();
+SELECT status,count(*) FROM "AiGenerationJob" GROUP BY status;
+SELECT count(*) AS orphan_attempts FROM "Attempt" a LEFT JOIN "Exam" e ON e.id=a."examId" LEFT JOIN "User" u ON u.id=a."studentId" WHERE e.id IS NULL OR u.id IS NULL;
+SELECT count(*) AS submitted_without_score FROM "Attempt" WHERE status<>'IN_PROGRESS' AND score IS NULL;

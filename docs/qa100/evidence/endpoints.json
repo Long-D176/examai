@@ -1,0 +1,976 @@
+{
+  "generatedAt": "2026-11-18T12:43:53.894Z",
+  "count": 106,
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/subjects/:id/question-bank",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 20
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/subjects/:id",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 38
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/semesters/:id",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 41
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/administrative-classes/:id",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 44
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/course-sections/:id",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 47
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/classes/:id",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 47
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/academic-profile",
+      "roles": [
+        "STUDENT"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 81
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/course-sections",
+      "roles": [
+        "STUDENT"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 88
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/course-sections/:id/exams",
+      "roles": [
+        "STUDENT"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 98
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/subjects",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 110
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/subjects",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 115
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/subjects/:id",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 124
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/subjects/:id/topics",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 134
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/subjects/:id/topics/:topicId",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 144
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/subjects/:id/topics/:topicId",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 155
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/semesters",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 166
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/semesters",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 169
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/semesters/:id",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 172
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/administrative-classes",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 185
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/administrative-classes/:id/students",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 188
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/administrative-classes",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 210
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/administrative-classes/:id",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 219
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/admin/students/:id/profile",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 229
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/course-sections",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 240
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/classes",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 240
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/course-sections",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 258
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/classes",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 258
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/course-sections/:id",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 282
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/course-sections/:id",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 289
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/course-sections/:id/enrollments",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 306
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/classes/:id/members",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 306
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/course-sections/:id/enrollments",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 325
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/classes/:id/members",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 338
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/classes/:id/members",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/academics/academics.controller.ts",
+      "line": 346
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/exam-management",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/admin/admin.controller.ts",
+      "line": 33
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/dashboard",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/admin/admin.controller.ts",
+      "line": 71
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/live-exams",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/admin/admin.controller.ts",
+      "line": 144
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/exams/:id/monitoring",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/admin/admin.controller.ts",
+      "line": 179
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai/config",
+      "roles": [
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/ai/ai.controller.ts",
+      "line": 49
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai/candidates/:id/similar",
+      "roles": [
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/ai/ai.controller.ts",
+      "line": 55
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ai/jobs",
+      "roles": [
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/ai/ai.controller.ts",
+      "line": 65
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai/jobs/:id",
+      "roles": [
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/ai/ai.controller.ts",
+      "line": 96
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ai/candidates/:id/accept",
+      "roles": [
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/ai/ai.controller.ts",
+      "line": 105
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/ai/candidates/:id",
+      "roles": [
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/ai/ai.controller.ts",
+      "line": 154
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ai/candidates/:id/reject",
+      "roles": [
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/ai/ai.controller.ts",
+      "line": 190
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/exams/:id/attempts",
+      "roles": [
+        "STUDENT"
+      ],
+      "source": "apps/api/src/modules/attempts/attempts.controller.ts",
+      "line": 18
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attempts/:id",
+      "roles": [
+        "STUDENT"
+      ],
+      "source": "apps/api/src/modules/attempts/attempts.controller.ts",
+      "line": 23
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attempts/:id/answers/:questionId",
+      "roles": [
+        "STUDENT"
+      ],
+      "source": "apps/api/src/modules/attempts/attempts.controller.ts",
+      "line": 27
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attempts/:id/questions/:questionId/time",
+      "roles": [
+        "STUDENT"
+      ],
+      "source": "apps/api/src/modules/attempts/attempts.controller.ts",
+      "line": 37
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attempts/:id/submit",
+      "roles": [
+        "STUDENT"
+      ],
+      "source": "apps/api/src/modules/attempts/attempts.controller.ts",
+      "line": 47
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/audit",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/audit/audit.controller.ts",
+      "line": 23
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "roles": [],
+      "source": "apps/api/src/modules/auth/auth.controller.ts",
+      "line": 19
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/logout",
+      "roles": [],
+      "source": "apps/api/src/modules/auth/auth.controller.ts",
+      "line": 33
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "roles": [],
+      "source": "apps/api/src/modules/auth/auth.controller.ts",
+      "line": 42
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/change-password",
+      "roles": [],
+      "source": "apps/api/src/modules/auth/auth.controller.ts",
+      "line": 46
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attempts/:id/events",
+      "roles": [
+        "STUDENT"
+      ],
+      "source": "apps/api/src/modules/events/events.controller.ts",
+      "line": 27
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/exams/:id/events",
+      "roles": [
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/events/events.controller.ts",
+      "line": 47
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/exams",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/exams/exams.controller.ts",
+      "line": 24
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/exams/:id",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/exams/exams.controller.ts",
+      "line": 29
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/exams/:id/lifecycle",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/exams/exams.controller.ts",
+      "line": 34
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/exams/:id",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/exams/exams.controller.ts",
+      "line": 39
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/exams/:id/draft",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/exams/exams.controller.ts",
+      "line": 45
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/exams",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/exams/exams.controller.ts",
+      "line": 59
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/exams/:id",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/exams/exams.controller.ts",
+      "line": 69
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/exams/:id/rules",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/exams/exams.controller.ts",
+      "line": 87
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/exams/:id/generate",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/exams/exams.controller.ts",
+      "line": 96
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/exams/:id/questions",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/exams/exams.controller.ts",
+      "line": 119
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/exams/:id/scope-preview",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/exams/exams.controller.ts",
+      "line": 130
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/exams/:id/scope",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/exams/exams.controller.ts",
+      "line": 151
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/exams/:id/assignments",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/exams/exams.controller.ts",
+      "line": 151
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/exams/:id/candidates",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/exams/exams.controller.ts",
+      "line": 169
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/exams/:id/candidates/reconcile",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/exams/exams.controller.ts",
+      "line": 175
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/exams/:id/publish",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/exams/exams.controller.ts",
+      "line": 178
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/exams/:id/publish-preview",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/exams/exams.controller.ts",
+      "line": 181
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/health/live",
+      "roles": [],
+      "source": "apps/api/src/modules/health/health.controller.ts",
+      "line": 13
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/health/ready",
+      "roles": [],
+      "source": "apps/api/src/modules/health/health.controller.ts",
+      "line": 19
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/imports/preview",
+      "roles": [
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/imports/imports.controller.ts",
+      "line": 57
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/imports/:id",
+      "roles": [
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/imports/imports.controller.ts",
+      "line": 120
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/imports/:id/commit",
+      "roles": [
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/imports/imports.controller.ts",
+      "line": 130
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/knowledge/documents",
+      "roles": [
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/knowledge/knowledge.controller.ts",
+      "line": 50
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/knowledge/documents/:id",
+      "roles": [
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/knowledge/knowledge.controller.ts",
+      "line": 87
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/questions",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/questions/questions.controller.ts",
+      "line": 37
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/questions/:id",
+      "roles": [
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/questions/questions.controller.ts",
+      "line": 112
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/questions/:id/similar",
+      "roles": [
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/questions/questions.controller.ts",
+      "line": 117
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/questions",
+      "roles": [
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/questions/questions.controller.ts",
+      "line": 122
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/questions/:id",
+      "roles": [
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/questions/questions.controller.ts",
+      "line": 128
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/questions/:id/submit-review",
+      "roles": [
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/questions/questions.controller.ts",
+      "line": 134
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/questions/:id/approve",
+      "roles": [
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/questions/questions.controller.ts",
+      "line": 145
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/questions/bulk-approve",
+      "roles": [
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/questions/questions.controller.ts",
+      "line": 151
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/questions/:id/reject",
+      "roles": [
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/questions/questions.controller.ts",
+      "line": 212
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/questions/:id/archive",
+      "roles": [
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/questions/questions.controller.ts",
+      "line": 222
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/exams/:id/attempts",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/reports/reports.controller.ts",
+      "line": 40
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/exams/:id/statistics",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/reports/reports.controller.ts",
+      "line": 89
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/exams/:id/question-times",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/reports/reports.controller.ts",
+      "line": 224
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/exams/:id/publish-results",
+      "roles": [
+        "ADMIN",
+        "LECTURER"
+      ],
+      "source": "apps/api/src/modules/reports/reports.controller.ts",
+      "line": 260
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/reports/exams",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/reports/reports.controller.ts",
+      "line": 286
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attempts/:id/result",
+      "roles": [
+        "STUDENT"
+      ],
+      "source": "apps/api/src/modules/reports/reports.controller.ts",
+      "line": 310
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/exams",
+      "roles": [
+        "STUDENT"
+      ],
+      "source": "apps/api/src/modules/student-exams/student-exams.controller.ts",
+      "line": 15
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/exams/:id",
+      "roles": [
+        "STUDENT"
+      ],
+      "source": "apps/api/src/modules/student-exams/student-exams.controller.ts",
+      "line": 49
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/:id/reset-password",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/users/users.controller.ts",
+      "line": 44
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/users/users.controller.ts",
+      "line": 77
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/users/:id/classes",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/users/users.controller.ts",
+      "line": 145
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/users/:id/subjects",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/users/users.controller.ts",
+      "line": 168
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/:id/course-sections",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/users/users.controller.ts",
+      "line": 201
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/users/users.controller.ts",
+      "line": 245
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/users/:id",
+      "roles": [
+        "ADMIN"
+      ],
+      "source": "apps/api/src/modules/users/users.controller.ts",
+      "line": 292
+    }
+  ]
+}

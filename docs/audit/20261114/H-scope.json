@@ -1,0 +1,11 @@
+{
+  "at": "2026-11-14T10:16:41.020Z",
+  "comparedProductFiles": 189,
+  "productDifferencesAgainstInitialAuditCopy": [],
+  "newStatusLines": [
+    "?? playwright.audit.config.ts",
+    "?? tests/audit/"
+  ],
+  "baselineStatusLinesMissing": [],
+  "limits": "So sánh byte các file sản phẩm có bản sao lúc đầu; docs cũ/.env/data không có bản sao byte. Git status không chứng minh nội dung file đã sửa từ trước; không tự reset thay đổi người dùng."
+}

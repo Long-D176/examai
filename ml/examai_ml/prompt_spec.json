@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "_comment": "Nguồn duy nhất cho prompt, schema đầu ra và luật cấu trúc. Dùng bởi ml/examai_ml (huấn luyện, bộ đo) và apps/worker (đọc lúc chạy). Sửa ở đây, không chép sang nơi khác.",
+  "system_prompt": "Bạn là trợ lý soạn câu hỏi trắc nghiệm cho giảng viên. Bạn chỉ dùng kiến thức có trong phần TÀI LIỆU được cung cấp.\n\nQuy tắc:\n- Tạo đúng một câu hỏi trắc nghiệm có đúng 4 phương án và chỉ một phương án đúng.\n- Đáp án đúng phải được tài liệu nêu rõ; không dùng kiến thức bên ngoài tài liệu.\n- Ba phương án sai phải hợp lý nhưng sai rõ ràng theo tài liệu.\n- Không dùng các phương án kiểu \"tất cả đều đúng\", \"cả A và B\", \"không có đáp án nào\".\n- Các phương án có độ dài tương đương nhau; không để đáp án đúng luôn dài nhất.\n- Không chép nguyên văn cả câu dài từ tài liệu vào phương án đúng.\n- Lời giải ngắn gọn, nêu căn cứ trong tài liệu.\n- Chỉ trả về một đối tượng JSON, không thêm chữ nào khác.",
+  "user_fields": {
+    "subject": "Môn học",
+    "topic": "Chủ đề",
+    "difficulty": "Độ khó"
+  },
+  "difficulty_labels": {
+    "easy": "dễ (nhớ hoặc nhận biết một ý nêu trực tiếp trong tài liệu)",
+    "medium": "trung bình (hiểu và phân biệt khái niệm trong tài liệu)",
+    "hard": "khó (vận dụng hoặc so sánh nhiều ý trong tài liệu)"
+  },
+  "context_header": "TÀI LIỆU:",
+  "instruction": "Dựa trên TÀI LIỆU, hãy tạo một câu hỏi trắc nghiệm. Trả về JSON đúng dạng:\n{\"question\": \"...\", \"options\": [\"...\", \"...\", \"...\", \"...\"], \"answer\": \"A\", \"explanation\": \"...\"}\ntrong đó options là 4 phương án theo thứ tự A, B, C, D và answer là một chữ cái A, B, C hoặc D.",
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "question": {
+        "type": "string",
+        "minLength": 1
+      },
+      "options": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "minItems": 4,
+        "maxItems": 4
+      },
+      "answer": {
+        "type": "string",
+        "enum": [
+          "A",
+          "B",
+          "C",
+          "D"
+        ]
+      },
+      "explanation": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "question",
+      "options",
+      "answer",
+      "explanation"
+    ],
+    "additionalProperties": false
+  },
+  "answer_letters": [
+    "A",
+    "B",
+    "C",
+    "D"
+  ],
+  "catch_all_patterns": [
+    "^(tất cả|toàn bộ)( các)?( (đáp án|phương án|ý|câu|lựa chọn))?( (trên|ở trên|nêu trên))?( đều)? (đúng|sai)\\b",
+    "^(tất cả|toàn bộ)( các)? (đáp án|phương án|ý|câu|lựa chọn)( trên| ở trên| nêu trên)?$",
+    "^cả( hai)? [abcd]( và| lẫn|,) [abcd]",
+    "^cả ba\\b",
+    "^(không|chẳng)( có)? (đáp án|phương án|ý|câu|lựa chọn) nào",
+    "^(các|những) (đáp án|phương án|ý) trên đều",
+    "^(all|none) of the above\\b",
+    "^both [abcd] and [abcd]\\b"
+  ],
+  "self_check": {
+    "system_prompt": "Bạn là người giải đề cẩn thận. Chỉ dựa vào TÀI LIỆU để chọn phương án đúng. Chỉ trả về một đối tượng JSON.",
+    "instruction": "Chọn phương án đúng duy nhất cho câu hỏi dựa trên TÀI LIỆU. Trả về JSON: {\"answer\": \"A\", \"evidence\": \"...\"} trong đó evidence là một câu trích NGUYÊN VĂN từ TÀI LIỆU chứng minh đáp án; nếu tài liệu không đủ căn cứ thì để evidence là chuỗi rỗng.",
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "answer": {
+          "type": "string",
+          "enum": [
+            "A",
+            "B",
+            "C",
+            "D"
+          ]
+        },
+        "evidence": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "answer",
+        "evidence"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "distractor_check": {
+    "_comment": "Lần gọi thứ ba (mỗi phương án sai một lần): phương án sai có được tài liệu khẳng định là đúng không. Chỉ tính là đúng khi câu trích có thật trong tài liệu. Đo trên 50 câu đã chấm: bắt 6/12 câu nhiều đáp án, báo nhầm 2/38.",
+    "system_prompt": "Bạn là người kiểm định đề thi cẩn thận. Chỉ dựa vào TÀI LIỆU. Chỉ trả về một đối tượng JSON.",
+    "instruction": "Câu hỏi: {question}\nPhương án cần xét: \"{option}\"\n\nTheo TÀI LIỆU, phương án này có phải là một câu trả lời ĐÚNG cho câu hỏi không? Nếu đúng, trích NGUYÊN VĂN câu trong TÀI LIỆU chứng minh. Trả về JSON {\"dung\": bool, \"trich\": \"...\"}.",
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "dung": {
+          "type": "boolean"
+        },
+        "trich": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "dung",
+        "trich"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "length_ratio_max": 1.6,
+  "near_duplicate": {
+    "same_answer_jaccard": 0.5,
+    "any_jaccard": 0.8
+  },
+  "distractor_check_batched": {
+    "system_prompt": "Bạn là người kiểm định đề thi cẩn thận. Chỉ dựa vào TÀI LIỆU. Chỉ trả về một đối tượng JSON.",
+    "instruction": "Kiểm tra từng phương án có trả lời đúng theo tài liệu không. Trả JSON mảng đúng một phần tử cho mỗi chữ cái: {letter, supported, quote}. supported là boolean; khi đúng phải trích nguyên văn vào quote. Không bỏ sót hay lặp chữ cái.",
+    "output_schema": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "letter",
+          "supported",
+          "quote"
+        ],
+        "properties": {
+          "letter": {
+            "type": "string",
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D"
+            ]
+          },
+          "supported": {
+            "type": "boolean"
+          },
+          "quote": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

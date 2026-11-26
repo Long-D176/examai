@@ -1,0 +1,2 @@
+ALTER TABLE "User"
+ADD COLUMN "canReviewQuestions" BOOLEAN NOT NULL DEFAULT false;

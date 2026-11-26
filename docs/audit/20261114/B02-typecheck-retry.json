@@ -1,0 +1,9 @@
+{
+  "name": "B02-typecheck-retry",
+  "command": "pnpm typecheck",
+  "database": "examai_audit_test",
+  "started": "2026-11-14T09:54:06.129Z",
+  "seconds": 11.1,
+  "exitCode": 0,
+  "summary": []
+}

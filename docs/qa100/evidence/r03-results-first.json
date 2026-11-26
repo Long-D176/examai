@@ -1,0 +1,402 @@
+{
+  "config": {
+    "configFile": "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\playwright.qa100.config.ts",
+    "rootDir": "C:/ExamAI_Package/ExamAI_Agent_Handoff/tests/qa100",
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\tests\\qa100\\global-setup.ts",
+    "globalTeardown": "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\tests\\qa100\\global-teardown.ts",
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "test-results/qa100/results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "quiet": false,
+    "projects": [
+      {
+        "outputDir": "C:/ExamAI_Package/ExamAI_Agent_Handoff/test-results/qa100/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "",
+        "name": "",
+        "testDir": "C:/ExamAI_Package/ExamAI_Agent_Handoff/tests/qa100",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 45000
+      }
+    ],
+    "shard": null,
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.55.0",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "r-results.spec.ts",
+      "file": "r-results.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "R04 giám sát lượt mới nhất và thống kê gộp ID phương án qua hai lượt xáo trộn",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 841,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeTruthy\u001b[2m()\u001b[22m\n\nReceived: \u001b[31mundefined\u001b[39m",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeTruthy\u001b[2m()\u001b[22m\n\nReceived: \u001b[31mundefined\u001b[39m\n    at C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\tests\\qa100\\r-results.spec.ts:20:22",
+                    "location": {
+                      "file": "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\tests\\qa100\\r-results.spec.ts",
+                      "column": 22,
+                      "line": 20
+                    },
+                    "snippet": "  18 |     const attempt = await response.json();\n  19 |     const question = attempt.questions.find((q: { options: { option_id: string }[] }) => q.options.some(o => o.option_id === option.id));\n> 20 |     expect(question).toBeTruthy();\n     |                      ^\n  21 |     expect((await request.put(`${prefix}/attempts/${attempt.attempt_id}/answers/${question.attempt_question_id}`, { headers: student.headers, data: { revision: 1, flagged: false, selected_option_id: option.id } })).status()).toBe(200);\n  22 |     await authenticate(request);\n  23 |     const live = await (await request.get(`${prefix}/admin/exams/${exam.id}/monitoring`)).json();"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\tests\\qa100\\r-results.spec.ts",
+                        "column": 22,
+                        "line": 20
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeTruthy\u001b[2m()\u001b[22m\n\nReceived: \u001b[31mundefined\u001b[39m\n\n  18 |     const attempt = await response.json();\n  19 |     const question = attempt.questions.find((q: { options: { option_id: string }[] }) => q.options.some(o => o.option_id === option.id));\n> 20 |     expect(question).toBeTruthy();\n     |                      ^\n  21 |     expect((await request.put(`${prefix}/attempts/${attempt.attempt_id}/answers/${question.attempt_question_id}`, { headers: student.headers, data: { revision: 1, flagged: false, selected_option_id: option.id } })).status()).toBe(200);\n  22 |     await authenticate(request);\n  23 |     const live = await (await request.get(`${prefix}/admin/exams/${exam.id}/monitoring`)).json();\n    at C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\tests\\qa100\\r-results.spec.ts:20:22"
+                    }
+                  ],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:41:37.033Z",
+                  "annotations": [],
+                  "attachments": [],
+                  "errorLocation": {
+                    "file": "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\tests\\qa100\\r-results.spec.ts",
+                    "column": 22,
+                    "line": 20
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "2c18d8821b8de5cdb210-d2cb41e6c8a6802d606a",
+          "file": "r-results.spec.ts",
+          "line": 7,
+          "column": 5
+        },
+        {
+          "title": "R06 lịch sử hai lượt xem lại đúng quyền trước và sau công bố",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 6474,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveCount\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByRole('row').filter({ hasText: 'QA100 R06 lịch sử' })\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m0\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveCount\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('row').filter({ hasText: 'QA100 R06 lịch sử' })\u001b[22m\n\u001b[2m    9 × locator resolved to 0 elements\u001b[22m\n\u001b[2m      - unexpected value \"0\"\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveCount\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByRole('row').filter({ hasText: 'QA100 R06 lịch sử' })\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m0\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveCount\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('row').filter({ hasText: 'QA100 R06 lịch sử' })\u001b[22m\n\u001b[2m    9 × locator resolved to 0 elements\u001b[22m\n\u001b[2m      - unexpected value \"0\"\u001b[22m\n\n    at C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\tests\\qa100\\r-results.spec.ts:57:22",
+                    "location": {
+                      "file": "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\tests\\qa100\\r-results.spec.ts",
+                      "column": 22,
+                      "line": 57
+                    },
+                    "snippet": "  55 |   await page.goto('/student/history');\n  56 |   const rows = page.getByRole('row').filter({ hasText: exam.title });\n> 57 |   await expect(rows).toHaveCount(2);\n     |                      ^\n  58 |   await expect(rows.first()).toContainText('Lượt 2');\n  59 |   await expect(rows.last()).toContainText('Lượt 1');\n  60 |   await rows.last().getByRole('button', { name: 'Xem lại' }).click();"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\tests\\qa100\\r-results.spec.ts",
+                        "column": 22,
+                        "line": 57
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveCount\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByRole('row').filter({ hasText: 'QA100 R06 lịch sử' })\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m0\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveCount\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('row').filter({ hasText: 'QA100 R06 lịch sử' })\u001b[22m\n\u001b[2m    9 × locator resolved to 0 elements\u001b[22m\n\u001b[2m      - unexpected value \"0\"\u001b[22m\n\n\n  55 |   await page.goto('/student/history');\n  56 |   const rows = page.getByRole('row').filter({ hasText: exam.title });\n> 57 |   await expect(rows).toHaveCount(2);\n     |                      ^\n  58 |   await expect(rows.first()).toContainText('Lượt 2');\n  59 |   await expect(rows.last()).toContainText('Lượt 1');\n  60 |   await rows.last().getByRole('button', { name: 'Xem lại' }).click();\n    at C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\tests\\qa100\\r-results.spec.ts:57:22"
+                    }
+                  ],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:41:39.512Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\test-results\\qa100\\artifacts\\r-results-R06-lịch-sử-hai--0a021--quyền-trước-và-sau-công-bố\\error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\tests\\qa100\\r-results.spec.ts",
+                    "column": 22,
+                    "line": 57
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "2c18d8821b8de5cdb210-2ba7b4008c9c3d8c8181",
+          "file": "r-results.spec.ts",
+          "line": 44,
+          "column": 5
+        },
+        {
+          "title": "R05 báo cáo GV theo lớp xuất CSV đủ cột BOM số bài và Admin lọc đúng kỳ",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 6478,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m()\u001b[22m failed\n\nLocator:  locator('.report-exam-row').filter({ hasText: 'QA100 R05 báo cáo CSV' })\nExpected: visible\nReceived: <element(s) not found>\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for locator('.report-exam-row').filter({ hasText: 'QA100 R05 báo cáo CSV' })\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m()\u001b[22m failed\n\nLocator:  locator('.report-exam-row').filter({ hasText: 'QA100 R05 báo cáo CSV' })\nExpected: visible\nReceived: <element(s) not found>\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for locator('.report-exam-row').filter({ hasText: 'QA100 R05 báo cáo CSV' })\u001b[22m\n\n    at C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\tests\\qa100\\r-results.spec.ts:94:21",
+                    "location": {
+                      "file": "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\tests\\qa100\\r-results.spec.ts",
+                      "column": 21,
+                      "line": 94
+                    },
+                    "snippet": "  92 |   await page.goto(`/lecturer/reports?sectionId=${section.id}`);\n  93 |   const row = page.locator('.report-exam-row').filter({ hasText: exam.title });\n> 94 |   await expect(row).toBeVisible();\n     |                     ^\n  95 |   const downloading = page.waitForEvent('download');\n  96 |   await row.getByRole('button', { name: 'Xuất CSV', exact: true }).click();\n  97 |   const download = await downloading;"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\tests\\qa100\\r-results.spec.ts",
+                        "column": 21,
+                        "line": 94
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m()\u001b[22m failed\n\nLocator:  locator('.report-exam-row').filter({ hasText: 'QA100 R05 báo cáo CSV' })\nExpected: visible\nReceived: <element(s) not found>\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for locator('.report-exam-row').filter({ hasText: 'QA100 R05 báo cáo CSV' })\u001b[22m\n\n\n  92 |   await page.goto(`/lecturer/reports?sectionId=${section.id}`);\n  93 |   const row = page.locator('.report-exam-row').filter({ hasText: exam.title });\n> 94 |   await expect(row).toBeVisible();\n     |                     ^\n  95 |   const downloading = page.waitForEvent('download');\n  96 |   await row.getByRole('button', { name: 'Xuất CSV', exact: true }).click();\n  97 |   const download = await downloading;\n    at C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\tests\\qa100\\r-results.spec.ts:94:21"
+                    }
+                  ],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:41:47.651Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\test-results\\qa100\\artifacts\\r-results-R05-báo-cáo-GV-t-0533a-số-bài-và-Admin-lọc-đúng-kỳ\\error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "C:\\ExamAI_Package\\ExamAI_Agent_Handoff\\tests\\qa100\\r-results.spec.ts",
+                    "column": 21,
+                    "line": 94
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "2c18d8821b8de5cdb210-31eea6e829ea662ebd96",
+          "file": "r-results.spec.ts",
+          "line": 79,
+          "column": 5
+        },
+        {
+          "title": "R02 trước công bố mọi endpoint thí sinh và màn hình không trả điểm hay đáp án",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 3,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1590,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:41:55.861Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c18d8821b8de5cdb210-3b4b6f026ef794886952",
+          "file": "r-results.spec.ts",
+          "line": 121,
+          "column": 5
+        },
+        {
+          "title": "R01 chấm trọng số khớp tính tay và làm tròn half-up ở biên .005",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 3,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 954,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    },
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:41:57.689Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c18d8821b8de5cdb210-90079d1cfb5241a542f1",
+          "file": "r-results.spec.ts",
+          "line": 152,
+          "column": 5
+        },
+        {
+          "title": "R03 bốn tổ hợp quyền công bố chỉ hiện phần được phép qua API và UI",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 45000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 3,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4496,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    },
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    },
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    },
+                    {
+                      "text": "QA database: examai_qa100_test\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-18T12:41:58.658Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2c18d8821b8de5cdb210-ce7aa9c189350a3788b5",
+          "file": "r-results.spec.ts",
+          "line": 174,
+          "column": 5
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-11-18T12:41:23.559Z",
+    "duration": 41834.691000000006,
+    "expected": 3,
+    "skipped": 0,
+    "unexpected": 3,
+    "flaky": 0
+  }
+}

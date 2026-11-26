@@ -2,7 +2,7 @@
 
 Hệ thống thi trắc nghiệm có giao diện tiếng Việt cho admin, giảng viên và thí sinh: ngân hàng câu hỏi có duyệt, kỳ thi có chống gian lận, chấm điểm, báo cáo, và AI sinh câu hỏi chờ duyệt. Gồm NestJS API, worker, React SPA, PostgreSQL; chạy bằng Docker Compose.
 
-Tài liệu chính: [Sản phẩm](docs/PRODUCT.md) · [Kiến trúc](docs/ARCHITECTURE.md) · [Cơ sở dữ liệu](docs/DATABASE.md) · [API](docs/API.md) · [Vận hành](docs/OPERATIONS.md) · [Deploy](deploy/README.md) · [Kế hoạch deploy chi phí thấp](docs/DEPLOY_LOW_COST_PLAN.md) · [Quyết định](docs/DECISIONS.md).
+Tài liệu chi tiết (sản phẩm, kiến trúc, cơ sở dữ liệu, API, vận hành, quyết định, hướng dẫn deploy) nằm trong `docs/`, chỉ giữ ở máy phát triển và không đưa lên GitHub. Trên repo có [hướng dẫn deploy](deploy/README.md) và API mô tả bằng Swagger tại `/api/docs` khi chạy.
 
 ## Bắt đầu chạy local
 
@@ -40,18 +40,18 @@ $env:PORT = '3001'; pnpm --filter @examai/api dev          # cửa sổ 1, cùng
 $env:API_ORIGIN = 'http://127.0.0.1:3001'; pnpm test:load:node   # cửa sổ 2
 ```
 
-Ảnh chụp trong quá trình test được ghi vào `test-results/screenshots/`; ảnh trong `docs/screenshots/` là ảnh tài liệu được commit.
+Ảnh chụp trong quá trình test được ghi vào `test-results/screenshots/`; ảnh tài liệu nằm trong `docs/screenshots/` (chỉ ở máy phát triển).
 
 Sao lưu: `scripts/backup.ps1` tạo `backups/examai.dump` (kèm `.sha256`, đã kiểm bằng `pg_restore --list`) và `backups/examai.uploads.tar` (PDF gốc trong volume `examai_uploads`). Khôi phục thử vào database tạm, không bao giờ đè dữ liệu đang dùng: `scripts/restore-test.ps1 -BackupFile backups/examai.dump -SourceDatabase examai`. Script so số dòng với database gốc, kiểm bài làm/điểm/snapshot và dừng với exit khác 0 ở bất kỳ bước lỗi nào. Database đích phải có đuôi `_test`.
 
 ## Tài liệu bàn giao ban đầu
 1. Đọc AGENTS.md.
-2. Đọc docs/PRODUCT.md, docs/ARCHITECTURE.md, docs/DATABASE.md, docs/API.md.
+2. Đọc docs/PRODUCT.md, docs/ARCHITECTURE.md, docs/DATABASE.md, docs/API.md (bản ở máy phát triển).
 3. Thực hiện MILESTONES.md theo thứ tự và xác minh bằng docs/ACCEPTANCE.md.
 4. Dữ liệu import nằm trong data/, chỉ có ở máy phát triển và không đưa lên repo (học liệu). Không coi dữ liệu này là GOLD đã duyệt; test cần nó sẽ tự bỏ qua khi thiếu.
 
 ## Phạm vi bàn giao
-Ứng dụng chạy local bằng Docker Compose (API, worker, web, PostgreSQL). Kết quả kiểm thử ở [docs/TEST_REPORT.md](docs/TEST_REPORT.md); nhật ký tiến độ và báo cáo kiểm toán chi tiết chỉ lưu ở máy phát triển.
+Ứng dụng chạy local bằng Docker Compose (API, worker, web, PostgreSQL). Báo cáo kiểm thử, nhật ký tiến độ và báo cáo kiểm toán chi tiết chỉ lưu ở máy phát triển (`docs/`).
 
 ## Production
 Bản production chạy tại **https://examai.id.vn** từ 27/11/2026:
@@ -60,6 +60,6 @@ Bản production chạy tại **https://examai.id.vn** từ 27/11/2026:
 - Sao lưu: restic lên Backblaze B2, chạy hằng ngày lúc 02:00 giờ Việt Nam.
 - Bí mật chỉ nằm trên server trong `/etc/examai/` (không có trong repo).
 
-Hướng dẫn dựng lại từ đầu: [docs/DEPLOY_ORACLE_STEP_BY_STEP.md](docs/DEPLOY_ORACLE_STEP_BY_STEP.md) (mục 1.1b cho AWS). Kế hoạch và chi phí: [docs/DEPLOY_LOW_COST_PLAN.md](docs/DEPLOY_LOW_COST_PLAN.md). Auto-deploy qua GitHub Actions chưa bật (`DEPLOY_ENABLED`).
+Hướng dẫn dựng lại từ đầu và kế hoạch chi phí nằm ở `docs/DEPLOY_ORACLE_STEP_BY_STEP.md` và `docs/DEPLOY_LOW_COST_PLAN.md` (máy phát triển); script cài server ở `deploy/server-setup.sh`. Auto-deploy qua GitHub Actions chưa bật (`DEPLOY_ENABLED`).
 
 Các tài liệu dùng đường dẫn tương đối để có thể chuyển cả thư mục sang workspace khác. Khi bắt đầu, dùng thư mục này làm project root.

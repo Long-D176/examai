@@ -71,3 +71,6 @@ scripts/codex-qa100/**/*.md
 docs/design-refs/
 # Ảnh chụp, bằng chứng test và file sinh ra khi chạy công cụ: chỉ giữ ở máy. Fixture test nằm ở tests/fixtures/.
 output/
+
+# Tài liệu chỉ giữ ở máy phát triển, không đưa lên GitHub (từ 2026-11-27; lịch sử cũ vẫn còn).
+docs/

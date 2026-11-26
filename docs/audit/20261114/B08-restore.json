@@ -1,9 +1,0 @@
-{
-  "at": "2026-11-14T10:09:37.549Z",
-  "dumpBytes": 108095,
-  "source": "examai_audit_test",
-  "target": "examai_restore_test",
-  "before": "User|23\nExam|2\nAttempt|1\nQuestion|6\nExamQuestion|2\nAttemptAnswer|1\nscore_digest|09e53846671ef23aa65d51c2c08340ee\norphan_attempt_questions|0\n",
-  "after": "User|23\nExam|2\nAttempt|1\nQuestion|6\nExamQuestion|2\nAttemptAnswer|1\nscore_digest|09e53846671ef23aa65d51c2c08340ee\norphan_attempt_questions|0\n",
-  "equal": true
-}

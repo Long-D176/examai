@@ -3,7 +3,7 @@
 ## Từ VPS trắng đến pilot
 
 Các bước dưới dành cho người vận hành thực hiện sau khi phê duyệt go-live. Nhiệm vụ này chưa deploy công khai.
-Đọc [báo cáo gia cố](../docs/SECURITY_HARDENING_REPORT.md): mục BỊ CHẶN chưa được coi là đã nghiệm thu.
+Đọc báo cáo gia cố `docs/SECURITY_HARDENING_REPORT.md` (máy phát triển): mục BỊ CHẶN chưa được coi là đã nghiệm thu.
 
 1. Cấp hai máy Linux độc lập cho staging/production, dung lượng dựa trên ngân hàng/tải dự kiến và chỗ dự phòng WAL.
    Tạo tài khoản vận hành SSH key, xác minh host key ngoài băng, cập nhật hệ điều hành; cài Docker Engine/Compose,
@@ -38,7 +38,7 @@ Các bước dưới dành cho người vận hành thực hiện sau khi phê d
    staging để xác nhận quay lại SHA cũ và health phục hồi trước production.
 10. Pilot: admin tạo lớp/học kỳ/lớp học phần/đăng ký → GV tạo câu → GV khác có quyền duyệt → tạo/công bố đề chốt
     ExamCandidate → thí sinh thi/tự lưu/nộp → worker chấm quá hạn → công bố kết quả. Dùng dữ liệu tổng hợp trước,
-    kiểm API không lộ đáp án và kết quả trước giờ công bố. Chốt freeze theo [runbook](../docs/runbooks/dong-bang-truoc-thi.md).
+    kiểm API không lộ đáp án và kết quả trước giờ công bố. Chốt freeze theo runbook `docs/runbooks/dong-bang-truoc-thi.md` (máy phát triển).
 
 Chỉ mở ca thật khi mọi cổng kỹ thuật đã đạt, TLS public được xác minh và người phụ trách chấp thuận pilot.
 Thông tin còn cần: VPS/IP/DNS, quyền firewall/SSH/host key, GHCR pull, GitHub reviewers, backup ngoài host/khóa,

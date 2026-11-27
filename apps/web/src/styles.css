@@ -4054,7 +4054,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); box-sh
 .account-info-grid strong { overflow-wrap: anywhere; }
 .account-master-footer select { width: auto; }
 .admin-status.success, .admin-role.student { color: var(--success-ink); background: var(--success-bg); border-color: var(--success-ink); }
-.admin-status.info, .admin-role.admin, .admin-role.lecturer { color: var(--primary); background: var(--selected-bg); border-color: var(--primary); }
+.admin-status.info, .admin-role.technician, .admin-role.lecturer { color: var(--primary); background: var(--selected-bg); border-color: var(--primary); }
 .admin-status.danger { color: var(--danger-ink); background: var(--surface-2); border-color: var(--danger-ink); }
 .admin-shell .account-state.locked { color: var(--danger-ink); }
 .admin-shell .admin-table :is(th, td) { font-size: 0.875rem; }

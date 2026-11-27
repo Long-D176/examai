@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   ConflictException,
+  ForbiddenException,
   Controller,
   Get,
   NotFoundException,
@@ -27,17 +28,18 @@ import { CsrfGuard } from '../../shared/csrf.guard';
 import { RolesGuard } from '../../shared/roles.guard';
 import {
   AssignLecturerSectionsDto,
-  CreateUserDto,
+  TechnicianCreateUserDto,
   SetLecturerSubjectsDto,
   SetUserClassesDto,
   UpdateUserDto,
   ResetPasswordDto,
 } from './dto';
+import { TechnicianCreateGuard } from './technician-create.guard';
 
 @ApiTags('users')
 @Controller('users')
 @UseGuards(AuthGuard, RolesGuard)
-@Roles('ADMIN')
+@Roles('TECHNICIAN')
 export class UsersController {
   constructor(private readonly prisma: PrismaService) {}
 
@@ -54,9 +56,13 @@ export class UsersController {
       throw new UnauthorizedException('Mật khẩu xác thực của Admin không đúng');
     }
     const passwordHash = await hash(dto.newPassword);
-    await this.prisma.$transaction(async (tx) => {
-      if (!(await tx.user.findUnique({ where: { id }, select: { id: true } })))
+    await retryOnTransactionConflict(() => this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(73421001)`;
+      const target = await tx.user.findUnique({ where: { id }, select: { role: true } });
+      if (!target)
         throw new NotFoundException('Không tìm thấy tài khoản');
+      if (target.role !== 'LECTURER' && target.role !== 'STUDENT')
+        throw new ForbiddenException('Không được sửa tài khoản kỹ thuật viên hoặc Admin');
       await tx.user.update({ where: { id }, data: { passwordHash, mustChangePassword: true } });
       await tx.session.updateMany({
         where: { userId: id, revokedAt: null },
@@ -70,7 +76,7 @@ export class UsersController {
           entityId: id,
         },
       });
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
     return { success: true };
   }
 
@@ -83,7 +89,7 @@ export class UsersController {
     @Query('page') pageValue = '1',
     @Query('pageSize') pageSizeValue = '10',
   ) {
-    if (role && !['ADMIN', 'LECTURER', 'STUDENT'].includes(role))
+    if (role && !['TECHNICIAN', 'LECTURER', 'STUDENT'].includes(role))
       throw new BadRequestException('Vai trò không hợp lệ');
     if (status && !['ACTIVE', 'LOCKED'].includes(status))
       throw new BadRequestException('Trạng thái không hợp lệ');
@@ -98,7 +104,7 @@ export class UsersController {
             ],
           }
         : {}),
-      ...(role ? { role: role as 'ADMIN' | 'LECTURER' | 'STUDENT' } : {}),
+      role: role ? role as 'TECHNICIAN' | 'LECTURER' | 'STUDENT' : { not: 'OWNER' as const },
       ...(status ? { status: status as 'ACTIVE' | 'LOCKED' } : {}),
       ...(classId
         ? {
@@ -243,8 +249,10 @@ export class UsersController {
   }
 
   @Post()
-  @UseGuards(CsrfGuard)
-  async create(@Body() dto: CreateUserDto, @CurrentUser() actor: AuthUser) {
+  @UseGuards(CsrfGuard, TechnicianCreateGuard)
+  async create(@Body() dto: TechnicianCreateUserDto, @CurrentUser() actor: AuthUser) {
+    if (dto.role !== 'LECTURER' && dto.role !== 'STUDENT')
+      throw new ForbiddenException('Kỹ thuật viên chỉ được tạo giảng viên hoặc thí sinh');
     const email = dto.email.trim().toLocaleLowerCase('vi');
     if (await this.prisma.user.findUnique({ where: { email } }))
       throw new ConflictException('Email đã tồn tại');
@@ -297,6 +305,9 @@ export class UsersController {
     @Body() dto: UpdateUserDto,
     @CurrentUser() currentUser: AuthUser,
   ) {
+    const editable = await this.prisma.user.findUnique({ where: { id }, select: { role: true } });
+    if (editable && editable.role !== 'LECTURER' && editable.role !== 'STUDENT')
+      throw new ForbiddenException('Không được sửa tài khoản kỹ thuật viên hoặc Admin');
     if (dto.canReviewQuestions) {
       const lecturer = await this.prisma.user.findFirst({
         where: { id, role: 'LECTURER' },
@@ -304,7 +315,7 @@ export class UsersController {
       });
       if (!lecturer) throw new BadRequestException('Chỉ giảng viên mới được cấp quyền duyệt');
     }
-    return this.prisma.$transaction(async (tx) => {
+    return retryOnTransactionConflict(() => this.prisma.$transaction(async (tx) => {
       // Serialize administrative status changes so concurrent locks cannot remove all admins.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(73421001)`;
       const target = await tx.user.findUnique({
@@ -312,13 +323,8 @@ export class UsersController {
         select: { role: true, status: true },
       });
       if (!target) throw new NotFoundException('Không tìm thấy tài khoản');
-      if (dto.status === 'LOCKED' && target.role === 'ADMIN' && target.status === 'ACTIVE') {
-        const replacements = await tx.user.count({
-          where: { role: 'ADMIN', status: 'ACTIVE', id: { not: id } },
-        });
-        if (!replacements)
-          throw new ConflictException('Không thể khóa quản trị viên hoạt động cuối cùng');
-      }
+      if (target.role !== 'LECTURER' && target.role !== 'STUDENT')
+        throw new ForbiddenException('Không được sửa tài khoản kỹ thuật viên hoặc Admin');
       const result = await tx.user.update({
         where: { id },
         data: dto,
@@ -351,6 +357,6 @@ export class UsersController {
         },
       });
       return result;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
   }
 }

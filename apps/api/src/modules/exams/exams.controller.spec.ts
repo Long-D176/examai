@@ -28,7 +28,7 @@ const admin: AuthUser = {
   id: 'admin-1',
   email: 'admin@example.com',
   displayName: 'Admin',
-  role: 'ADMIN',
+  role: 'TECHNICIAN',
 };
 
 function controller() {

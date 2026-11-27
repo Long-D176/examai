@@ -321,7 +321,7 @@ export function Login({ onLogin, notice }: { onLogin: (user: User) => void; noti
 
             <p className="login-help mb-0 text-center text-sm leading-6 text-[#767676]">
               Bạn gặp khó khăn?{' '}
-              <span className="font-semibold text-[#1A4BE0]">Liên hệ quản trị viên</span>
+              <span className="font-semibold text-[#1A4BE0]">Liên hệ kỹ thuật viên</span>
             </p>
 
             <div className="login-security mt-5 flex items-center justify-center gap-2 text-sm text-[#767676]">
@@ -374,7 +374,7 @@ export function Login({ onLogin, notice }: { onLogin: (user: User) => void; noti
               </button>
             </div>
             <p className="login-dialog-copy mb-0 mt-4 text-sm leading-6 text-[#767676]">
-              ExamAI chưa hỗ trợ tự đặt lại mật khẩu. Vui lòng liên hệ quản trị viên và cung cấp
+              ExamAI chưa hỗ trợ tự đặt lại mật khẩu. Vui lòng liên hệ kỹ thuật viên và cung cấp
               email tài khoản để được cấp lại quyền truy cập.
             </p>
             <button

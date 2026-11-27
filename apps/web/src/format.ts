@@ -31,7 +31,7 @@ export function localDateTime(date: Date) {
 }
 
 export function roleLabel(r: Role) {
-  return r === 'LECTURER' ? 'Giảng viên' : r === 'STUDENT' ? 'Thí sinh' : 'Quản trị viên';
+  return r === 'LECTURER' ? 'Giảng viên' : r === 'STUDENT' ? 'Thí sinh' : 'Kỹ thuật viên';
 }
 
 export function difficultyLabel(v: string) {

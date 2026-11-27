@@ -18,7 +18,7 @@ export class AuthGuard implements CanActivate {
       where: { tokenHash, revokedAt: null, expiresAt: { gt: new Date() } },
       include: { user: true },
     });
-    if (!session || session.user.status !== 'ACTIVE')
+    if (!session || session.audience !== 'APP' || session.user.role === 'OWNER' || session.user.status !== 'ACTIVE')
       throw new UnauthorizedException('Phiên không hợp lệ');
     request.user = {
       id: session.user.id,

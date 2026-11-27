@@ -13,7 +13,7 @@ import {
 import { Link } from 'react-router-dom';
 import type { User, Classroom, Pagination } from './admin-ui';
 import { accountInitials } from './account-initials';
-const roleLabels = { ADMIN: 'Admin', LECTURER: 'Giảng viên', STUDENT: 'Thí sinh' };
+const roleLabels = { TECHNICIAN: 'Kỹ thuật viên', LECTURER: 'Giảng viên', STUDENT: 'Thí sinh' };
 function Empty({
   icon: Icon = FileClock,
   title,
@@ -190,9 +190,9 @@ export function AccountDetail({
           </div>
         </div>
         <div className="account-detail-actions">
-          <button className="button secondary" onClick={() => open('edit', selected)}>
+          {selected.role !== 'TECHNICIAN' && <button className="button secondary" onClick={() => open('edit', selected)}>
             <Pencil size={16} /> Sửa hồ sơ
-          </button>
+          </button>}
           {selected.role === 'STUDENT' && (
             <button className="button secondary" onClick={() => open('profile', selected)}>
               <School size={16} /> Hồ sơ sinh viên
@@ -328,10 +328,10 @@ export function AccountDetail({
             <p>Quyền duyệt câu hỏi: {selected.canReviewQuestions ? 'Được phép' : 'Chưa cấp'}.</p>
           </section>
         )}
-        {selected.role === 'ADMIN' && (
+        {selected.role === 'TECHNICIAN' && (
           <section className="account-info-card">
             <h3>Phạm vi quản trị</h3>
-            <p>Quản trị hệ thống theo vai trò Admin.</p>
+            <p>Vận hành đào tạo theo vai trò Kỹ thuật viên. Tài khoản này chỉ được xem.</p>
           </section>
         )}
         {(selected.role === 'STUDENT' || selected.role === 'LECTURER') && (
@@ -397,7 +397,7 @@ export function AccountDetail({
           Khóa tài khoản sẽ thu hồi phiên đăng nhập hiện hành. Dữ liệu học tập và lịch sử thi được
           giữ nguyên.
         </p>
-        <div className="button-group">
+        {selected.role !== 'TECHNICIAN' && <div className="button-group">
           <button
             className="button secondary"
             disabled={selected.id === currentUser.id}
@@ -420,7 +420,7 @@ export function AccountDetail({
             {selected.status === 'LOCKED' ? <UnlockKeyhole size={16} /> : <LockKeyhole size={16} />}
             {selected.status === 'LOCKED' ? 'Mở khóa tài khoản' : 'Khóa tài khoản'}
           </button>
-        </div>
+        </div>}
       </section>
     </section>
   );

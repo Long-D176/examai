@@ -20,7 +20,7 @@ test('X01 ma trận quyền mọi endpoint × khách, SV, GV, Admin và GV khác
   const routes = declaredRoutes();
   expect(routes.length).toBeGreaterThan(80);
   const actors: { name: string; role: Role | null; api: APIRequestContext; csrf: string }[] = [];
-  for (const [name, role] of [['khách', null], ['sinh viên', 'STUDENT'], ['giảng viên', 'LECTURER'], ['admin', 'ADMIN']] as const) {
+  for (const [name, role] of [['khách', null], ['sinh viên', 'STUDENT'], ['giảng viên', 'LECTURER'], ['admin', 'TECHNICIAN']] as const) {
     const api = await playwrightRequest.newContext({ baseURL: API });
     let csrf = '';
     if (role) { const r = await api.post(`${prefix}/auth/login`, { data: { email: `${role.toLowerCase()}@examai.local`, password } }); expect(r.status()).toBe(201); csrf = (await r.json()).csrfToken; }

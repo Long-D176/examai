@@ -10,7 +10,7 @@ test('admin reports all exams while lecturer and student remain scoped', async (
   try {
     const passwordHash = await hash(password);
     const [admin, owner, outsider, student] = await Promise.all([
-      prisma.user.create({ data: { email: `report-admin-${stamp}@test.local`, displayName: 'Admin', role: 'ADMIN', passwordHash } }),
+      prisma.user.create({ data: { email: `report-admin-${stamp}@test.local`, displayName: 'Admin', role: 'TECHNICIAN', passwordHash } }),
       prisma.user.create({ data: { email: `report-owner-${stamp}@test.local`, displayName: 'Owner', role: 'LECTURER', passwordHash } }),
       prisma.user.create({ data: { email: `report-other-${stamp}@test.local`, displayName: 'Other', role: 'LECTURER', passwordHash } }),
       prisma.user.create({ data: { email: `report-student-${stamp}@test.local`, displayName: 'Student', role: 'STUDENT', passwordHash } }),

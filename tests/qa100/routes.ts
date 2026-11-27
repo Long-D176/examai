@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-export type Role = 'ADMIN' | 'LECTURER' | 'STUDENT';
+export type Role = 'TECHNICIAN' | 'LECTURER' | 'STUDENT';
 export type Route = { method: string; path: string; roles: Role[] | 'AUTH' | 'PUBLIC'; file: string };
 export const API = 'http://127.0.0.1:3007';
 export const PUBLIC = new Set(['POST /auth/login', 'GET /health/live', 'GET /health/ready']);

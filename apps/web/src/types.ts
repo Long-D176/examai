@@ -1,9 +1,10 @@
-import type { ExamMode, ExamType, Role, SessionUser, UserStatus } from '@examai/contracts';
+import type { ExamMode, ExamType, Role as SystemRole, SessionUser, UserStatus } from '@examai/contracts';
 
-export type { Role };
+export type Role = Exclude<SystemRole, 'OWNER'>;
 
 /** Người dùng đăng nhập (`/auth/me`) hoặc tài khoản trong danh sách quản trị (có thêm trạng thái, phân công). */
-export type User = Omit<SessionUser, 'canReviewQuestions'> & {
+export type User = Omit<SessionUser, 'canReviewQuestions' | 'role'> & {
+  role: Role;
   canReviewQuestions?: boolean;
   status?: UserStatus;
   subjectAssignments?: { subject: Subject }[];

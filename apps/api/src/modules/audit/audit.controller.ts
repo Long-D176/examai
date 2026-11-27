@@ -17,7 +17,7 @@ function vnDate(value: string, endOfDay: boolean) {
 @ApiTags('audit')
 @Controller('audit')
 @UseGuards(AuthGuard, RolesGuard)
-@Roles('ADMIN')
+@Roles('TECHNICIAN')
 export class AuditController {
   constructor(private readonly prisma: PrismaService) {}
   @Get()
@@ -41,7 +41,15 @@ export class AuditController {
     const matchedExamIds = term
       ? (await this.prisma.exam.findMany({ where: { title: { contains: term, mode: 'insensitive' } }, select: { id: true }, take: 200 })).map((exam) => exam.id)
       : [];
+    const owners = await this.prisma.user.findMany({ where: { role: 'OWNER' }, select: { id: true } });
+    const visibility: Prisma.AuditLogWhereInput = {
+      AND: [
+        { OR: [{ actorId: null }, { actor: { role: { not: 'OWNER' } } }] },
+        { OR: [{ entityId: null }, { entityId: { notIn: owners.map((owner) => owner.id) } }] },
+      ],
+    };
     const where: Prisma.AuditLogWhereInput = {
+      ...visibility,
       ...(selfApproval === 'true' || selfApproval === 'false' ? { diff: { path: ['metadata', 'selfApproval'], equals: selfApproval === 'true' } } : {}),
       ...(action ? { action } : {}),
       ...(from || to ? { createdAt } : {}),
@@ -68,7 +76,7 @@ export class AuditController {
         take: pageSize,
       }),
       this.prisma.auditLog.count({ where }),
-      this.prisma.auditLog.groupBy({ by: ['action'], orderBy: { action: 'asc' } }),
+      this.prisma.auditLog.groupBy({ where: visibility, by: ['action'], orderBy: { action: 'asc' } }),
     ]);
     const ids = logs.filter((log) => log.entityType === 'Kỳ thi' && log.entityId).map((log) => log.entityId!);
     const exams = ids.length ? await this.prisma.exam.findMany({ where: { id: { in: ids } }, select: { id: true, title: true } }) : [];

@@ -8,3 +8,10 @@ localhost {
   header Strict-Transport-Security "max-age=31536000"
   reverse_proxy web:80
 }
+
+# Site Admin staging local; trình duyệt tự phân giải *.localhost.
+admin.localhost {
+  tls internal
+  header Strict-Transport-Security "max-age=31536000"
+  reverse_proxy owner-web:80
+}

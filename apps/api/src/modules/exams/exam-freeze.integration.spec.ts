@@ -18,7 +18,7 @@ afterAll(() => prisma.$disconnect());
 
 it('FREEZE blocks writes and timeout; UNFREEZE compensates clocks; FORCE closes frozen exam', async () => {
   const suffix = `${Date.now()}`;
-  const admin = await prisma.user.create({ data: { email: `freeze-admin-${suffix}@test.local`, displayName: 'Admin', passwordHash: 'test', role: 'ADMIN' } });
+  const admin = await prisma.user.create({ data: { email: `freeze-admin-${suffix}@test.local`, displayName: 'Admin', passwordHash: 'test', role: 'TECHNICIAN' } });
   const student = await prisma.user.create({ data: { email: `freeze-student-${suffix}@test.local`, displayName: 'Student', passwordHash: 'test', role: 'STUDENT' } });
   const subject = await prisma.subject.create({ data: { code: `freeze-${suffix}`, name: 'Freeze test' } });
   const exam = await prisma.exam.create({ data: { title: 'Freeze test', creatorId: admin.id, subjectId: subject.id, status: 'PUBLISHED', mode: 'ASYNCHRONOUS', opensAt: new Date(Date.now() - 60000), closesAt: new Date(Date.now() + 86400000), durationSeconds: 3600, candidates: { create: { studentId: student.id } } } });

@@ -21,7 +21,7 @@ export class ExamsService {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
       const exam = await tx.exam.findUnique({ where: { id } });
       if (!exam) throw new NotFoundException('Không tìm thấy kỳ thi');
-      if (actor.role !== 'ADMIN' && (actor.role !== 'LECTURER' || (exam.creatorId !== actor.id && exam.authorId !== actor.id) || exam.mode !== 'ASYNCHRONOUS' || action === 'DELETE')) throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này');
+      if (actor.role !== 'TECHNICIAN' && (actor.role !== 'LECTURER' || (exam.creatorId !== actor.id && exam.authorId !== actor.id) || exam.mode !== 'ASYNCHRONOUS' || action === 'DELETE')) throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này');
       if (action === 'DELETE' && confirmation !== exam.title) throw new BadRequestException('Nhập chính xác tên kỳ thi để xác nhận xóa toàn bộ dữ liệu');
       // Kỳ thi đang mở có thể còn bài đang làm: phải đóng (DRAIN/FORCE) hoặc chờ hết lịch trước khi xóa.
       if (action === 'DELETE' && exam.status === 'PUBLISHED' && !isExpired(exam.closesAt, exam, new Date())) throw new ConflictException('Kỳ thi đang mở. Hãy đóng kỳ thi trước khi xóa');
@@ -105,7 +105,7 @@ export class ExamsService {
    * Admin không bao giờ soạn đề.
    */
   static assertPaperEditor(exam: { type: string | null; creatorId: string; authorId: string | null }, actor: AuthUser) {
-    if (actor.role === 'ADMIN') throw new ForbiddenException('Admin không soạn đề; hãy giao giảng viên ra đề cho kỳ thi');
+    if (actor.role === 'TECHNICIAN') throw new ForbiddenException('Admin không soạn đề; hãy giao giảng viên ra đề cho kỳ thi');
     if (actor.role !== 'LECTURER') throw new ForbiddenException('Bạn không có quyền soạn đề kỳ thi này');
     if (exam.type === 'CENTRALIZED') {
       if (exam.authorId !== actor.id) throw new ForbiddenException('Bạn không phải giảng viên được giao ra đề kỳ thi này');

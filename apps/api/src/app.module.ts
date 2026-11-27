@@ -19,6 +19,7 @@ import { StudentExamsModule } from './modules/student-exams/student-exams.module
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { UsersModule } from './modules/users/users.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { OwnerModule } from './modules/owner/owner.module';
 
-@Module({ imports: [ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 120, getTracker: sessionOrIpTracker }, { name: 'network', ttl: 60_000, limit: Number(process.env.THROTTLE_NETWORK_LIMIT ?? 6000), getTracker: ipTracker }]), PrismaModule, HealthModule, AuthModule, UsersModule, AcademicsModule, QuestionsModule, ImportsModule, ExamsModule, AttemptsModule, StudentExamsModule, ReportsModule, ProctoringModule, AuditModule, KnowledgeModule, AiModule, AdminModule, NotificationsModule], providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }] })
+@Module({ imports: [ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 120, getTracker: sessionOrIpTracker }, { name: 'network', ttl: 60_000, limit: Number(process.env.THROTTLE_NETWORK_LIMIT ?? 6000), getTracker: ipTracker }]), PrismaModule, OwnerModule, HealthModule, AuthModule, UsersModule, AcademicsModule, QuestionsModule, ImportsModule, ExamsModule, AttemptsModule, StudentExamsModule, ReportsModule, ProctoringModule, AuditModule, KnowledgeModule, AiModule, AdminModule, NotificationsModule], providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }] })
 export class AppModule {}

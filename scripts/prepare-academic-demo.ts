@@ -22,7 +22,7 @@ async function main() {
   const admin = await prisma.user.findUniqueOrThrow({ where: { email: 'admin@examai.local' } });
   const lecturer = await prisma.user.findUniqueOrThrow({ where: { email: 'lecturer@examai.local' } });
   const student = await prisma.user.findUniqueOrThrow({ where: { email: 'student@examai.local' } });
-  assert(admin.role === 'ADMIN' && lecturer.role === 'LECTURER' && student.role === 'STUDENT');
+  assert(admin.role === 'TECHNICIAN' && lecturer.role === 'LECTURER' && student.role === 'STUDENT');
   assert([admin, lecturer, student].every((u) => u.status === 'ACTIVE'));
   const { subject, semester, sections, questions } = await prisma.$transaction(async (tx) => {
     const subject = await tx.subject.upsert({ where: { code: prefix }, update: {}, create: { code: prefix, name: 'Tin học cơ sở — DEMO tổng hợp' } });

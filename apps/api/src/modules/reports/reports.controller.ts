@@ -27,7 +27,7 @@ import { notifyResultsPublished } from '../notifications/notices';
 @ApiTags('reports')
 @Controller('exams/:id')
 @UseGuards(AuthGuard, RolesGuard)
-@Roles('ADMIN', 'LECTURER')
+@Roles('TECHNICIAN', 'LECTURER')
 export class ReportsController {
   constructor(
     private readonly prisma: PrismaService,
@@ -35,7 +35,7 @@ export class ReportsController {
   ) {}
 
   private async assertReadAccess(id: string, user: AuthUser) {
-    const exam = await this.prisma.exam.findFirst({ where: { id, ...(user.role === 'ADMIN' ? {} : { OR: [{ creatorId: user.id }, { authorId: user.id }] }) }, select: { id: true } });
+    const exam = await this.prisma.exam.findFirst({ where: { id, ...(user.role === 'TECHNICIAN' ? {} : { OR: [{ creatorId: user.id }, { authorId: user.id }] }) }, select: { id: true } });
     if (!exam) throw new NotFoundException('Không tìm thấy kỳ thi trong phạm vi báo cáo');
   }
 
@@ -291,7 +291,7 @@ export class ReportsController {
 @ApiTags('admin-reports')
 @Controller('admin/reports')
 @UseGuards(AuthGuard, RolesGuard)
-@Roles('ADMIN')
+@Roles('TECHNICIAN')
 export class AdminReportsController {
   constructor(private readonly prisma: PrismaService) {}
 

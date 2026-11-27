@@ -8,7 +8,7 @@ test('live monitoring shows server counts without management table', async ({ pa
   const password = 'Fixture123!';
   try {
     const passwordHash = await hash(password);
-    const admin = await prisma.user.create({ data: { email: `live-admin-${stamp}@test.local`, displayName: 'Admin', role: 'ADMIN', passwordHash } });
+    const admin = await prisma.user.create({ data: { email: `live-admin-${stamp}@test.local`, displayName: 'Admin', role: 'TECHNICIAN', passwordHash } });
     const students = await Promise.all([0, 1, 2].map((index) => prisma.user.create({ data: { email: `live-student-${stamp}-${index}@test.local`, displayName: `Student ${index}`, role: 'STUDENT', passwordHash } })));
     const subject = await prisma.subject.create({ data: { code: `LIVE-${stamp}`, name: 'Monitoring subject' } });
     const semester = await prisma.semester.create({ data: { code: `LIVE-${stamp}`, name: 'Monitoring semester', academicYear: '2026-2027', startsAt: new Date('2026-08-01'), endsAt: new Date('2026-12-31') } });

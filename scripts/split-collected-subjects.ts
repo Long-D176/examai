@@ -134,7 +134,7 @@ async function main() {
   for (const [code, list] of samples) console.log(`\n[${code}]\n  ` + list.join('\n  '));
   if (!apply) return;
 
-  const admin = await prisma.user.findFirst({ where: { role: 'ADMIN' }, orderBy: { createdAt: 'asc' } });
+  const admin = await prisma.user.findFirst({ where: { role: 'TECHNICIAN' }, orderBy: { createdAt: 'asc' } });
   await prisma.$transaction(async (tx) => {
     await tx.subject.update({ where: { id: cs.id }, data: { code: 'CSDL', name: SUBJECTS.CSDL } });
     await tx.subject.update({ where: { id: ai.id }, data: { code: 'DL-CV', name: SUBJECTS['DL-CV'] } });

@@ -13,7 +13,7 @@ export class AuthService {
   async login(email: string, password: string) {
     const normalized = email.trim().toLocaleLowerCase('vi');
     const user = await this.prisma.user.findUnique({ where: { email: normalized } });
-    if (!user || !(await verify(user.passwordHash, password))) {
+    if (!user || user.role === 'OWNER' || !(await verify(user.passwordHash, password))) {
       recordLoginFailure();
       throw new UnauthorizedException('Email hoặc mật khẩu không đúng');
     }

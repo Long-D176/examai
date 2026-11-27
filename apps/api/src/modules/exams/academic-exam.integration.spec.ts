@@ -15,7 +15,7 @@ describe('academic exam roster', () => {
     const databaseName = new URL(process.env.DATABASE_URL ?? '').pathname;
     if (!databaseName.endsWith('_test')) throw new Error('Fixture requires an isolated database ending in _test');
     const [admin, lan, minh, an, binh, chi, dung] = await Promise.all([
-      prisma.user.create({ data: { email: `admin-${suffix}@test.local`, displayName: 'Admin', passwordHash: 'test', role: 'ADMIN' } }),
+      prisma.user.create({ data: { email: `admin-${suffix}@test.local`, displayName: 'Admin', passwordHash: 'test', role: 'TECHNICIAN' } }),
       prisma.user.create({ data: { email: `lan-${suffix}@test.local`, displayName: 'Cô Lan', passwordHash: 'test', role: 'LECTURER' } }),
       prisma.user.create({ data: { email: `minh-${suffix}@test.local`, displayName: 'Thầy Minh', passwordHash: 'test', role: 'LECTURER' } }),
       prisma.user.create({ data: { email: `an-${suffix}@test.local`, displayName: 'An', passwordHash: 'test', role: 'STUDENT' } }),
@@ -133,7 +133,7 @@ describe('academic exam roster', () => {
 
   it('freezes a distinct centralized roster for the subject and semester under concurrent publish', async () => {
     const exam = await createExam(ids.admin, 'CENTRALIZED');
-    const adminActor = { id: ids.admin, email: 'admin@test', displayName: 'Admin', role: 'ADMIN' as const, canReviewQuestions: false };
+    const adminActor = { id: ids.admin, email: 'admin@test', displayName: 'Admin', role: 'TECHNICIAN' as const, canReviewQuestions: false };
     await expect(service.publish(exam.id, adminActor)).rejects.toThrow('Admin không soạn đề');
     await expect(service.previewPublish(exam.id, { id: ids.minh, email: 'minh@test', displayName: 'Minh', role: 'LECTURER', canReviewQuestions: false })).rejects.toThrow();
     const actor = { id: ids.lan, email: 'lan@test', displayName: 'Lan', role: 'LECTURER' as const, canReviewQuestions: false };
@@ -220,7 +220,7 @@ describe('academic exam roster', () => {
 
   it('requires a fresh preview, audits changes and locks reconciliation at opensAt', async () => {
     const exam = await createExam(ids.admin, 'CENTRALIZED');
-    const actor = { id: ids.admin, email: 'admin@test', displayName: 'Admin', role: 'ADMIN' as const, canReviewQuestions: false };
+    const actor = { id: ids.admin, email: 'admin@test', displayName: 'Admin', role: 'TECHNICIAN' as const, canReviewQuestions: false };
     await service.publish(exam.id, { id: ids.lan, email: 'lan@test', displayName: 'Lan', role: 'LECTURER', canReviewQuestions: false });
     const initial = await service.reconcileCandidates(exam.id, actor, { preview: true, reason: 'Kiểm tra danh sách' });
     await prisma.enrollment.update({ where: { sectionId_studentId: { sectionId: ids.db02, studentId: ids.binh } }, data: { status: 'WITHDRAWN' } });

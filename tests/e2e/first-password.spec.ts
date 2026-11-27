@@ -6,7 +6,7 @@ test('tài khoản mới bắt buộc đổi mật khẩu trước khi vào ứn
   if (!new URL(process.env.DATABASE_URL ?? '').pathname.endsWith('_test')) throw new Error('Chỉ dùng DB _test');
   const db = new PrismaClient();
   const email = `first-password-${Date.now()}@test.local`;
-  const user = await db.user.create({ data: { email, displayName: 'Admin mới', role: 'ADMIN', passwordHash: await hash('Initial123!'), mustChangePassword: true } });
+  const user = await db.user.create({ data: { email, displayName: 'Admin mới', role: 'TECHNICIAN', passwordHash: await hash('Initial123!'), mustChangePassword: true } });
   try {
     await page.goto('/');
     await page.getByLabel('Email').fill(email);

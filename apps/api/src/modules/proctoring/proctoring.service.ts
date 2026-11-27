@@ -115,7 +115,7 @@ export class ProctoringService {
   // ---------- Giảng viên / Admin ----------
 
   private async exam(id: string, user: AuthUser) {
-    const exam = await this.prisma.exam.findFirst({ where: { id, ...(user.role === 'ADMIN' ? {} : { OR: [{ creatorId: user.id }, { authorId: user.id }] }) } });
+    const exam = await this.prisma.exam.findFirst({ where: { id, ...(user.role === 'TECHNICIAN' ? {} : { OR: [{ creatorId: user.id }, { authorId: user.id }] }) } });
     if (!exam) throw new NotFoundException('Không tìm thấy kỳ thi');
     return exam;
   }

@@ -4,7 +4,8 @@ import { RequestMethod, type Type } from '@nestjs/common';
 import { GUARDS_METADATA, METHOD_METADATA, PATH_METADATA, MODULE_METADATA } from '@nestjs/common/constants';
 import { AppModule } from '../app.module';
 import { AuthGuard } from './auth.guard';
-import { CsrfGuard } from './csrf.guard';
+import { CsrfGuard, OwnerCsrfGuard } from './csrf.guard';
+import { OwnerGuard } from './owner.guard';
 import { sanitizeRichHtml } from './rich-text';
 
 describe('Ranh giới bảo mật tự động', () => {
@@ -22,10 +23,11 @@ describe('Ranh giới bảo mật tự động', () => {
           if (![RequestMethod.POST, RequestMethod.PUT, RequestMethod.PATCH, RequestMethod.DELETE].includes(verb)) continue;
           const path = Reflect.getMetadata(PATH_METADATA, controller) + '/' + Reflect.getMetadata(PATH_METADATA, method);
           // Đăng nhập là mutation công khai duy nhất: chưa có phiên/token CSRF.
-          if (path === 'auth/login') continue;
+          if (['auth/login', 'owner/auth/login', 'owner/auth/verify'].includes(path)) continue;
           checked++;
           const guards = [...(Reflect.getMetadata(GUARDS_METADATA, controller) ?? []), ...(Reflect.getMetadata(GUARDS_METADATA, method) ?? [])];
-          if (!guards.includes(AuthGuard) || !guards.includes(CsrfGuard)) missing.push(path);
+          const owner = path.startsWith('owner/');
+          if (!guards.includes(owner ? OwnerGuard : AuthGuard) || !guards.includes(owner ? OwnerCsrfGuard : CsrfGuard)) missing.push(path);
         }
       }
       for (const imported of Reflect.getMetadata(MODULE_METADATA.IMPORTS, module) ?? []) scan(imported.module ?? imported);

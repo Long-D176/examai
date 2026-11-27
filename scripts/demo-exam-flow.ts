@@ -48,7 +48,7 @@ async function login(email: string, label: string): Promise<Session> {
 async function main() {
   const prisma = new PrismaClient();
   try {
-    // ── 1. ADMIN ────────────────────────────────────────────────────────────
+    // ── 1. TECHNICIAN ────────────────────────────────────────────────────────────
     const admin = await login('admin@examai.local', 'admin');
     const subject = (await call(admin, 'GET', '/subjects')).data.items.find((s: any) => s.code === SUBJECT_CODE);
     const semester = (await call(admin, 'GET', '/semesters')).data.items.find((s: any) => s.code === SEMESTER_CODE);

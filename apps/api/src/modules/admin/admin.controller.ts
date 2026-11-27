@@ -28,7 +28,7 @@ function monitoringCounts(eligible: number, attempts: MonitoredAttempt[], now: D
 @ApiTags('admin')
 @Controller('admin')
 @UseGuards(AuthGuard, RolesGuard)
-@Roles('ADMIN')
+@Roles('TECHNICIAN')
 export class AdminController {
   constructor(private readonly prisma: PrismaService) {}
 

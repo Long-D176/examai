@@ -8,7 +8,7 @@ test('academic lifecycle through authenticated HTTP and three role screens', asy
   const suffix = Date.now().toString();
   const password = 'Acceptance123!';
   const passwordHash = await hash(password);
-  const admin = await prisma.user.create({ data: { email: `accept-admin-${suffix}@test.local`, displayName: 'Admin nghiệm thu', role: 'ADMIN', passwordHash } });
+  const admin = await prisma.user.create({ data: { email: `accept-admin-${suffix}@test.local`, displayName: 'Admin nghiệm thu', role: 'TECHNICIAN', passwordHash } });
   const lecturer = await prisma.user.create({ data: { email: `accept-lan-${suffix}@test.local`, displayName: 'Cô Lan', role: 'LECTURER', passwordHash } });
   const colleague = await prisma.user.create({ data: { email: `accept-minh-${suffix}@test.local`, displayName: 'Thầy Minh', role: 'LECTURER', passwordHash } });
   const student = await prisma.user.create({ data: { email: `accept-an-${suffix}@test.local`, displayName: 'An', role: 'STUDENT', passwordHash } });
@@ -213,7 +213,7 @@ test('academic lifecycle through authenticated HTTP and three role screens', asy
         await page.screenshot({ path: 'test-results/screenshots/lecturer-import-preview.png', fullPage: true });
       }
       await page.screenshot({ path: `test-results/screenshots/acceptance-${user.role.toLowerCase()}.png`, fullPage: true });
-      if (user.role === 'ADMIN') {
+      if (user.role === 'TECHNICIAN') {
         // Học kỳ là danh mục cố định: không có nút tạo/xóa, chỉ sửa lịch.
         await expect(page.getByRole('button', { name: 'Tạo học kỳ', exact: true })).toHaveCount(0);
         await expect(page.getByRole('button', { name: 'Xóa học kỳ', exact: true })).toHaveCount(0);

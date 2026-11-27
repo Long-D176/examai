@@ -123,7 +123,7 @@ export function ExamReportDetail({ exam, user, setError, onExamUpdated, onPublis
           </Notice>}
           {stats && <StatsView stats={stats} />}
           <div className="report-grid">
-            {(user.role !== 'ADMIN' || currentExam?.creatorId === user.id) && <Panel title="Công bố kết quả">
+            {(user.role !== 'TECHNICIAN' || currentExam?.creatorId === user.id) && <Panel title="Công bố kết quả">
               <div className="permission-list">
                 <label>
                   <input

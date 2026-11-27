@@ -72,6 +72,13 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.names.outputs.prefix }}/web:${{ steps.names.outputs.sha }}
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: apps/owner/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.names.outputs.prefix }}/owner-web:${{ steps.names.outputs.sha }}
   staging:
     # Một máy chủ thì không chạy staging cạnh production (trùng cổng 80/443). Bật bằng biến repo STAGING_ENABLED=true khi có máy staging riêng.
     if: vars.STAGING_ENABLED == 'true'

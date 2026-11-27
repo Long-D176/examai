@@ -20,7 +20,7 @@ export function ExamWizardProgress({ step, onStepChange, scopeLabel = 'Lớp d�
 
 export function Exams({ setError, user }: ErrorProp & { user: User }) {
   const navigate = useNavigate();
-  const basePath = user.role === 'ADMIN' ? '/admin/exams' : '/lecturer/exams';
+  const basePath = user.role === 'TECHNICIAN' ? '/admin/exams' : '/lecturer/exams';
   const [mode, setMode] = useState<'SYNCHRONOUS' | 'ASYNCHRONOUS'>(
     'SYNCHRONOUS',
   );
@@ -78,7 +78,7 @@ export function Exams({ setError, user }: ErrorProp & { user: User }) {
     const sequence = ++refreshSequence.current;
     try {
       const [e, s, semesterData, sectionData] = await Promise.all([
-        user.role === 'ADMIN'
+        user.role === 'TECHNICIAN'
           ? Promise.resolve({ items: [] as Exam[] })
           : api<{ items: Exam[] }>('/exams'),
         api<{ items: Subject[] }>('/subjects'),
@@ -121,7 +121,7 @@ export function Exams({ setError, user }: ErrorProp & { user: User }) {
     e.preventDefault();
     if (createInFlight.current) return;
     if (!validPairs.some((pair) => pair.subjectId === createSubjectId && pair.semesterId === createSemesterId)) {
-      setError('Chọn môn học và học kỳ đã được quản trị viên xác nhận trước khi tạo kỳ thi.');
+      setError('Chọn môn học và học kỳ đã được kỹ thuật viên xác nhận trước khi tạo kỳ thi.');
       return;
     }
     const form = e.currentTarget;
@@ -134,7 +134,7 @@ export function Exams({ setError, user }: ErrorProp & { user: User }) {
         body: JSON.stringify({
           subjectId: createSubjectId,
           semesterId: createSemesterId,
-          type: user.role === 'ADMIN' ? 'CENTRALIZED' : 'CLASS_BASED',
+          type: user.role === 'TECHNICIAN' ? 'CENTRALIZED' : 'CLASS_BASED',
           title: data.title,
           opensAt: new Date(opensAt).toISOString(),
           closesAt: new Date(closesAt).toISOString(),
@@ -168,7 +168,7 @@ export function Exams({ setError, user }: ErrorProp & { user: User }) {
     <>
       {!create && <PageIntro
         title="Kỳ thi"
-        description="Tạo lịch thi, thiết lập đề, giao lớp và công bố. Kỳ thi tập trung được Admin giao cho bạn ra đề cũng nằm ở đây."
+        description="Tạo lịch thi, thiết lập đề, giao lớp và công bố. Kỳ thi tập trung được Kỹ thuật viên giao cho bạn ra đề cũng nằm ở đây."
         action={
           <button className="button primary" onClick={() => { setPrefillApplied(false); setCreate(true); }}>
             <Plus size={18} /> Tạo kỳ thi
@@ -178,8 +178,8 @@ export function Exams({ setError, user }: ErrorProp & { user: User }) {
       {create && (
         <div className="exam-builder-page">
           <button type="button" className="exam-builder-back" onClick={() => { setCreate(false); navigate(basePath); }}><ChevronLeft size={17}/> Kỳ thi</button>
-          <h1>{user.role === 'ADMIN' ? 'Tạo kỳ thi tập trung' : 'Tạo kỳ thi theo lớp học phần'}</h1>
-          <ExamWizardProgress step={1} scopeLabel={user.role === 'ADMIN' ? 'Phạm vi dự thi' : 'Lớp dự thi'} paperLabel={user.role === 'ADMIN' ? 'Giao ra đề' : 'Thiết lập đề'}/>
+          <h1>{user.role === 'TECHNICIAN' ? 'Tạo kỳ thi tập trung' : 'Tạo kỳ thi theo lớp học phần'}</h1>
+          <ExamWizardProgress step={1} scopeLabel={user.role === 'TECHNICIAN' ? 'Phạm vi dự thi' : 'Lớp dự thi'} paperLabel={user.role === 'TECHNICIAN' ? 'Giao ra đề' : 'Thiết lập đề'}/>
           <div className="exam-builder-grid">
         <Panel title="Thông tin kỳ thi">
           <form className="form-grid columns exam-create-form" onSubmit={submit}>
@@ -221,8 +221,8 @@ export function Exams({ setError, user }: ErrorProp & { user: User }) {
                 ))}
               </select>
             </Field>
-            {requestedUnverified ? <Notice tone="info">Lớp học phần này thuộc học kỳ chưa được xác nhận. Vui lòng liên hệ quản trị viên để xác nhận học kỳ trước khi tạo kỳ thi cho lớp.</Notice> : unverifiedSectionCount > 0 ? <Notice tone="info">Có {unverifiedSectionCount} lớp thuộc học kỳ chưa được xác nhận. Quản trị viên cần xác nhận học kỳ trước khi có thể tạo kỳ thi cho các lớp đó.</Notice> : null}
-            {!validPairs.length && !unverifiedSectionCount && !loading && <Notice tone="info">Chưa có lớp học phần thuộc học kỳ đã được quản trị viên xác nhận để tạo kỳ thi.</Notice>}
+            {requestedUnverified ? <Notice tone="info">Lớp học phần này thuộc học kỳ chưa được xác nhận. Vui lòng liên hệ kỹ thuật viên để xác nhận học kỳ trước khi tạo kỳ thi cho lớp.</Notice> : unverifiedSectionCount > 0 ? <Notice tone="info">Có {unverifiedSectionCount} lớp thuộc học kỳ chưa được xác nhận. Kỹ thuật viên cần xác nhận học kỳ trước khi có thể tạo kỳ thi cho các lớp đó.</Notice> : null}
+            {!validPairs.length && !unverifiedSectionCount && !loading && <Notice tone="info">Chưa có lớp học phần thuộc học kỳ đã được kỹ thuật viên xác nhận để tạo kỳ thi.</Notice>}
             <Field label="Học kỳ">
               <select name="semesterId" required value={createSemesterId} onChange={(event) => setCreateSemesterId(event.target.value)}>
                 <option value="">Chọn học kỳ</option>
@@ -313,16 +313,16 @@ export function Exams({ setError, user }: ErrorProp & { user: User }) {
             <div><span>Tên kỳ thi</span><strong>{createTitle.trim() || 'Chưa nhập'}</strong></div>
             <div><span>Môn học</span><strong>{subjects.find((subject) => subject.id === createSubjectId)?.name ?? 'Chưa chọn'}</strong></div>
             <div><span>Học kỳ</span><strong>{semesters.find((semester) => semester.id === createSemesterId)?.name ?? 'Chưa chọn'}</strong></div>
-            <div><span>Loại kỳ thi</span><strong>{user.role === 'ADMIN' ? 'Tập trung' : 'Theo lớp học phần'}</strong></div>
+            <div><span>Loại kỳ thi</span><strong>{user.role === 'TECHNICIAN' ? 'Tập trung' : 'Theo lớp học phần'}</strong></div>
             <div><span>Lịch thi</span><strong>{mode === 'SYNCHRONOUS' ? 'Thi đồng loạt' : 'Thi linh hoạt'}</strong></div>
             <div><span>Thời lượng</span><strong>{duration || '—'} phút</strong></div>
           </div>
-          <p className="exam-builder-summary-note">{user.role === 'ADMIN' ? 'Bước tiếp theo: xác nhận phạm vi dự thi, sau đó giao một giảng viên dạy môn này ra đề và công bố.' : 'Bước tiếp theo: chọn một lớp học phần của môn đã chọn, sau đó thiết lập đề.'}</p>
+          <p className="exam-builder-summary-note">{user.role === 'TECHNICIAN' ? 'Bước tiếp theo: xác nhận phạm vi dự thi, sau đó giao một giảng viên dạy môn này ra đề và công bố.' : 'Bước tiếp theo: chọn một lớp học phần của môn đã chọn, sau đó thiết lập đề.'}</p>
         </Panel></aside>
           </div>
         </div>
       )}
-      {!create && (user.role === 'ADMIN' ? <AdminExamManagement /> : loading ? (
+      {!create && (user.role === 'TECHNICIAN' ? <AdminExamManagement /> : loading ? (
         <TableSkeleton />
       ) : (
         <Panel title={`${statusFilter ? exams.filter((exam) => exam.status === statusFilter).length : exams.length} kỳ thi`}>

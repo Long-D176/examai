@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSessionCheck, SESSION_CHANGED, SESSION_EXPIRED } from './session';
 import type { User } from './types';
 
-const user = { id: 'admin', role: 'ADMIN' } as User;
+const user = { id: 'admin', role: 'TECHNICIAN' } as User;
 afterEach(() => vi.restoreAllMocks());
 
 describe('session checks', () => {

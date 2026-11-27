@@ -8,7 +8,7 @@ async function fixture() {
   if (!new URL(process.env.DATABASE_URL ?? '').pathname.endsWith('_test')) throw new Error('Notification E2E requires an authorized _test database');
   const prisma = new PrismaClient(), suffix = randomUUID(), password = 'NotificationTest123!';
   const passwordHash = await hash(password);
-  const [admin, lecturer, student] = await Promise.all((['ADMIN', 'LECTURER', 'STUDENT'] as const).map((role, i) => prisma.user.create({ data: { email: `bell-${i}-${suffix}@test.local`, displayName: `Thông báo ${i}`, role, passwordHash } })));
+  const [admin, lecturer, student] = await Promise.all((['TECHNICIAN', 'LECTURER', 'STUDENT'] as const).map((role, i) => prisma.user.create({ data: { email: `bell-${i}-${suffix}@test.local`, displayName: `Thông báo ${i}`, role, passwordHash } })));
   const userIds = [admin.id, lecturer.id, student.id];
   const subject = await prisma.subject.create({ data: { code: `BELL-${suffix}`, name: 'Môn chuông thông báo' } });
   const semester = await prisma.semester.create({ data: { code: `BELL-${suffix}`, name: 'Học kỳ chuông', academicYear: '2026-2027', startsAt: new Date('2026-01-01'), endsAt: new Date('2027-01-01'), mappingVerified: true } });

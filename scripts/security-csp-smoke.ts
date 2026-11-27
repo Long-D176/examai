@@ -11,7 +11,7 @@ async function main() {
   const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL ?? (process.platform === 'win32' ? 'chrome' : undefined) });
   const results: object[] = [];
   try {
-    for (const [role, route] of [['LOGIN', '/'], ['ADMIN', '/admin/users'], ['LECTURER', '/lecturer/questions/new'], ['STUDENT', '/student/exams']]) {
+    for (const [role, route] of [['LOGIN', '/'], ['TECHNICIAN', '/admin/users'], ['LECTURER', '/lecturer/questions/new'], ['STUDENT', '/student/exams']]) {
       const page = await browser.newPage();
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));

@@ -19,7 +19,7 @@ Các bước dưới dành cho người vận hành thực hiện sau khi phê d
 5. Bootstrap lần đầu trên host chưa phục vụ thi: `docker compose -p examai-production --env-file /etc/examai/runtime.env
    -f compose.prod.yaml up -d --build --wait`; tools là profile riêng không chạy mặc định. Để tạo admin bằng image tools:
    dùng `docker compose -p examai-production --env-file /etc/examai/runtime.env -f compose.prod.yaml run --rm tools
-   pnpm exec tsx scripts/bootstrap-admin.ts <email-admin>`. Không seed demo ở production. Mật khẩu in một lần ở terminal,
+   pnpm exec tsx scripts/bootstrap-technician.ts <email-admin>`. Không seed demo ở production. Mật khẩu in một lần ở terminal,
    lưu vào password manager, đăng nhập HTTPS và đổi ngay. Kiểm không có tài khoản demo trước admission.
 6. Khởi tạo restic repo/khóa ngoài host; đặt `/etc/examai/backup.env` dạng shell export, quyền 600 và chạy backup lần đầu.
    Bật cron bên dưới và WAL tùy chọn theo [PITR](pitr/README.md); kiểm restore sang host/DB thử riêng. Backup uploads
@@ -58,7 +58,7 @@ Chỉ Caddy mở 80/443. DNS phải trỏ về host để cấp TLS. Chuỗi pro
 TRUST_PROXY=2; Caddy không tin X-Forwarded-For do Internet gửi. Nếu thêm Cloudflare/proxy khác phải rà lại trust
 và IP thật trước khi dùng. Không tự bật AI remote nếu chưa xác nhận quyền dữ liệu. API tự chặn cấu hình thiếu
 Secure/HTTPS/trust/mật khẩu riêng; Swagger tắt. Migrate chạy một lần trước API; không seed demo production.
-Bootstrap admin khi chuẩn bị dữ liệu bằng `pnpm exec tsx scripts/bootstrap-admin.ts email@domain`, với DATABASE_URL
+Bootstrap admin khi chuẩn bị dữ liệu bằng `pnpm exec tsx scripts/bootstrap-technician.ts email@domain`, với DATABASE_URL
 đúng đích. Lệnh tạo mới, không đặt lại tài khoản đã có; mật khẩu chỉ in terminal một lần, không redirect vào log.
 Admin mới phải đổi mật khẩu lần đầu; mọi API nghiệp vụ bị chặn đến khi đổi. Admin tạo/reset/import user cũng bật cờ;
 đổi thành công thu hồi mọi phiên. Seed demo chỉ dùng development hoặc staging có ALLOW_DEMO_SEED=true.

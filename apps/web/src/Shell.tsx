@@ -122,7 +122,7 @@ export function Shell({ user, onLogout, onPasswordChanged }: { user: User; onLog
   const [drawer, setDrawer] = useState(false);
   const [trainingOpen, setTrainingOpen] = useState(true);
   const location = useLocation();
-  const showBell = user.role !== 'ADMIN' && !location.pathname.startsWith('/student/attempts/');
+  const showBell = user.role !== 'TECHNICIAN' && !location.pathname.startsWith('/student/attempts/');
   const contentRef = useReplayAnimation<HTMLElement>(location.pathname, 'route-enter');
   // Thông báo lỗi chung gắn với trang phát sinh lỗi: sang trang khác thì ẩn, không để lỗi cũ treo trên mọi màn hình.
   const [errorState, setErrorState] = useState({ message: '', path: '' });
@@ -131,7 +131,7 @@ export function Shell({ user, onLogout, onPasswordChanged }: { user: User; onLog
   const navigate = useNavigate();
   const nav = user.role === 'LECTURER' ? lecturerNav : user.role === 'STUDENT' ? studentNav : adminNav;
   const root = nav[0][0];
-  const titleNav = user.role === 'ADMIN' ? [...adminNav, ...adminTrainingNav, ...adminWorkspaceNav] : nav;
+  const titleNav = user.role === 'TECHNICIAN' ? [...adminNav, ...adminTrainingNav, ...adminWorkspaceNav] : nav;
   const title =
     titleNav.find(([path]) => location.pathname.startsWith(path))?.[1] ??
     (location.pathname.endsWith('/profile') ? 'Hồ sơ của tôi' : location.pathname.includes('/attempts/') ? 'Làm bài thi' : 'Không gian làm việc');
@@ -144,7 +144,7 @@ export function Shell({ user, onLogout, onPasswordChanged }: { user: User; onLog
     }
   }
   return (
-    <div className={`app-shell${user.role === 'ADMIN' ? ' admin-shell' : ''}${user.role === 'LECTURER' ? ' lecturer-shell' : ''}${user.role === 'STUDENT' ? ' student-shell' : ''}`}>
+    <div className={`app-shell${user.role === 'TECHNICIAN' ? ' admin-shell' : ''}${user.role === 'LECTURER' ? ' lecturer-shell' : ''}${user.role === 'STUDENT' ? ' student-shell' : ''}`}>
       <aside className={drawer ? 'sidebar open' : 'sidebar'}>
         <div className="sidebar-top">
           <Brand light />
@@ -157,7 +157,7 @@ export function Shell({ user, onLogout, onPasswordChanged }: { user: User; onLog
             <X size={20} />
           </button>
         </div>
-        {user.role === 'ADMIN' ? (
+        {user.role === 'TECHNICIAN' ? (
           <nav className="admin-nav has-indicator">
             <NavIndicator path={location.pathname} deps={trainingOpen} />
             <span className="sidebar-kicker">QUẢN TRỊ</span>
@@ -195,7 +195,7 @@ export function Shell({ user, onLogout, onPasswordChanged }: { user: User; onLog
             <strong title={user.displayName}>{user.displayName}</strong>
             <small>{roleLabel(user.role)}</small>
           </div>
-          {user.role !== 'ADMIN' && <NavLink className="sidebar-profile-link" to={`/${user.role.toLowerCase()}/profile?tab=info`} title="Xem hồ sơ của tôi" aria-label="Xem hồ sơ của tôi" onClick={() => setDrawer(false)}><UserRound size={20} /></NavLink>}
+          {user.role !== 'TECHNICIAN' && <NavLink className="sidebar-profile-link" to={`/${user.role.toLowerCase()}/profile?tab=info`} title="Xem hồ sơ của tôi" aria-label="Xem hồ sơ của tôi" onClick={() => setDrawer(false)}><UserRound size={20} /></NavLink>}
         </div>
         <button className="sidebar-logout" onClick={logout}>
           <LogOut size={18} /> Đăng xuất
@@ -205,7 +205,7 @@ export function Shell({ user, onLogout, onPasswordChanged }: { user: User; onLog
         <button className="drawer-scrim" aria-label="Đóng menu" onClick={() => setDrawer(false)} />
       )}
       <section className="app-main">
-        {user.role === 'ADMIN' && <header className="admin-mobile-header">
+        {user.role === 'TECHNICIAN' && <header className="admin-mobile-header">
           <button className="icon-button" onClick={() => setDrawer(true)} aria-label="Mở menu"><Menu size={20} /></button>
           <Brand />
           <ThemeToggle signedIn />
@@ -237,8 +237,8 @@ export function Shell({ user, onLogout, onPasswordChanged }: { user: User; onLog
           <Suspense fallback={<PageLoading />}>
           <Routes>
             <Route path="/" element={<Navigate to={root} replace />} />
-            {user.role !== 'ADMIN' && <Route path="/account/password" element={<Navigate to={`/${user.role.toLowerCase()}/profile?tab=security`} replace />} />}
-            {user.role === 'ADMIN' && (
+            {user.role !== 'TECHNICIAN' && <Route path="/account/password" element={<Navigate to={`/${user.role.toLowerCase()}/profile?tab=security`} replace />} />}
+            {user.role === 'TECHNICIAN' && (
               <>
                 <Route path="/admin/dashboard" element={<AdminDashboard setError={setError} />} />
                 <Route

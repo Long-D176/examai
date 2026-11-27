@@ -143,7 +143,7 @@ export function QuestionBank({ user, setError }: { user: User } & ErrorProp) {
       {rejectTarget && <Modal title="Từ chối câu hỏi" onClose={() => !rejectBusy && setRejectTarget(null)}><form className="form-grid" onSubmit={(event) => { event.preventDefault(); const form = event.currentTarget; const data = new FormData(form); void rejectQuestion(rejectTarget.id, String(data.get('reason') ?? '')); }}><label className="field"><span className="field-label">Lý do từ chối (bắt buộc)</span><textarea name="reason" required minLength={2} autoFocus placeholder="Nêu rõ nội dung cần sửa" /></label><div className="form-actions"><button type="button" className="button secondary" disabled={rejectBusy} onClick={() => setRejectTarget(null)}>Hủy</button><button className="button primary" disabled={rejectBusy}>{rejectBusy ? 'Đang gửi...' : 'Gửi về bản nháp'}</button></div></form></Modal>}
       {!subjects.length && (
         <Notice tone="info">
-          Bạn chưa được phân công môn học. Vui lòng liên hệ quản trị viên để được cấp quyền.
+          Bạn chưa được phân công môn học. Vui lòng liên hệ kỹ thuật viên để được cấp quyền.
         </Notice>
       )}
       <div className="filterbar question-filters">

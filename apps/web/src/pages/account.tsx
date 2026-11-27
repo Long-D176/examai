@@ -134,7 +134,7 @@ export function Profile({ user, onChanged }: { user: User; onChanged: () => void
           </div>
         </div>
         <dl className="profile-facts">{fields.map(([label, value]) => <Fragment key={label}><dt>{label}</dt><dd>{value || 'Chưa cập nhật'}</dd></Fragment>)}</dl>
-        <Notice tone="info">Liên hệ quản trị viên để cập nhật thông tin cá nhân.</Notice>
+        <Notice tone="info">Liên hệ kỹ thuật viên để cập nhật thông tin cá nhân.</Notice>
         <NavLink className="profile-course-link" to={`${baseRoute}/classes`}>{user.role === 'STUDENT' ? 'Xem lớp học phần của tôi' : 'Xem lớp học phần phụ trách'} →</NavLink>
       </Panel>}
       </div>

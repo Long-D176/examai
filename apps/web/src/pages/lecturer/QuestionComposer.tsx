@@ -188,7 +188,7 @@ export function QuestionComposer({ setError }: ErrorProp) {
             ))}
           </div>
         ) : (
-          <Empty icon={BookOpen} title="Bạn chưa được phân công môn học" text="Liên hệ quản trị viên để được cấp quyền soạn câu hỏi cho môn." />
+          <Empty icon={BookOpen} title="Bạn chưa được phân công môn học" text="Liên hệ kỹ thuật viên để được cấp quyền soạn câu hỏi cho môn." />
         )}
       </div>
     );

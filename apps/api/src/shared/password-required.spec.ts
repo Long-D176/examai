@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { AuthGuard } from './auth.guard';
 
 describe('Buộc đổi mật khẩu phía server', () => {
-  const session = { user: { id: 'u', status: 'ACTIVE', mustChangePassword: true } };
+  const session = { audience: 'APP', user: { id: 'u', role: 'STUDENT', status: 'ACTIVE', mustChangePassword: true } };
   const prisma = { session: { findFirst: async () => session } };
   function context(controller: string, handler: string) {
     return { switchToHttp: () => ({ getRequest: () => ({ cookies: { examai_session: 'token' } }) }), getClass: () => ({ name: controller }), getHandler: () => ({ name: handler }) } as never;

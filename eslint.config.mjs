@@ -9,6 +9,15 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
+    files: ['apps/**/*.{ts,tsx,js}', 'packages/**/*.{ts,tsx,js}', 'scripts/*.ts', 'prisma/seed.ts', 'tests/**/*.{ts,tsx,js}'],
+    rules: {
+      'no-restricted-syntax': ['error', {
+        selector: 'Literal[value="ADMIN"]',
+        message: 'The retired role must not return. Use TECHNICIAN for app operations.',
+      }],
+    },
+  },
+  {
     files: ['scripts/render-diagrams.cjs'],
     languageOptions: { sourceType: 'commonjs', globals: { ...globals.node, window: 'readonly' } },
     rules: { '@typescript-eslint/no-require-imports': 'off' },

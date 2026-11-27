@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { hash } from 'argon2';
 import { fixedSemesters } from './fixed-semesters';
+import { encryptSecret } from '../apps/api/src/modules/owner/totp';
 
 if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DEMO_SEED !== 'true') {
   throw new Error('Cấm seed demo trên production; chỉ cho phép khi ALLOW_DEMO_SEED=true');
@@ -9,6 +10,15 @@ const prisma = new PrismaClient();
 
 async function main() {
   const passwordHash = await hash('Demo123!');
+  if (process.env.NODE_ENV !== 'production' && process.env.OWNER_TOTP_KEY) {
+    // Bỏ qua Admin demo khi chưa có OWNER_TOTP_KEY để seed dev vẫn chạy. Synthetic demo enrollment only. Encryption key must be supplied explicitly by the operator.
+    const owner = await prisma.user.upsert({ where: { email: 'owner@examai.local' }, update: {}, create: {
+      email: 'owner@examai.local', displayName: 'Admin Demo', role: 'OWNER', passwordHash,
+    } });
+    await prisma.ownerTotp.upsert({ where: { userId: owner.id }, update: {}, create: {
+      userId: owner.id, secretEnc: encryptSecret('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'),
+    } });
+  }
   const admin = await prisma.user.upsert({
     where: { email: 'admin@examai.local' },
     update: {},
@@ -16,7 +26,7 @@ async function main() {
       email: 'admin@examai.local',
       displayName: 'Quản trị Demo',
       passwordHash,
-      role: 'ADMIN',
+      role: 'TECHNICIAN',
     },
   });
   const lecturer = await prisma.user.upsert({

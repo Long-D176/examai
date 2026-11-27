@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from './types';
 import { SESSION_CHANGED, SESSION_EXPIRED } from './session';
 
-const user = { id: 'admin', role: 'ADMIN' } as User;
+const user = { id: 'admin', role: 'TECHNICIAN' } as User;
 beforeEach(() => {
   vi.resetModules();
   vi.stubGlobal('document', { cookie: '' });

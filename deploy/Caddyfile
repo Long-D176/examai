@@ -2,3 +2,12 @@
   header Strict-Transport-Security "max-age=31536000"
   reverse_proxy web:80
 }
+
+# Site Admin (OWNER). Giới hạn IP chỉ là lớp phụ; TOTP luôn bắt buộc ở API.
+{$OWNER_DOMAIN} {
+  header Strict-Transport-Security "max-age=31536000"
+  header X-Robots-Tag "noindex, nofollow"
+  @blocked not remote_ip {$OWNER_ALLOW_IPS:0.0.0.0/0 ::/0}
+  respond @blocked 403
+  reverse_proxy owner-web:80
+}

@@ -108,7 +108,7 @@ test('X04 đầu vào dị thường trên mọi endpoint và form chính trả 
   const used: Record<string, number> = { admin: 0, lecturer: 0, student: 0 };
   // The default throttle is 120 requests/minute per session; rotate to a fresh session well before that.
   const ctxFor = async (roles: unknown) => {
-    const name = Array.isArray(roles) ? (roles.includes('ADMIN') ? 'admin' : roles.includes('LECTURER') ? 'lecturer' : 'student') : 'admin';
+    const name = Array.isArray(roles) ? (roles.includes('TECHNICIAN') ? 'admin' : roles.includes('LECTURER') ? 'lecturer' : 'student') : 'admin';
     if (++used[name] % 90 === 0) {
       const fresh = await playwrightRequest.newContext({ baseURL: API });
       csrf[name] = (await (await fresh.post(`${prefix}/auth/login`, { data: { email: `${name}@examai.local`, password } })).json()).csrfToken;

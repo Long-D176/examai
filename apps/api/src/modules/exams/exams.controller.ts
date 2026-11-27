@@ -20,7 +20,7 @@ import { planAutoFill, selectRandomQuestions } from './question-selection';
 @ApiTags('exams')
 @Controller('exams')
 @UseGuards(AuthGuard, RolesGuard)
-@Roles('ADMIN', 'LECTURER')
+@Roles('TECHNICIAN', 'LECTURER')
 export class ExamsController {
   constructor(private readonly prisma: PrismaService, private readonly exams: ExamsService, private readonly questionsService: QuestionsService) {}
 
@@ -35,7 +35,7 @@ export class ExamsController {
   }
 
   /** Giảng viên có thể nhận giao ra đề kỳ thi tập trung: đang hoạt động và dạy lớp học phần của đúng môn, học kỳ. */
-  @Get(':id/author-options') @Roles('ADMIN')
+  @Get(':id/author-options') @Roles('TECHNICIAN')
   async authorOptions(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     const exam = await this.exams.owned(id, user.id);
     ExamsService.assertOrganizer(exam, user);
@@ -51,7 +51,7 @@ export class ExamsController {
   }
 
   /** Admin giao (hoặc gỡ) giảng viên ra đề cho kỳ thi tập trung còn nháp. Đề đã soạn được giữ để người mới tiếp tục. */
-  @Put(':id/author') @Roles('ADMIN') @UseGuards(CsrfGuard)
+  @Put(':id/author') @Roles('TECHNICIAN') @UseGuards(CsrfGuard)
   async setAuthor(@Param('id') id: string, @Body() dto: SetAuthorDto, @CurrentUser() user: AuthUser) {
     const exam = await this.exams.assertDraft(id, user.id);
     ExamsService.assertOrganizer(exam, user);
@@ -72,7 +72,7 @@ export class ExamsController {
     return this.exams.lifecycle(id, user, dto.action, dto.reason);
   }
 
-  @Delete(':id') @Roles('ADMIN') @UseGuards(CsrfGuard)
+  @Delete(':id') @Roles('TECHNICIAN') @UseGuards(CsrfGuard)
   remove(@Param('id') id: string, @Body() dto: DeleteExamDto, @CurrentUser() user: AuthUser) {
     return this.exams.lifecycle(id, user, 'DELETE', dto.reason, dto.confirmation);
   }
@@ -290,7 +290,7 @@ export class ExamsController {
   }
 
   private async assertTypePermission(user: AuthUser, type: CreateExamDto['type'], subjectId: string, semesterId: string) {
-    if (type === 'CENTRALIZED' && user.role !== 'ADMIN') throw new ForbiddenException('Chỉ Admin được tạo kỳ thi tập trung');
+    if (type === 'CENTRALIZED' && user.role !== 'TECHNICIAN') throw new ForbiddenException('Chỉ Admin được tạo kỳ thi tập trung');
     if (type === 'CLASS_BASED' && user.role !== 'LECTURER') throw new ForbiddenException('Kỳ thi theo lớp học phần do giảng viên phụ trách tạo');
     if (user.role === 'LECTURER' && !(await this.prisma.courseSection.findFirst({ where: { lecturerId: user.id, subjectId, semesterId } }))) throw new ForbiddenException('Bạn không phụ trách lớp học phần phù hợp trong học kỳ này');
   }
@@ -303,7 +303,7 @@ export class ExamsController {
     return exam;
   }
 
-  private async ensureSubjectAccess(user: AuthUser, subjectId: string) { return user.role === 'ADMIN' ? this.questionsService.ensureSubject(subjectId) : this.questionsService.ensureSubjectAccess(user.id, subjectId); }
+  private async ensureSubjectAccess(user: AuthUser, subjectId: string) { return user.role === 'TECHNICIAN' ? this.questionsService.ensureSubject(subjectId) : this.questionsService.ensureSubjectAccess(user.id, subjectId); }
   private async mutateDraft<T>(examId: string, userId: string, action: (tx: Prisma.TransactionClient) => Promise<T>) {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${examId}))`;

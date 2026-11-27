@@ -60,6 +60,11 @@ describe('initialPassword', () => {
 });
 
 describe('vai trò khi nhập', () => {
+  it.each(['Admin', 'Kỹ thuật viên', 'TECHNICIAN', 'OWNER'])('skips privileged input %s', (role) => {
+    const [row] = normalizeStudentRows([{ rowNumber: 2, studentCode: '', displayName: 'Test User', email: 'test@example.local', classCode: '', role }]);
+    expect(row.skip).toBe(true);
+    expect(row.issues).toEqual([]);
+  });
   it('reads the role column from an exported user list and skips admins', () => {
     const extracted = extractStudentRows([
       ['STT', 'Mã SV', 'Họ và tên', 'Email', 'Vai trò', 'Lớp HC', 'Trạng thái'],
@@ -70,7 +75,7 @@ describe('vai trò khi nhập', () => {
     ]);
     const rows = normalizeStudentRows(extracted.rows);
     expect(rows.map((r) => [r.role, r.skip, r.issues.map((i) => i.field)])).toEqual([
-      ['ADMIN', true, []],
+      ['TECHNICIAN', true, []],
       ['LECTURER', false, []],
       ['STUDENT', false, []],
       [null, false, ['role']],
@@ -93,7 +98,7 @@ describe('vai trò khi nhập', () => {
     expect(normalizeStudentRows([{ ...base, role: 'STUDENT' }], { emailDomain: 'x.vn' })[0].email).toBe('sv9@x.vn');
   });
 
-  it.each([['Sinh viên', 'STUDENT'], ['GV', 'LECTURER'], ['lecturer', 'LECTURER'], ['Admin', 'ADMIN'], ['', ''], ['Khác', undefined]])('parseRole(%s) = %s', (value, expected) => {
+  it.each([['Sinh viên', 'STUDENT'], ['GV', 'LECTURER'], ['lecturer', 'LECTURER'], ['Admin', 'TECHNICIAN'], ['', ''], ['Khác', undefined]])('parseRole(%s) = %s', (value, expected) => {
     expect(parseRole(value)).toBe(expected);
   });
 });

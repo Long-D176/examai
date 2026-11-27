@@ -35,7 +35,7 @@ async function exam(future = false, centralized = false) {
 describe('notifications on isolated PostgreSQL', () => {
   beforeAll(async () => {
     if (!new URL(process.env.DATABASE_URL ?? '').pathname.endsWith('_test')) throw new Error('Chỉ dùng database có tên kết thúc _test');
-    [admin, lecturer, reviewer, student, other] = await Promise.all((['ADMIN', 'LECTURER', 'LECTURER', 'STUDENT', 'STUDENT'] as const).map(async (role, index) => {
+    [admin, lecturer, reviewer, student, other] = await Promise.all((['TECHNICIAN', 'LECTURER', 'LECTURER', 'STUDENT', 'STUDENT'] as const).map(async (role, index) => {
       const user = await prisma.user.create({ data: { email: `notices-${index}-${suffix}@test.local`, displayName: `Notice ${index}`, passwordHash: 'test', role, canReviewQuestions: index === 2 } }); userIds.push(user.id); return user;
     }));
     subjectId = (await prisma.subject.create({ data: { code: `NOTICE-${suffix}`, name: 'Môn thông báo' } })).id;

@@ -24,7 +24,7 @@ test('admin: pagination, restricted exams, safe password reset and audit', async
   const prisma = new PrismaClient();
   let id = '';
   try {
-    if ((await prisma.user.count({ where: { role: 'ADMIN', status: 'ACTIVE' } })) === 1) {
+    if ((await prisma.user.count({ where: { role: 'TECHNICIAN', status: 'ACTIVE' } })) === 1) {
       const denied = await request.patch(`/api/v1/users/${auth.user.id}`, {
         headers,
         data: { status: 'LOCKED' },
@@ -82,7 +82,7 @@ test('admin: subject topics are stored independently of question authoring', asy
   try {
     const created = await request.post('/api/v1/subjects', {
       headers,
-      data: { code: `ADMIN-${Date.now()}`, name: 'Admin topics fixture' },
+      data: { code: `TECHNICIAN-${Date.now()}`, name: 'Admin topics fixture' },
     });
     expect(created.ok()).toBeTruthy();
     id = (await created.json()).id;

@@ -36,7 +36,7 @@ export class QuestionsController {
   ) {}
 
   @Get()
-  @Roles('ADMIN', 'LECTURER')
+  @Roles('TECHNICIAN', 'LECTURER')
   async list(
     @CurrentUser() user: AuthUser,
     @Query('status') status?: 'DRAFT' | 'PENDING' | 'APPROVED' | 'ARCHIVED',
@@ -49,21 +49,21 @@ export class QuestionsController {
     @Query('sort') sort?: string,
     @Query('quality') quality?: string,
   ) {
-    const exam = user.role === 'ADMIN' && examId
+    const exam = user.role === 'TECHNICIAN' && examId
       ? await this.prisma.exam.findFirst({ where: { id: examId, creatorId: user.id, type: 'CENTRALIZED' } })
       : null;
-    if (user.role === 'ADMIN' && !exam) throw new ForbiddenException('Chọn kỳ thi tập trung do bạn tổ chức để xem câu hỏi');
+    if (user.role === 'TECHNICIAN' && !exam) throw new ForbiddenException('Chọn kỳ thi tập trung do bạn tổ chức để xem câu hỏi');
     const page = pageQuery === undefined ? 1 : Number(pageQuery);
     const limit = limitQuery === undefined ? 100 : Number(limitQuery);
     if (!Number.isInteger(page) || page < 1) throw new BadRequestException('page phải là số nguyên từ 1 trở lên');
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new BadRequestException('limit phải là số nguyên từ 1 đến 100');
     if (status && !['DRAFT', 'PENDING', 'APPROVED', 'ARCHIVED'].includes(status)) throw new BadRequestException('Trạng thái câu hỏi không hợp lệ');
-    if (user.role === 'ADMIN' && status && status !== 'APPROVED') throw new BadRequestException('Chỉ hiển thị câu đã duyệt trong đề tập trung');
+    if (user.role === 'TECHNICIAN' && status && status !== 'APPROVED') throw new BadRequestException('Chỉ hiển thị câu đã duyệt trong đề tập trung');
     if (sort && !['recent', 'oldest', 'subject'].includes(sort)) throw new BadRequestException('Thứ tự sắp xếp không hợp lệ');
     if (quality && !['issues', 'errors', ...QUALITY_CODES].includes(quality as never)) throw new BadRequestException('Bộ lọc chất lượng không hợp lệ');
     if (search && search.length > 200) throw new BadRequestException('Từ khóa tìm kiếm tối đa 200 ký tự');
     if (difficulty && !Object.values(Difficulty).includes(difficulty as Difficulty)) throw new ConflictException('Độ khó không hợp lệ');
-    const where: Prisma.QuestionWhereInput = user.role === 'ADMIN'
+    const where: Prisma.QuestionWhereInput = user.role === 'TECHNICIAN'
       ? { status: 'APPROVED', subjectId: exam!.subjectId, ...(difficulty ? { difficulty: difficulty as Difficulty } : {}), ...(search?.trim() ? { content: { contains: search.trim(), mode: 'insensitive' } } : {}) }
       : {
                 subject: { lecturerAssignments: { some: { lecturerId: user.id } } },
@@ -77,7 +77,7 @@ export class QuestionsController {
                 ...(difficulty ? { difficulty: difficulty as Difficulty } : {}),
                 ...(search?.trim() ? { content: { contains: search.trim(), mode: 'insensitive' } } : {}),
               };
-    const summaryScope: Prisma.QuestionWhereInput = user.role === 'ADMIN' ? where : {
+    const summaryScope: Prisma.QuestionWhereInput = user.role === 'TECHNICIAN' ? where : {
       subject: { lecturerAssignments: { some: { lecturerId: user.id } } },
       OR: [{ ownerId: user.id }, { status: 'APPROVED' }, ...(user.canReviewQuestions ? [{ status: 'PENDING' as const }] : [])],
     };

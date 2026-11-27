@@ -4,7 +4,7 @@ import type { AuthUser } from '../../shared/auth.types';
 import { ExamsService } from './exams.service';
 
 const user = (id: string, role: AuthUser['role']): AuthUser => ({ id, role, email: `${id}@example.com`, displayName: id, canReviewQuestions: false });
-const admin = user('admin-1', 'ADMIN');
+const admin = user('admin-1', 'TECHNICIAN');
 const author = user('lecturer-author', 'LECTURER');
 const other = user('lecturer-other', 'LECTURER');
 

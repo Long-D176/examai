@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BarChart3 } from 'lucide-react';
 import { api } from '../../api';
@@ -12,7 +12,7 @@ import { ReportsOverview } from './ReportsOverview';
 import { matchesReport, reportDefaults } from './report-filters';
 
 export function Reports({ user, setError }: ErrorProp & { user: User }) {
-  const admin = user.role === 'ADMIN';
+  const admin = user.role === 'TECHNICIAN';
   const [availableExams, setAvailableExams] = useState<Exam[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);

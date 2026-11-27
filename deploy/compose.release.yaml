@@ -7,3 +7,5 @@ services:
     image: ${IMAGE_PREFIX:?Cần IMAGE_PREFIX}/worker:${IMAGE_TAG:?Cần IMAGE_TAG}
   web:
     image: ${IMAGE_PREFIX:?Cần IMAGE_PREFIX}/web:${IMAGE_TAG:?Cần IMAGE_TAG}
+  owner-web:
+    image: ${IMAGE_PREFIX:?Cần IMAGE_PREFIX}/owner-web:${IMAGE_TAG:?Cần IMAGE_TAG}

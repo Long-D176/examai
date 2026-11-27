@@ -67,6 +67,8 @@ docs/HISTORICAL_EXAM_QUALITY.md
 scripts/codex-audit/*.md
 scripts/codex-nightly/*.md
 scripts/codex-qa100/**/*.md
+# Brief và log Codex của đợt tách vai trò: chỉ giữ ở máy phát triển.
+scripts/codex-role-split/
 # Bản chụp skill bên thứ ba, README ghi "không phân phối lại".
 docs/design-refs/
 # Ảnh chụp, bằng chứng test và file sinh ra khi chạy công cụ: chỉ giữ ở máy. Fixture test nằm ở tests/fixtures/.

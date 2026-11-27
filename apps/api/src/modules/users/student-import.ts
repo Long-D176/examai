@@ -18,13 +18,13 @@ const ALIASES: [StudentField, string[]][] = [
   ['role', ['vai tro', 'role', 'chuc vu', 'loai tai khoan', 'doi tuong']],
 ];
 
-/** Giá trị ô Vai trò → vai trò. ADMIN được nhận ra để bỏ qua (không nhập tài khoản quản trị qua tệp); undefined = không hiểu. */
-export function parseRole(value: string): ImportRole | 'ADMIN' | '' | undefined {
+/** Giá trị ô Vai trò → vai trò. TECHNICIAN được nhận ra để bỏ qua (không nhập tài khoản quản trị qua tệp); undefined = không hiểu. */
+export function parseRole(value: string): ImportRole | 'TECHNICIAN' | '' | undefined {
   const key = fold(value);
   if (!key) return '';
   if (['sinh vien', 'student', 'sv', 'hoc sinh', 'thi sinh', 'hoc vien'].includes(key)) return 'STUDENT';
   if (['giang vien', 'lecturer', 'teacher', 'gv', 'giao vien', 'can bo giang day'].includes(key)) return 'LECTURER';
-  if (['quan tri vien', 'quan tri', 'admin', 'administrator', 'qtv'].includes(key)) return 'ADMIN';
+  if (['ky thuat vien', 'technician', 'owner', 'quan tri vien', 'quan tri', 'admin', 'administrator', 'qtv'].includes(key)) return 'TECHNICIAN';
   return undefined;
 }
 
@@ -104,17 +104,17 @@ export function normalizeStudentRows(rows: StudentRow[], options: { emailDomain?
   return rows.map((input) => {
     const issues: RowIssue[] = [];
     const parsedRole = parseRole(input.role ?? '');
-    const role: ImportRole | 'ADMIN' | null = parsedRole === '' || parsedRole === undefined ? null : parsedRole;
+    const role: ImportRole | 'TECHNICIAN' | null = parsedRole === '' || parsedRole === undefined ? null : parsedRole;
     if (parsedRole === undefined) issues.push({ field: 'role', message: `Vai trò "${input.role}" không hợp lệ — chọn Sinh viên hoặc Giảng viên` });
     else if (parsedRole === '') issues.push({ field: 'role', message: MISSING_ROLE });
     const isStudent = role === 'STUDENT';
     // Chưa có vai trò: giữ mã SV/lớp để khi Admin chọn "Sinh viên" thì dùng được ngay.
-    const studentCode = role === 'LECTURER' || role === 'ADMIN' ? '' : input.studentCode.replace(/\s+/g, '').toUpperCase();
+    const studentCode = role === 'LECTURER' || role === 'TECHNICIAN' ? '' : input.studentCode.replace(/\s+/g, '').toUpperCase();
     const displayName = input.displayName.replace(/\s+/g, ' ').trim().normalize('NFC');
     let email = input.email.trim().toLowerCase();
     if (!email && isStudent && studentCode && domain) email = `${studentCode.toLowerCase()}@${domain}`;
-    const classCode = role === 'LECTURER' || role === 'ADMIN' ? '' : input.classCode.replace(/\s+/g, '').toUpperCase();
-    if (role === 'ADMIN') return { rowNumber: input.rowNumber, studentCode, displayName, email, classCode, role, skip: true, issues: [] as RowIssue[] };
+    const classCode = role === 'LECTURER' || role === 'TECHNICIAN' ? '' : input.classCode.replace(/\s+/g, '').toUpperCase();
+    if (role === 'TECHNICIAN') return { rowNumber: input.rowNumber, studentCode, displayName, email, classCode, role, skip: true, issues: [] as RowIssue[] };
     if (isStudent && !studentCode) issues.push({ field: 'studentCode', message: 'Thiếu mã sinh viên' });
     else if (isStudent && !CODE.test(studentCode)) issues.push({ field: 'studentCode', message: 'Mã sinh viên chỉ gồm chữ, số, dấu chấm, gạch (2–50 ký tự)' });
     if (displayName.length < 2) issues.push({ field: 'displayName', message: 'Thiếu họ tên' });

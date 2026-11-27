@@ -3,7 +3,7 @@ import { CircleAlert, FileClock, RefreshCw, X } from 'lucide-react';
 import { api } from './api';
 import { useExitTransition } from './hooks';
 
-export type Role = 'ADMIN' | 'LECTURER' | 'STUDENT';
+export type Role = 'TECHNICIAN' | 'LECTURER' | 'STUDENT';
 export type User = {
   id: string;
   email: string;
@@ -45,7 +45,7 @@ export type AdministrativeClass = { id: string; code: string; name: string; _cou
 export type ErrorProp = { setError: (value: string) => void };
 export type Pagination = { page: number; pageSize: number; total: number; totalPages: number };
 export const roleLabels: Record<Role, string> = {
-  ADMIN: 'Admin',
+  TECHNICIAN: 'Kỹ thuật viên',
   LECTURER: 'Giảng viên',
   STUDENT: 'Thí sinh',
 };

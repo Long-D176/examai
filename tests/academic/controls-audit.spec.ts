@@ -7,7 +7,7 @@ test('admin labels describe their actions and audit events', async ({ page }) =>
   const stamp = Date.now().toString();
   const password = 'Fixture123!';
   try {
-    const admin = await prisma.user.create({ data: { email: `controls-${stamp}@test.local`, displayName: 'Admin kiểm thử', role: 'ADMIN', passwordHash: await hash(password) } });
+    const admin = await prisma.user.create({ data: { email: `controls-${stamp}@test.local`, displayName: 'Admin kiểm thử', role: 'TECHNICIAN', passwordHash: await hash(password) } });
     const semester = await prisma.semester.create({ data: { code: `CTRL-${stamp}`, name: `Học kỳ ${stamp}`, academicYear: '2026-2027', startsAt: new Date('2026-08-01'), endsAt: new Date('2026-12-31') } });
     const subject = await prisma.subject.create({ data: { code: `CTRL-${stamp}`, name: 'Môn kiểm thử' } });
     const exam = await prisma.exam.create({ data: { creatorId: admin.id, subjectId: subject.id, semesterId: semester.id, type: 'CENTRALIZED', title: `Kỳ thi ${stamp}`, opensAt: new Date(), closesAt: new Date(Date.now() + 3600000), durationSeconds: 3600 } });

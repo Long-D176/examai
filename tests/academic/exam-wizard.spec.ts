@@ -95,7 +95,7 @@ test('admin creates a centralized exam, assigns a lecturer who builds and publis
   const suffix = Date.now().toString();
   const password = 'WizardAdmin123!';
   const passwordHash = await hash(password);
-  const admin = await prisma.user.create({ data: { email: `wizard-admin-${suffix}@test.local`, displayName: 'Admin kiểm thử', role: 'ADMIN', passwordHash } });
+  const admin = await prisma.user.create({ data: { email: `wizard-admin-${suffix}@test.local`, displayName: 'Admin kiểm thử', role: 'TECHNICIAN', passwordHash } });
   const lecturer = await prisma.user.create({ data: { email: `wizard-owner-${suffix}@test.local`, displayName: 'Giảng viên lớp', role: 'LECTURER', passwordHash } });
   const outsider = await prisma.user.create({ data: { email: `wizard-outsider-${suffix}@test.local`, displayName: 'Giảng viên ngoài môn', role: 'LECTURER', passwordHash } });
   const student = await prisma.user.create({ data: { email: `wizard-candidate-${suffix}@test.local`, displayName: 'Thí sinh tập trung', role: 'STUDENT', passwordHash } });

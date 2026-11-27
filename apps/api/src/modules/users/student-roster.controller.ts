@@ -58,7 +58,7 @@ class CommitImportDto {
 }
 class ExportUsersQueryDto {
   @IsIn(['pdf', 'docx', 'csv', 'xlsx']) format!: 'pdf' | 'docx' | 'csv' | 'xlsx';
-  @IsOptional() @IsIn(['', 'ADMIN', 'LECTURER', 'STUDENT']) role?: string;
+  @IsOptional() @IsIn(['', 'TECHNICIAN', 'LECTURER', 'STUDENT']) role?: string;
   @IsOptional() @IsIn(['', 'ACTIVE', 'LOCKED']) status?: string;
   @IsOptional() @IsString() @MaxLength(100) search?: string;
   @IsOptional() @IsString() classId?: string;
@@ -67,9 +67,9 @@ class TemplateQueryDto {
   @IsIn(['csv', 'xlsx']) format!: 'csv' | 'xlsx';
 }
 
-type CheckedRow = { rowNumber: number; studentCode: string; displayName: string; email: string; classCode: string; role: ImportRole | 'ADMIN' | null; skip?: boolean; action: 'CREATE' | 'EXISTING' | 'SKIP' | 'ERROR'; issues: RowIssue[]; note?: string; userId?: string; alreadyEnrolled?: boolean; administrativeClassId?: string | null };
+type CheckedRow = { rowNumber: number; studentCode: string; displayName: string; email: string; classCode: string; role: ImportRole | 'TECHNICIAN' | null; skip?: boolean; action: 'CREATE' | 'EXISTING' | 'SKIP' | 'ERROR'; issues: RowIssue[]; note?: string; userId?: string; alreadyEnrolled?: boolean; administrativeClassId?: string | null };
 
-const ROLE_LABEL: Record<string, string> = { ADMIN: 'Quản trị viên', LECTURER: 'Giảng viên', STUDENT: 'Sinh viên' };
+const ROLE_LABEL: Record<string, string> = { TECHNICIAN: 'Quản trị viên', LECTURER: 'Giảng viên', STUDENT: 'Sinh viên' };
 
 /**
  * Nhập danh sách sinh viên và giảng viên (sinh viên có hồ sơ + tùy chọn xếp vào một lớp học phần; giảng viên chỉ tạo tài khoản,
@@ -79,7 +79,7 @@ const ROLE_LABEL: Record<string, string> = { ADMIN: 'Quản trị viên', LECTUR
 @ApiTags('users')
 @Controller()
 @UseGuards(AuthGuard, RolesGuard)
-@Roles('ADMIN')
+@Roles('TECHNICIAN')
 export class StudentRosterController {
   constructor(private readonly prisma: PrismaService) {}
 
@@ -176,7 +176,7 @@ export class StudentRosterController {
     const search = query.search?.trim();
     const where: Prisma.UserWhereInput = {
       ...(search ? { OR: [{ displayName: { contains: search, mode: 'insensitive' } }, { email: { contains: search, mode: 'insensitive' } }, { studentProfile: { is: { studentCode: { contains: search, mode: 'insensitive' } } } }] } : {}),
-      ...(query.role ? { role: query.role as 'ADMIN' | 'LECTURER' | 'STUDENT' } : {}),
+      role: query.role ? query.role as 'TECHNICIAN' | 'LECTURER' | 'STUDENT' : { not: 'OWNER' },
       ...(query.status ? { status: query.status as 'ACTIVE' | 'LOCKED' } : {}),
       ...(query.classId ? { OR: [{ enrollments: { some: { sectionId: query.classId, status: 'ENROLLED' } } }, { lecturedCourseSections: { some: { id: query.classId } } }] } : {}),
     };
@@ -215,7 +215,7 @@ export class StudentRosterController {
     return rows.map((row) => {
       const existing = row.email ? userByEmail.get(row.email) : undefined;
       // Tài khoản quản trị không bao giờ nhập/sửa qua tệp: dòng vai trò Quản trị viên hoặc email của một Admin đều bỏ qua.
-      if (row.skip || existing?.role === 'ADMIN') return { ...row, issues: [], administrativeClassId: null, action: 'SKIP' as const, note: 'Quản trị viên — không nhập qua tệp', userId: existing?.id };
+      if (row.skip || existing?.role === 'TECHNICIAN' || existing?.role === 'OWNER') return { ...row, issues: [], administrativeClassId: null, action: 'SKIP' as const, note: 'Tài khoản quản trị — không nhập qua tệp' };
       const issues = [...row.issues];
       const isStudent = row.role === 'STUDENT';
       const codeOwner = row.studentCode ? emailByCode.get(row.studentCode) : undefined;

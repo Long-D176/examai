@@ -33,12 +33,22 @@ previous=$(cat "$state" 2>/dev/null || true)
 exec 9>"/var/lib/examai/$DEPLOY_ENVIRONMENT-deploy.lock"
 flock -n 9 || { echo 'Có lượt deploy đang chạy' >&2; exit 1; }
 changed=false
+schema_changed=false
+migration_count() {
+  "${compose[@]}" exec -T db psql -U examai -d "$database" -tAc 'SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL' | tr -d '[:space:]'
+}
 rollback() {
   local code=$?
   trap - ERR
-  if [[ "$changed" = true && -n "$previous" ]]; then
+  if [[ "$changed" = true && -n "$previous" && "$schema_changed" = true ]]; then
+    # Migration mới đã chạy: image cũ có thể không đọc được schema mới (vd đổi tên enum ADMIN → TECHNICIAN).
+    # Không tự quay image; giữ bản mới để chẩn đoán và khôi phục DB thủ công bằng backup vừa tạo (deploy/restore.sh).
+    echo 'Migration mới đã áp dụng: KHÔNG tự rollback image vì image cũ có thể không tương thích schema. Xem docs/ROLE_SPLIT_RUNBOOK.md mục rollback.' >&2
+  elif [[ "$changed" = true && -n "$previous" ]]; then
     export IMAGE_TAG=$previous
     "${compose[@]}" up -d --no-build --no-deps api worker web
+    # Bản trước có thể chưa có site Admin: thiếu image owner-web thì dừng site Admin thay vì chạy lệch phiên bản.
+    "${compose[@]}" up -d --no-build --no-deps owner-web || "${compose[@]}" stop owner-web || true
     curl --fail --silent --show-error "$SMOKE_ORIGIN/api/v1/health/ready" >/dev/null || echo 'Rollback chưa healthy; cần xử lý sự cố' >&2
   fi
   echo 'Deploy thất bại; giữ log, không tự khôi phục DB hoặc xóa volume' >&2
@@ -47,10 +57,14 @@ rollback() {
 trap rollback ERR
 # Lần đầu chưa có dữ liệu phải bootstrap thủ công theo README; pipeline không bỏ qua backup.
 bash deploy/backup.sh
-"${compose[@]}" pull api worker web migrate
+"${compose[@]}" pull api worker web owner-web migrate
+before_migrations=$(migration_count)
 changed=true
+# Coi như schema đã đổi ngay khi bắt đầu migrate: migrate lỗi giữa chừng cũng không được tự quay image.
+schema_changed=true
 "${compose[@]}" run --rm --no-deps migrate
-"${compose[@]}" up -d --no-build --wait api worker web caddy
+[[ "$(migration_count)" != "$before_migrations" ]] || schema_changed=false
+"${compose[@]}" up -d --no-build --wait api worker web owner-web caddy
 curl --retry 5 --retry-delay 3 --retry-connrefused --fail --silent --show-error "$SMOKE_ORIGIN/api/v1/health/ready" >/dev/null
 reply=$(mktemp)
 trap 'rm -f -- "$reply"' EXIT

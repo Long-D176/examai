@@ -20,7 +20,7 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
   const { examId = '' } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const basePath = user.role === 'ADMIN' ? '/admin/exams' : '/lecturer/exams';
+  const basePath = user.role === 'TECHNICIAN' ? '/admin/exams' : '/lecturer/exams';
   const [exam, setExam] = useState<Exam | null>(null);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [classes, setClasses] = useState<ClassRoom[]>([]);
@@ -80,8 +80,8 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
       const [subjectData, classData, questionData] = await Promise.all([
         api<{ items: Subject[] }>('/subjects'),
         api<{ items: ClassRoom[] }>('/classes'),
-        // Admin không soạn đề nên không tải ngân hàng câu hỏi.
-        user.role === 'ADMIN' ? Promise.resolve({ items: [] as Question[], pagination: undefined }) : api<{ items: Question[]; pagination?: typeof questionPagination }>(`/questions?limit=25&page=${questionPage}&status=APPROVED&subjectId=${detail.subjectId}&search=${encodeURIComponent(questionSearch)}&difficulty=${questionDifficulty}`),
+        // Kỹ thuật viên không soạn đề nên không tải ngân hàng câu hỏi.
+        user.role === 'TECHNICIAN' ? Promise.resolve({ items: [] as Question[], pagination: undefined }) : api<{ items: Question[]; pagination?: typeof questionPagination }>(`/questions?limit=25&page=${questionPage}&status=APPROVED&subjectId=${detail.subjectId}&search=${encodeURIComponent(questionSearch)}&difficulty=${questionDifficulty}`),
       ]);
       if (sequence !== refreshSequence.current) return;
       setExam(detail);
@@ -104,7 +104,7 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
       }
       if (!dirtyRef.current.assignments) setAssignedClasses((detail.scopes ?? []).map((item) => item.sectionId));
       setAuthorDraft(detail.authorId ?? '');
-      if (user.role === 'ADMIN' && detail.type === 'CENTRALIZED' && detail.status === 'DRAFT') {
+      if (user.role === 'TECHNICIAN' && detail.type === 'CENTRALIZED' && detail.status === 'DRAFT') {
         try { const options = await api<{ items: { id: string; displayName: string; email: string; sections: string[] }[] }>(`/exams/${examId}/author-options`); if (sequence === refreshSequence.current) setAuthorOptions(options.items); }
         catch (error) { if (sequence === refreshSequence.current) { setAuthorOptions(null); setError(`Không tải được danh sách giảng viên: ${(error as Error).message}`); } }
       }
@@ -140,7 +140,7 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
     return () => { cancelled = true; };
   }, [step, exam, user, dirty.info, dirty.rules, dirty.questions, dirty.assignments, examId, previewRevision, setError]);
   useEffect(() => {
-    if (!exam?.subjectId || user.role === 'ADMIN') return;
+    if (!exam?.subjectId || user.role === 'TECHNICIAN') return;
     let cancelled = false;
     const base = `subjectId=${exam.subjectId}`;
     void Promise.all(['EASY', 'MEDIUM', 'HARD'].map((difficulty) => api<{ pagination: { total: number } }>(`/questions?${base}&status=APPROVED&difficulty=${difficulty}&limit=1`)))
@@ -284,7 +284,7 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
   // Người tạo sửa thông tin/phạm vi; người soạn đề (GV tạo kỳ thi theo lớp hoặc GV được giao kỳ thi tập trung) soạn đề và công bố.
   const isOrganizer = exam.creatorId === user.id;
   const canEditPaper = canEditPaperFor(exam, user);
-  const organizerAdmin = user.role === 'ADMIN';
+  const organizerAdmin = user.role === 'TECHNICIAN';
   const centralizedSections = scopePreview?.sections ?? [];
   const matrixQuestionCount = rules.reduce((sum, rule) => sum + Number(rule.count || 0), 0);
   const matrixWeightedPoints = rules.reduce((sum, rule) => sum + Number(rule.count || 0) * Number(rule.weight || 0), 0);
@@ -295,13 +295,13 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
       <button type="button" className="exam-builder-back" onClick={() => { if (Object.values(dirtyRef.current).some(Boolean)) { setError('Hãy lưu các thay đổi trước khi rời kỳ thi.'); return; } navigate(basePath); }}><ChevronLeft size={17}/> Kỳ thi</button>
       <div className="exam-builder-title"><h1>{locked ? exam.title : exam.type === 'CENTRALIZED' ? (isOrganizer ? 'Tạo kỳ thi tập trung' : 'Ra đề kỳ thi tập trung') : 'Tạo kỳ thi theo lớp học phần'}</h1>{!locked && isOrganizer && <DeleteDraftExamButton exam={exam} onDeleted={() => { dirtyRef.current = { info: false, rules: false, questions: false, assignments: false }; navigate(basePath); }} />}</div>
       {!locked && <ExamWizardProgress step={step} onStepChange={goStep} scopeLabel={exam.type === 'CENTRALIZED' ? 'Phạm vi dự thi' : 'Lớp dự thi'} paperLabel={organizerAdmin ? 'Giao ra đề' : 'Thiết lập đề'}/>}
-      {!locked && exam.type === 'CENTRALIZED' && !isOrganizer && <Notice tone="info">Quản trị viên {exam.creator?.displayName ?? ''} giao bạn ra đề kỳ thi tập trung này. Thông tin và phạm vi dự thi do Admin quản lý; bạn thiết lập đề và công bố.</Notice>}
+      {!locked && exam.type === 'CENTRALIZED' && !isOrganizer && <Notice tone="info">Kỹ thuật viên {exam.creator?.displayName ?? ''} giao bạn ra đề kỳ thi tập trung này. Thông tin và phạm vi dự thi do Kỹ thuật viên quản lý; bạn thiết lập đề và công bố.</Notice>}
       {notice && (
         <Notice tone="success" onClose={() => setNotice('')}>
           {notice}
         </Notice>
       )}
-      {locked && <ExamLifecycleActions key={exam.id} exam={exam} admin={user.role === 'ADMIN'} onChanged={() => { if (user.role === 'ADMIN') navigate(basePath); else void refresh(); }} />}
+      {locked && <ExamLifecycleActions key={exam.id} exam={exam} admin={user.role === 'TECHNICIAN'} onChanged={() => { if (user.role === 'TECHNICIAN') navigate(basePath); else void refresh(); }} />}
       {locked && <div className="exam-detail-summary">
         <span>
           <strong>{exam.type === 'CENTRALIZED' ? 'Tập trung' : 'Theo lớp học phần'}</strong>
@@ -337,7 +337,7 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
           <div className="exam-published-questions">{exam.questions?.map((question, index) => <article key={question.id}><strong className="exam-question-stem"><span>{index + 1}.</span> <RichContent html={question.contentHtml} text={question.content} /></strong><small>{difficultyLabel(question.difficultySnapshot)} · Trọng số {question.weight}</small>{question.options?.length > 0 && <ol type="A">{question.options.map((option) => <li key={option.id}><RichContent html={option.contentHtml} text={option.content} /></li>)}</ol>}</article>)}</div>
         </CollapsibleSection>
         <CollapsibleSection title="Danh sách thí sinh dự thi" summary={`${exam._count?.candidates ?? 0} thí sinh`}><ExamRoster examId={examId} opensAt={exam.opensAt} /></CollapsibleSection>
-        {user.role === 'ADMIN' && exam.status !== 'DRAFT' && <CollapsibleSection title="Tình trạng làm bài" summary="Số thí sinh chưa bắt đầu, đang làm, đã nộp" defaultOpen><ExamMonitoringPanel examId={examId} /></CollapsibleSection>}
+        {user.role === 'TECHNICIAN' && exam.status !== 'DRAFT' && <CollapsibleSection title="Tình trạng làm bài" summary="Số thí sinh chưa bắt đầu, đang làm, đã nộp" defaultOpen><ExamMonitoringPanel examId={examId} /></CollapsibleSection>}
         <CollapsibleSection title="Giám sát chống gian lận" summary="Theo dõi trực tiếp, cờ nghi vấn, cặp nghi thông đồng, xét duyệt" defaultOpen><IntegrityPanel examId={examId} setError={setError} /></CollapsibleSection>
         </>
       ) : (
@@ -347,7 +347,7 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
           {step === 3 && organizerAdmin && <div className="exam-builder-grid">
           <div className="exam-builder-main">
           <Panel title="Giao giảng viên ra đề">
-            <p className="muted">Admin không soạn đề. Chọn một giảng viên đang dạy lớp học phần của môn {subject?.name ?? 'đã chọn'} trong {exam.semester?.name ?? 'học kỳ này'}; giảng viên đó thiết lập đề từ ngân hàng câu đã duyệt và công bố kỳ thi.</p>
+            <p className="muted">Kỹ thuật viên không soạn đề. Chọn một giảng viên đang dạy lớp học phần của môn {subject?.name ?? 'đã chọn'} trong {exam.semester?.name ?? 'học kỳ này'}; giảng viên đó thiết lập đề từ ngân hàng câu đã duyệt và công bố kỳ thi.</p>
             {authorOptions === null ? <p role="status">Đang tải danh sách giảng viên…</p> : authorOptions.length ? <div className="assignment-grid" role="radiogroup" aria-label="Giảng viên ra đề">{authorOptions.map((option) => <label key={option.id} className={authorDraft === option.id ? 'assignment-option selected' : 'assignment-option'}><input type="radio" name="exam-author" checked={authorDraft === option.id} onChange={() => setAuthorDraft(option.id)} /><span><strong>{option.displayName}</strong><small>{option.email} · Dạy {option.sections.join(', ')}</small></span></label>)}</div> : <Empty icon={UserRound} title="Chưa có giảng viên phù hợp" text="Môn học này chưa có lớp học phần nào trong học kỳ có giảng viên đang hoạt động phụ trách." />}
             {(() => {
               const current = exam.author?.displayName ?? authorOptions?.find((o) => o.id === exam.authorId)?.displayName;
@@ -622,7 +622,7 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
                 <Empty
                   icon={Users}
                   title="Chưa có lớp phù hợp"
-                  text="Bạn chưa có lớp học phần phù hợp; liên hệ quản trị viên để được phân công."
+                  text="Bạn chưa có lớp học phần phù hợp; liên hệ kỹ thuật viên để được phân công."
                 />
               )}
             </div>}
@@ -680,7 +680,7 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
   );
 }
 
-/** Người soạn đề: GV tạo kỳ thi theo lớp, hoặc GV được Admin giao kỳ thi tập trung. Admin không soạn đề. */
+/** Người soạn đề: GV tạo kỳ thi theo lớp, hoặc GV được Kỹ thuật viên giao kỳ thi tập trung. Kỹ thuật viên không soạn đề. */
 function canEditPaperFor(exam: Exam, user: User) {
   if (user.role !== 'LECTURER') return false;
   return exam.type === 'CENTRALIZED' ? exam.authorId === user.id : exam.creatorId === user.id;

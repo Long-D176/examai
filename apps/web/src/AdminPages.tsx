@@ -210,7 +210,7 @@ export function AdminDashboard({ setError }: ErrorProp) {
         <Surface title="Phân bố người dùng hoạt động">
           <div className="role-breakdown">
             <div className="role-list">
-              {(['STUDENT', 'LECTURER', 'ADMIN'] as Role[]).map((role) => {
+              {(['STUDENT', 'LECTURER', 'TECHNICIAN'] as Role[]).map((role) => {
                 const count = data.roles.find((item) => item.role === role)?.count || 0;
                 return (
                   <div key={role}>
@@ -448,7 +448,7 @@ export function AdminUsers({ currentUser, setError }: { currentUser: User } & Er
             }}
           >
             <option value="">Tất cả vai trò</option>
-            <option value="ADMIN">Admin</option>
+            <option value="TECHNICIAN">Kỹ thuật viên</option>
             <option value="LECTURER">Giảng viên</option>
             <option value="STUDENT">Thí sinh</option>
           </select>
@@ -559,7 +559,6 @@ export function AdminUsers({ currentUser, setError }: { currentUser: User } & Er
               <select name="role" value={createRole} onChange={(event) => setCreateRole(event.target.value as Role)}>
                 <option value="STUDENT">Thí sinh</option>
                 <option value="LECTURER">Giảng viên</option>
-                <option value="ADMIN">Admin</option>
               </select>
             </Field>
             {createRole === 'STUDENT' && (
@@ -633,7 +632,7 @@ export function AdminUsers({ currentUser, setError }: { currentUser: User } & Er
             <p className="admin-form-note">
               Đặt lại mật khẩu cho {modalUser.displayName} ({modalUser.email}). Tất cả phiên đăng nhập của tài khoản này sẽ kết thúc.
             </p>
-            <Field label="Mật khẩu xác thực của Admin">
+            <Field label="Mật khẩu xác thực của Kỹ thuật viên">
               <input name="currentPassword" type="password" autoComplete="current-password" required />
             </Field>
             <Field label="Mật khẩu mới của tài khoản">

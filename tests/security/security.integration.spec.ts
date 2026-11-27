@@ -41,7 +41,7 @@ beforeAll(async () => {
   const passwordHash = await hash(password);
   for (const role of ['a', 'b', 'outsider', 'author', 'reviewer', 'other', 'admin']) {
     const email = `sec-${role}-${stamp}@test.local`;
-    users[role] = await db.user.create({ data: { email, displayName: role, passwordHash, role: role === 'admin' ? 'ADMIN' : ['a', 'b', 'outsider'].includes(role) ? 'STUDENT' : 'LECTURER', canReviewQuestions: true } });
+    users[role] = await db.user.create({ data: { email, displayName: role, passwordHash, role: role === 'admin' ? 'TECHNICIAN' : ['a', 'b', 'outsider'].includes(role) ? 'STUDENT' : 'LECTURER', canReviewQuestions: true } });
   }
   subject = (await db.subject.create({ data: { code: `SEC-${stamp}`, name: 'Bảo mật' } })).id;
   await db.lecturerSubject.createMany({ data: ['author', 'reviewer'].map(role => ({ lecturerId: users[role].id, subjectId: subject })) });

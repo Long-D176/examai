@@ -1,6 +1,6 @@
 // Hợp đồng dữ liệu giữa API (apps/api) và web (apps/web). Chỉ khai báo kiểu: import bằng `import type`.
 
-export type Role = 'ADMIN' | 'LECTURER' | 'STUDENT';
+export type Role = 'TECHNICIAN' | 'LECTURER' | 'STUDENT' | 'OWNER';
 export type UserStatus = 'ACTIVE' | 'LOCKED';
 export type ExamMode = 'SYNCHRONOUS' | 'ASYNCHRONOUS';
 export type ExamType = 'CENTRALIZED' | 'CLASS_BASED';

@@ -66,7 +66,7 @@ describe('admin enrollment endpoint', () => {
     };
     return { controller: new AcademicsController(prisma as never), tx };
   }
-  const admin = { id: 'admin-1', role: 'ADMIN' } as never;
+  const admin = { id: 'admin-1', role: 'TECHNICIAN' } as never;
 
   it('does not write when the admin has not confirmed a conflict', async () => {
     const { controller, tx } = controllerWith([{ studentId: 'sv1', section: A1 }]);

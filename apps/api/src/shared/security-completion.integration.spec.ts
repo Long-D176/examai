@@ -64,12 +64,12 @@ it('T02: config và tạo job qua HTTP khi AI tắt', async () => {
   }
 });
 
-it('T12: metrics chỉ dành cho ADMIN, không lộ định danh hay nội dung thi', async () => {
+it('T12: metrics chỉ dành cho TECHNICIAN, không lộ định danh hay nội dung thi', async () => {
   await request(app.getHttpServer()).get('/api/v1/admin/operational-metrics').expect(401);
   const agent = request.agent(app.getHttpServer());
   await agent.post('/api/v1/auth/login').send({ email, password: 'Changed123!' }).expect(201);
   await agent.get('/api/v1/admin/operational-metrics').expect(403);
-  await db.user.update({ where: { id }, data: { role: 'ADMIN' } });
+  await db.user.update({ where: { id }, data: { role: 'TECHNICIAN' } });
   const response = await agent.get('/api/v1/admin/operational-metrics').expect(200);
   expect(Object.keys(response.body).sort()).toEqual(['failedAiJobsLast24Hours', 'loginCounterScope', 'loginFailuresLastFiveMinutes', 'overdueAttempts']);
 });

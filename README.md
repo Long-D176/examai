@@ -60,6 +60,6 @@ Bản production chạy tại **https://examai.id.vn** từ 27/11/2026:
 - Sao lưu: restic lên Backblaze B2, chạy hằng ngày lúc 02:00 giờ Việt Nam.
 - Bí mật chỉ nằm trên server trong `/etc/examai/` (không có trong repo).
 
-Hướng dẫn dựng lại từ đầu và kế hoạch chi phí nằm ở `docs/DEPLOY_ORACLE_STEP_BY_STEP.md` và `docs/DEPLOY_LOW_COST_PLAN.md` (máy phát triển); script cài server ở `deploy/server-setup.sh`. Auto-deploy qua GitHub Actions chưa bật (`DEPLOY_ENABLED`).
+Hướng dẫn dựng lại từ đầu và kế hoạch chi phí nằm ở `docs/DEPLOY_ORACLE_STEP_BY_STEP.md` và `docs/DEPLOY_LOW_COST_PLAN.md` (máy phát triển); script cài server ở `deploy/server-setup.sh`. Auto-deploy qua GitHub Actions đã bật (`DEPLOY_ENABLED=true`): mỗi lần push lên `main` qua CI và Security, workflow Deploy build image ARM/x86 lên GHCR rồi trên server sao lưu, migrate, khởi động bản mới, chạy smoke test đăng nhập, và tự quay về bản cũ nếu lỗi.
 
 Các tài liệu dùng đường dẫn tương đối để có thể chuyển cả thư mục sang workspace khác. Khi bắt đầu, dùng thư mục này làm project root.

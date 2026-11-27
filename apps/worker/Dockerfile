@@ -1,5 +1,5 @@
 # Manifest cho bước pnpm install, bỏ trường scripts: sửa/thêm script không làm mất cache cài dependency
-# (bước cài của image Node chạy qua QEMU, ~8 phút). COPY --from so theo nội dung nên kết quả giống thì cache trúng.
+# COPY --from so theo nội dung nên kết quả manifest giống thì cache trúng.
 FROM --platform=$BUILDPLATFORM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS manifests
 WORKDIR /manifests
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -20,20 +20,35 @@ RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm db:generate && pnpm --filter @examai/worker build
 
-# Dependency production theo kiến trúc đích (argon2, Prisma engine là mã native). Chỉ phụ thuộc lockfile,
+# Chuẩn bị dependency đích trên máy build, không chạy pnpm/node qua QEMU. Chỉ phụ thuộc manifest, lockfile,
 # packages/ và prisma/ nên đa số lượt deploy lấy nguyên từ cache.
-FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS deps
+FROM --platform=$BUILDPLATFORM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS deps
 RUN corepack enable
 WORKDIR /app
 # Chỉ chép manifest (đã bỏ scripts) trước: dependency không đổi thì layer pnpm install lấy từ cache.
 COPY --from=manifests /manifests/ ./
-RUN pnpm install --frozen-lockfile
+# Chỉ layer từ đây phụ thuộc kiến trúc đích; không sửa workspace của repo.
+ARG TARGETARCH
+# Bỏ lifecycle: esbuild chỉ dùng ở stage build; argon2 mang sẵn prebuild cả hai CPU.
+# Prisma được tải và sinh tường minh sau deploy, tránh postinstall chọn kiến trúc máy build.
+RUN case "$TARGETARCH" in \
+      arm64) cpu=arm64; target=linux-musl-arm64-openssl-3.0.x ;; \
+      amd64) cpu=x64; target=linux-musl-openssl-3.0.x ;; \
+      *) echo "Kiến trúc không hỗ trợ: $TARGETARCH" >&2; exit 1 ;; \
+    esac \
+  && printf '\nsupportedArchitectures:\n  os: [linux]\n  cpu: [%s]\n  libc: [musl]\n' "$cpu" >> pnpm-workspace.yaml \
+  && printf '%s' "$target" > /tmp/prisma-target \
+  && pnpm install --frozen-lockfile --ignore-scripts
 COPY packages packages
 COPY prisma prisma
 # Chỉ dependency production của worker; sinh Prisma Client ngay trong thư mục deploy bằng CLI của workspace.
-RUN pnpm --filter @examai/worker deploy --prod --legacy /out \
+RUN pnpm --filter @examai/worker deploy --prod --legacy --ignore-scripts /out \
   && cp -r prisma /out/prisma \
-  && node node_modules/prisma/build/index.js generate --schema /out/prisma/schema.prisma
+  && export PRISMA_CLI_BINARY_TARGETS="$(cat /tmp/prisma-target)" \
+  && node -e "const fs=require('fs'); const p='/out/prisma/schema.prisma'; const s=fs.readFileSync(p,'utf8'); if (!/generator client\\s*\\{/.test(s)) throw new Error('Thiếu generator client'); fs.writeFileSync(p,s.replace(/generator client\\s*\\{/, 'generator client {'+String.fromCharCode(10)+'  binaryTargets = ['+JSON.stringify(process.env.PRISMA_CLI_BINARY_TARGETS)+']'));" \
+  && node -e "const p=require.resolve('@prisma/engines',{paths:[require('fs').realpathSync('/app/node_modules/prisma')]}); const {download}=require(require.resolve('@prisma/fetch-engine',{paths:[p]})); require(p).ensureNeededBinariesExist({clientEngineType:'library',download,hasMigrateAdapterInConfig:false}).catch(e=>{console.error(e);process.exit(1)});" \
+  && node /app/node_modules/prisma/build/index.js generate --schema /out/prisma/schema.prisma \
+  && node -e "const fs=require('fs'),path=require('path'); const c=require.resolve('@prisma/client',{paths:['/out']}); const p=require.resolve('.prisma/client/default',{paths:[path.dirname(c)]}); fs.accessSync(path.join(path.dirname(p),'libquery_engine-'+process.env.PRISMA_CLI_BINARY_TARGETS+'.so.node'));"
 
 FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
 # Runtime chỉ gọi node; giữ pnpm ở stage build cho service tools.

@@ -66,6 +66,9 @@ jobs:
       contents: read
       packages: write
     runs-on: ubuntu-24.04
+    # Build qua QEMU đôi khi treo (2026-11-27: worker treo 40 phút, api cùng bước xong trong 8 phút).
+    # Build chưa có cache mất ~9 phút; quá 20 phút coi như treo để báo lỗi sớm thay vì giữ runner 6 giờ.
+    timeout-minutes: 20
     strategy:
       # Bốn image build song song thay vì tuần tự.
       matrix:

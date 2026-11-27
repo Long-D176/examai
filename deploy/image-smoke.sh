@@ -41,7 +41,8 @@ echo "ĐẠT [$service]: image linux/arm64"
 
 if [[ "$service" == web || "$service" == owner || "$service" == owner-web ]]; then
   step="nginx -t"
-  docker run --rm --name "$probe" --platform linux/arm64 "$image" nginx -t
+  # nginx.conf proxy tới http://api:3000; tên `api` chỉ có trong mạng compose nên trỏ tạm về loopback để nginx -t phân giải được.
+  docker run --rm --name "$probe" --platform linux/arm64 --add-host api:127.0.0.1 "$image" nginx -t
   echo "ĐẠT [$service]: nginx -t"
   exit 0
 fi

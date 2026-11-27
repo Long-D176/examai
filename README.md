@@ -44,17 +44,8 @@ $env:API_ORIGIN = 'http://127.0.0.1:3001'; pnpm test:load:node   # cửa sổ 2
 
 Sao lưu: `scripts/backup.ps1` tạo `backups/examai.dump` (kèm `.sha256`, đã kiểm bằng `pg_restore --list`) và `backups/examai.uploads.tar` (PDF gốc trong volume `examai_uploads`). Khôi phục thử vào database tạm, không bao giờ đè dữ liệu đang dùng: `scripts/restore-test.ps1 -BackupFile backups/examai.dump -SourceDatabase examai`. Script so số dòng với database gốc, kiểm bài làm/điểm/snapshot và dừng với exit khác 0 ở bất kỳ bước lỗi nào. Database đích phải có đuôi `_test`.
 
-## Tài liệu bàn giao ban đầu
-1. Đọc AGENTS.md.
-2. Đọc docs/PRODUCT.md, docs/ARCHITECTURE.md, docs/DATABASE.md, docs/API.md (bản ở máy phát triển).
-3. Thực hiện MILESTONES.md theo thứ tự và xác minh bằng docs/ACCEPTANCE.md.
-4. Dữ liệu import nằm trong data/, chỉ có ở máy phát triển và không đưa lên repo (học liệu). Không coi dữ liệu này là GOLD đã duyệt; test cần nó sẽ tự bỏ qua khi thiếu.
-
-## Phạm vi bàn giao
-Ứng dụng chạy local bằng Docker Compose (API, worker, web, PostgreSQL). Báo cáo kiểm thử, nhật ký tiến độ và báo cáo kiểm toán chi tiết chỉ lưu ở máy phát triển (`docs/`).
-
 ## Production
-Bản production chạy tại **https://examai.id.vn** từ 27/11/2026:
+Bản production chạy tại **https://examai.id.vn**:
 - Máy chủ: AWS EC2 t4g.small (ARM, 2 GB RAM, Ubuntu 24.04), `compose.prod.yaml` với Caddy cấp HTTPS Let's Encrypt.
 - AI: Gemini qua endpoint tương thích OpenAI (`AI_MODEL=gemini-3.8-flash`); worker tự thử lại khi gặp 429/503.
 - Sao lưu: restic lên Backblaze B2, chạy hằng ngày lúc 02:00 giờ Việt Nam.

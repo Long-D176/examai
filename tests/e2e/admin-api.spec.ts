@@ -24,13 +24,12 @@ test('admin: pagination, restricted exams, safe password reset and audit', async
   const prisma = new PrismaClient();
   let id = '';
   try {
-    if ((await prisma.user.count({ where: { role: 'TECHNICIAN', status: 'ACTIVE' } })) === 1) {
-      const denied = await request.patch(`/api/v1/users/${auth.user.id}`, {
-        headers,
-        data: { status: 'LOCKED' },
-      });
-      expect(denied.status()).toBe(409);
-    }
+    // Sau tách vai trò, kỹ thuật viên không sửa được tài khoản kỹ thuật viên/Admin nào, kể cả tự khóa mình (403).
+    const denied = await request.patch(`/api/v1/users/${auth.user.id}`, {
+      headers,
+      data: { status: 'LOCKED' },
+    });
+    expect(denied.status()).toBe(403);
     const email = `admin-ui-test-${Date.now()}@examai.test`;
     const created = await request.post('/api/v1/users', {
       headers,

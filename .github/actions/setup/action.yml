@@ -1,0 +1,23 @@
+name: Setup workspace
+description: pnpm + Node 22 (cache store), cài dependency theo lockfile, sinh Prisma Client; tùy chọn cài Chromium cho Playwright.
+inputs:
+  playwright:
+    description: Cài Chromium và thư viện hệ thống cho Playwright
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      with:
+        version: 10.17.1
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      with:
+        node-version: 22
+        cache: pnpm
+    - shell: bash
+      run: pnpm install --frozen-lockfile
+    - shell: bash
+      run: pnpm db:generate
+    - if: inputs.playwright == 'true'
+      shell: bash
+      run: pnpm exec playwright install --with-deps chromium

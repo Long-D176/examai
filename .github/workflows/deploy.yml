@@ -11,40 +11,64 @@ concurrency:
   group: deploy-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  build:
+  gate:
     # Chỉ chạy khi đã cấu hình server và secrets (giai đoạn 7, docs/DEPLOY_ORACLE_STEP_BY_STEP.md): biến repo DEPLOY_ENABLED=true.
     if: vars.DEPLOY_ENABLED == 'true' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository))
     permissions:
-      contents: read
       actions: read
-      packages: write
     runs-on: ubuntu-24.04
     outputs:
       prefix: ${{ steps.names.outputs.prefix }}
       sha: ${{ steps.names.outputs.sha }}
+      ready: ${{ steps.check.outputs.ready }}
     steps:
-      # nosemgrep: yaml.github-actions.security.workflow-run-target-code-checkout.workflow-run-target-code-checkout -- job khóa push/main/chính repo; chỉ checkout SHA đã qua CI và Security.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - id: names
         env:
           RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
           echo "prefix=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
           echo "sha=$RELEASE_SHA" >> "$GITHUB_OUTPUT"
+      # Mỗi push kích hoạt Deploy hai lần (CI xong, Security xong). Lượt đến trước thấy workflow kia chưa xanh
+      # thì bỏ qua gọn (không đỏ); lượt sau mới build. Không build/deploy khi một trong hai chưa success.
       - name: Cùng SHA phải qua cả CI và Security
+        id: check
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_SHA: ${{ steps.names.outputs.sha }}
         run: |
           set -euo pipefail
+          ready=true
           for workflow in CI Security; do
             conclusion=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$RELEASE_SHA&event=push" --jq ".workflow_runs | map(select(.name == \"$workflow\")) | sort_by(.run_number) | last | .conclusion")
-            test "$conclusion" = success
+            echo "$workflow: ${conclusion:-chưa xong}"
+            [ "$conclusion" = success ] || ready=false
           done
-      # Oracle Cloud Free là máy ARM: build cả amd64 và arm64 (D132).
+          echo "ready=$ready" >> "$GITHUB_OUTPUT"
+  build:
+    needs: gate
+    if: needs.gate.outputs.ready == 'true'
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-24.04
+    strategy:
+      # Bốn image build song song thay vì tuần tự.
+      matrix:
+        include:
+          - { image: api, dockerfile: apps/api/Dockerfile }
+          - { image: worker, dockerfile: apps/worker/Dockerfile }
+          - { image: web, dockerfile: apps/web/Dockerfile }
+          - { image: owner-web, dockerfile: apps/owner/Dockerfile }
+    steps:
+      # nosemgrep: yaml.github-actions.security.workflow-run-target-code-checkout.workflow-run-target-code-checkout -- job khóa push/main/chính repo; chỉ checkout SHA đã qua CI và Security.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+      # Server là EC2 t4g (arm64): chỉ build arm64. Bước tsc/vite chạy native amd64 ($BUILDPLATFORM trong Dockerfile),
+      # QEMU chỉ dùng cho pnpm install/prisma generate của image Node và được cache khi lockfile không đổi.
       - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+        with:
+          platforms: arm64
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
@@ -54,51 +78,32 @@ jobs:
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
-          file: apps/api/Dockerfile
-          platforms: linux/amd64,linux/arm64
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/arm64
           push: true
-          tags: ${{ steps.names.outputs.prefix }}/api:${{ steps.names.outputs.sha }}
-      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
-        with:
-          context: .
-          file: apps/worker/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.names.outputs.prefix }}/worker:${{ steps.names.outputs.sha }}
-      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
-        with:
-          context: .
-          file: apps/web/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.names.outputs.prefix }}/web:${{ steps.names.outputs.sha }}
-      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
-        with:
-          context: .
-          file: apps/owner/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.names.outputs.prefix }}/owner-web:${{ steps.names.outputs.sha }}
+          tags: ${{ needs.gate.outputs.prefix }}/${{ matrix.image }}:${{ needs.gate.outputs.sha }}
+          cache-from: type=gha,scope=deploy-${{ matrix.image }}-arm64
+          cache-to: type=gha,scope=deploy-${{ matrix.image }}-arm64,mode=max
   staging:
     # Một máy chủ thì không chạy staging cạnh production (trùng cổng 80/443). Bật bằng biến repo STAGING_ENABLED=true khi có máy staging riêng.
     if: vars.STAGING_ENABLED == 'true'
     permissions:
       contents: read
-    needs: build
+    needs: [gate, build]
     runs-on: ubuntu-24.04
     environment: staging
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ needs.build.outputs.sha }}
+          ref: ${{ needs.gate.outputs.sha }}
       - name: SSH backup migrate deploy smoke rollback
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
-          IMAGE_PREFIX: ${{ needs.build.outputs.prefix }}
-          RELEASE_SHA: ${{ needs.build.outputs.sha }}
+          IMAGE_PREFIX: ${{ needs.gate.outputs.prefix }}
+          RELEASE_SHA: ${{ needs.gate.outputs.sha }}
         run: |
           set -euo pipefail
           umask 077
@@ -110,25 +115,25 @@ jobs:
           # Chạy từ tệp vừa đồng bộ, không qua stdin: lệnh docker/restic trong script sẽ đọc mất phần còn lại của stdin.
           ssh -n -i "$key" -o UserKnownHostsFile="$hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" "DEPLOY_ENVIRONMENT=staging bash /opt/examai/deploy/remote-deploy.sh '$RELEASE_SHA' '$IMAGE_PREFIX'"
   production:
-    if: always() && needs.build.result == 'success' && (needs.staging.result == 'success' || needs.staging.result == 'skipped')
+    if: always() && needs.gate.outputs.ready == 'true' && needs.build.result == 'success' && (needs.staging.result == 'success' || needs.staging.result == 'skipped')
     permissions:
       contents: read
-    needs: [build, staging]
+    needs: [gate, build, staging]
     runs-on: ubuntu-24.04
     # Bắt buộc cấu hình required reviewers cho Environment này trên GitHub.
     environment: production
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ needs.build.outputs.sha }}
+          ref: ${{ needs.gate.outputs.sha }}
       - name: SSH sau khi được người duyệt cho phép
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
-          IMAGE_PREFIX: ${{ needs.build.outputs.prefix }}
-          RELEASE_SHA: ${{ needs.build.outputs.sha }}
+          IMAGE_PREFIX: ${{ needs.gate.outputs.prefix }}
+          RELEASE_SHA: ${{ needs.gate.outputs.sha }}
         run: |
           set -euo pipefail
           umask 077

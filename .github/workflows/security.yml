@@ -2,6 +2,9 @@ name: Security
 on: [push, pull_request]
 permissions:
   contents: read
+concurrency:
+  group: security-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   source:
     runs-on: ubuntu-24.04
@@ -22,10 +25,20 @@ jobs:
   images:
     runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
-        service: [api, worker, web]
+        service: [api, worker, web, owner]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - run: docker build -f apps/${{ matrix.service }}/Dockerfile -t examai-scan:${{ matrix.service }} .
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      # Cache layer qua GitHub Actions: lockfile không đổi thì bỏ qua bước pnpm install trong image.
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: apps/${{ matrix.service }}/Dockerfile
+          load: true
+          tags: examai-scan:${{ matrix.service }}
+          cache-from: type=gha,scope=scan-${{ matrix.service }}
+          cache-to: type=gha,scope=scan-${{ matrix.service }},mode=max
       - name: Trivy High/Critical
         run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro aquasec/trivy:0.67.2 image --exit-code 1 --severity HIGH,CRITICAL examai-scan:${{ matrix.service }}

@@ -1,4 +1,6 @@
 name: Deploy
+# SHA trong tên lượt chạy: job gate dựa vào đó để biết SHA này đã lên production chưa.
+run-name: Deploy ${{ github.event.workflow_run.head_sha || github.sha }}
 on:
   workflow_run:
     workflows: [CI, Security]
@@ -30,7 +32,10 @@ jobs:
           echo "sha=$RELEASE_SHA" >> "$GITHUB_OUTPUT"
       # Mỗi push kích hoạt Deploy hai lần (CI xong, Security xong). Lượt đến trước thấy workflow kia chưa xanh
       # thì bỏ qua gọn (không đỏ); lượt sau mới build. Không build/deploy khi một trong hai chưa success.
-      - name: Cùng SHA phải qua cả CI và Security
+      # Hai workflow xong gần như cùng lúc thì cả hai lượt đều thấy xanh. Nhóm concurrency bắt chúng chạy
+      # lần lượt, nên lượt sau thấy lượt trước đã deploy thành công SHA này và bỏ qua.
+      # Chạy tay (workflow_dispatch) luôn deploy lại.
+      - name: Cùng SHA phải qua cả CI và Security, và chưa được deploy
         id: check
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -43,6 +48,16 @@ jobs:
             echo "$workflow: ${conclusion:-chưa xong}"
             [ "$conclusion" = success ] || ready=false
           done
+          if [ "$ready" = true ] && [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
+            others=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?event=workflow_run&status=success&per_page=30" --jq ".workflow_runs[] | select(.id != $GITHUB_RUN_ID and .display_title == \"Deploy $RELEASE_SHA\") | .id")
+            for id in $others; do
+              deployed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '[.jobs[] | select(.name == "production" and .conclusion == "success")] | length')
+              if [ "$deployed" != 0 ]; then
+                echo "SHA đã lên production ở lượt $id; bỏ qua."
+                ready=false
+              fi
+            done
+          fi
           echo "ready=$ready" >> "$GITHUB_OUTPUT"
   build:
     needs: gate

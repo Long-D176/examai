@@ -51,7 +51,7 @@ export function ownerTotpKey(value = process.env.OWNER_TOTP_KEY): Buffer {
 }
 export function encryptSecret(secret: string): string {
   const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', ownerTotpKey(), iv);
+  const cipher = createCipheriv('aes-256-gcm', ownerTotpKey(), iv, { authTagLength: 16 });
   cipher.setAAD(Buffer.from('ExamAI:OwnerTotp:v1'));
   const ciphertext = Buffer.concat([cipher.update(secret, 'utf8'), cipher.final()]);
   return ['v1', iv.toString('base64'), cipher.getAuthTag().toString('base64'), ciphertext.toString('base64')].join('.');
@@ -59,8 +59,11 @@ export function encryptSecret(secret: string): string {
 export function decryptSecret(value: string): string {
   const [version, iv, tag, ciphertext, extra] = value.split('.');
   if (version !== 'v1' || !iv || !tag || !ciphertext || extra) throw new Error('Invalid encrypted secret');
-  const decipher = createDecipheriv('aes-256-gcm', ownerTotpKey(), Buffer.from(iv, 'base64'));
+  // Cố định tag 16 byte: không chấp nhận tag ngắn hơn (chống giả mạo ciphertext GCM).
+  const authTag = Buffer.from(tag, 'base64');
+  if (authTag.length !== 16) throw new Error('Invalid encrypted secret');
+  const decipher = createDecipheriv('aes-256-gcm', ownerTotpKey(), Buffer.from(iv, 'base64'), { authTagLength: 16 });
   decipher.setAAD(Buffer.from('ExamAI:OwnerTotp:v1'));
-  decipher.setAuthTag(Buffer.from(tag, 'base64'));
+  decipher.setAuthTag(authTag);
   return Buffer.concat([decipher.update(Buffer.from(ciphertext, 'base64')), decipher.final()]).toString('utf8');
 }

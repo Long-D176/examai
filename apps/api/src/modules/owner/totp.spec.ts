@@ -32,6 +32,9 @@ it('authenticates ciphertext and rejects wrong keys', () => {
   expect(encryptSecret(secret)).not.toBe(encrypted);
   const parts = encrypted.split('.'); parts[3] = Buffer.alloc(20).toString('base64');
   expect(() => decryptSecret(parts.join('.'))).toThrow();
+  // Tag bị cắt ngắn (4 byte) phải bị từ chối dù phần đầu khớp.
+  const short = encrypted.split('.'); short[2] = Buffer.from(short[2], 'base64').subarray(0, 4).toString('base64');
+  expect(() => decryptSecret(short.join('.'))).toThrow();
   vi.stubEnv('OWNER_TOTP_KEY', Buffer.alloc(32, 2).toString('base64'));
   expect(() => decryptSecret(encrypted)).toThrow();
   expect(() => ownerTotpKey('invalid')).toThrow();

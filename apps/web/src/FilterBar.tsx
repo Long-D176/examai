@@ -77,7 +77,11 @@ export function FilterBar({
   );
 }
 
-/** Enter flushes immediately; navigation/clear cancels pending input. */
+/**
+ * Debounce giữ chữ đang gõ khi đổi bộ lọc khác hoặc nhận lại giá trị vừa gửi.
+ * Giá trị đổi từ bên ngoài đồng bộ ô nhập và hủy lượt chờ; Enter gửi ngay.
+ * Khi unmount, hủy timer để không gửi tìm kiếm từ ô đã đóng.
+ */
 export function FilterSearch({
   value,
   onValue,
@@ -86,16 +90,21 @@ export function FilterSearch({
   value: string;
   onValue: (value: string) => void;
 }) {
-  const [query] = useSearchParams();
-  const navigation = query.toString();
   const [draft, setDraft] = useState(value);
+  const lastSent = useRef(value);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const callback = useRef(onValue);
   callback.current = onValue;
+  function send(next: string) {
+    lastSent.current = next;
+    callback.current(next);
+  }
   useEffect(() => {
+    if (value === lastSent.current) return;
+    lastSent.current = value;
     clearTimeout(timer.current);
     setDraft(value);
-  }, [value, navigation]);
+  }, [value]);
   useEffect(() => () => clearTimeout(timer.current), []);
   return (
     <input
@@ -105,13 +114,13 @@ export function FilterSearch({
         const next = event.target.value;
         setDraft(next);
         clearTimeout(timer.current);
-        timer.current = setTimeout(() => callback.current(next), 300);
+        timer.current = setTimeout(() => send(next), 300);
       }}
       onKeyDown={(event) => {
         if (event.key === 'Enter') {
           event.preventDefault();
           clearTimeout(timer.current);
-          callback.current(draft);
+          send(draft);
         }
       }}
     />

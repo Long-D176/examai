@@ -12,6 +12,7 @@
     "lint": "pnpm -r lint && eslint .",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
+    "test:ui": "playwright test --config playwright.ui.config.ts",
     "test:integration": "pnpm --filter @examai/api --filter @examai/worker test:integration",
     "test:security": "pnpm --filter @examai/api exec vitest run --config ../../tests/security/vitest.config.ts",
     "test:academic": "playwright test --config playwright.academic.config.ts",

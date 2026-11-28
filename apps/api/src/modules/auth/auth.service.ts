@@ -5,6 +5,8 @@ import { PrismaService } from '../../prisma/prisma.service';
 import type { AuthUser } from '../../shared/auth.types';
 import type { ChangePasswordDto } from './dto';
 import { recordLoginFailure } from '../../shared/login-metrics';
+import { dummyPasswordHash, loginLimiter } from '../../shared/login-guard';
+import { weakPasswordReason } from '../../shared/password-policy';
 
 @Injectable()
 export class AuthService {
@@ -12,11 +14,17 @@ export class AuthService {
 
   async login(email: string, password: string) {
     const normalized = email.trim().toLocaleLowerCase('vi');
+    loginLimiter.assertAllowed(normalized);
     const user = await this.prisma.user.findUnique({ where: { email: normalized } });
-    if (!user || user.role === 'OWNER' || !(await verify(user.passwordHash, password))) {
+    // Luôn chạy argon2 đúng một lần (hash giả khi không có email): thời gian phản hồi không lộ email nào tồn tại,
+    // kể cả email của Admin (OWNER bị từ chối ở đây sau khi đã kiểm mật khẩu).
+    const passwordOk = await verify(user?.passwordHash ?? await dummyPasswordHash(), password);
+    if (!user || !passwordOk || user.role === 'OWNER') {
       recordLoginFailure();
+      loginLimiter.recordFailure(normalized);
       throw new UnauthorizedException('Email hoặc mật khẩu không đúng');
     }
+    loginLimiter.reset(normalized);
     if (user.status === 'LOCKED') {
       recordLoginFailure();
       throw new UnauthorizedException('Tài khoản đã bị khóa, hãy liên hệ với đội kỹ thuật');
@@ -56,6 +64,8 @@ export class AuthService {
       throw new BadRequestException('Xác nhận mật khẩu mới không khớp');
     if (dto.currentPassword === dto.newPassword)
       throw new BadRequestException('Mật khẩu mới phải khác mật khẩu cũ');
+    const weak = weakPasswordReason(dto.newPassword, actor.email);
+    if (weak) throw new BadRequestException(weak);
     const user = await this.prisma.user.findUnique({ where: { id: actor.id } });
     if (!user || !(await verify(user.passwordHash, dto.currentPassword)))
       throw new UnauthorizedException('Mật khẩu cũ không đúng');

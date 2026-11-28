@@ -5,6 +5,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { retryOnTransactionConflict } from '../../shared/transaction-conflict';
 import { decryptSecret, verifyTotp } from './totp';
+import { loginLimiter } from '../../shared/login-guard';
 
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 // Hash giả để thời gian phản hồi không lộ email nào là Admin (luôn chạy argon2 đúng một lần).
@@ -15,11 +16,18 @@ export class OwnerAuthService {
   constructor(private readonly prisma: PrismaService) {}
 
   async login(email: string, password: string) {
-    const user = await this.prisma.user.findUnique({ where: { email: email.trim().toLowerCase() }, include: { ownerTotp: true } });
+    const normalized = email.trim().toLowerCase();
+    // Bộ đếm riêng với app: dò mật khẩu Admin không làm khóa đăng nhập app của cùng email và ngược lại.
+    const limiterKey = `owner:${normalized}`;
+    loginLimiter.assertAllowed(limiterKey);
+    const user = await this.prisma.user.findUnique({ where: { email: normalized }, include: { ownerTotp: true } });
     dummyHash ??= hash(randomBytes(16).toString('hex'));
     const passwordOk = await verify(user?.passwordHash ?? await dummyHash, password);
-    if (!user || !passwordOk || user.role !== 'OWNER' || user.status !== 'ACTIVE' || !user.ownerTotp)
+    if (!user || !passwordOk || user.role !== 'OWNER' || user.status !== 'ACTIVE' || !user.ownerTotp) {
+      loginLimiter.recordFailure(limiterKey);
       throw new UnauthorizedException('Email hoặc mật khẩu không đúng');
+    }
+    loginLimiter.reset(limiterKey);
     const challenge = randomBytes(32).toString('base64url');
     await this.prisma.$transaction(async (tx) => {
       await tx.ownerLoginChallenge.deleteMany({ where: { userId: user.id, expiresAt: { lte: new Date() } } });

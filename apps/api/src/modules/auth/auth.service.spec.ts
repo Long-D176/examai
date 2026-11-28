@@ -46,3 +46,24 @@ describe('AuthService', () => {
     ).rejects.toThrow('Email hoặc mật khẩu không đúng');
   });
 });
+
+describe('AuthService chống dò tài khoản', () => {
+  it('email không tồn tại và email Admin vẫn chạy argon2, cùng thông báo lỗi', async () => {
+    const ownerHash = await hash('OwnerPass123!');
+    const lookup = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'o', email: 'owner@example.com', passwordHash: ownerHash, role: 'OWNER', status: 'ACTIVE' });
+    const service = new AuthService({ user: { findUnique: lookup }, session: { create: vi.fn() } } as never);
+    const started = Date.now();
+    await expect(service.login('missing-timing@example.com', 'Whatever123!')).rejects.toThrow('Email hoặc mật khẩu không đúng');
+    // argon2 mặc định mất hàng chục ms; trả lỗi ngay (không hash) sẽ dưới 5 ms.
+    expect(Date.now() - started).toBeGreaterThan(5);
+    await expect(service.login('owner@example.com', 'OwnerPass123!')).rejects.toThrow('Email hoặc mật khẩu không đúng');
+  });
+
+  it('chặn tài khoản sau nhiều lần nhập sai, không phụ thuộc IP', async () => {
+    const passwordHash = await hash('Right123!x');
+    const user = { id: 'u', email: 'spray-target@example.com', displayName: 'U', passwordHash, role: 'STUDENT', status: 'ACTIVE', canReviewQuestions: false, mustChangePassword: false };
+    const service = new AuthService({ user: { findUnique: vi.fn().mockResolvedValue(user) }, session: { create: vi.fn() } } as never);
+    for (let i = 0; i < 20; i++) await expect(service.login(user.email, `Wrong${i}pass`)).rejects.toThrow('Email hoặc mật khẩu không đúng');
+    await expect(service.login(user.email, 'Right123!x')).rejects.toThrow('tạm thời bị chặn');
+  }, 30_000);
+});

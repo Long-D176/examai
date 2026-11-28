@@ -63,6 +63,8 @@ assert(csp.includes("script-src 'self'") && !csp.includes('unsafe-inline') && cs
 assert((await call(ADMIN, '/api/v1/auth/me')).status === 404, 'Site Admin không được mở API app');
 assert((await call(ADMIN, '/api/v1/health/ready')).status === 404, 'Site Admin không được mở API ngoài /owner');
 assert((await call(APP, '/api/v1/owner/auth/me')).status === 404, 'Domain chính không được mở API owner');
+for (const path of ['/api/v1/OWNER/auth/me', '/api/v1/Owner/auth/me'])
+  assert((await call(APP, path)).status === 404, `Domain chính không được mở API owner qua ${path}`);
 assert((await call(ADMIN, '/api/v1/owner/auth/me')).status === 401, 'API owner phải đòi đăng nhập');
 
 // 3. Sai endpoint theo vai trò → thông báo chung.

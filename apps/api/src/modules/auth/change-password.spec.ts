@@ -27,3 +27,12 @@ describe('changePassword', () => {
     expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: actor.id, revokedAt: null } }));
   });
 });
+
+describe('changePassword từ chối mật khẩu yếu', () => {
+  it.each(['Password1!', '12345678', 'Demo123!'])('%s', async (newPassword) => {
+    const prisma = { user: { findUnique: vi.fn() } };
+    await expect(new AuthService(prisma as never).changePassword({ id: 's', role: 'STUDENT', email: 's@example.com', displayName: 'S', canReviewQuestions: false } as never,
+      { currentPassword: 'OldPass123!', newPassword, confirmPassword: newPassword })).rejects.toThrow();
+    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+  });
+});

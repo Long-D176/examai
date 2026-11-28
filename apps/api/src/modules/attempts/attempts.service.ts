@@ -248,12 +248,11 @@ export class AttemptsService {
         this.assertNotFrozen(attempt);
         const now = await this.dbNow(tx);
         if (attempt.status !== 'IN_PROGRESS') throw new ConflictException('Bài thi đã được nộp');
-        if (clientInstanceId) {
-          // Một thiết bị: tab/thiết bị đã bị tab khác giành quyền không được ghi đáp án nữa.
-          const owner = await tx.attempt.findUnique({ where: { id: attemptId }, select: { clientInstanceId: true, exam: { select: { singleDevice: true } } } });
-          if (owner?.exam.singleDevice && owner.clientInstanceId && owner.clientInstanceId !== clientInstanceId)
-            throw new ConflictException('Bài thi đang được mở ở tab hoặc thiết bị khác');
-        }
+        // Một thiết bị: khi một tab đã giành quyền (heartbeat), tab/thiết bị khác không được ghi đáp án nữa.
+        // Thiếu header x-exam-client cũng là "thiết bị khác": trước đây bỏ header là lách được kiểm tra này.
+        const owner = await tx.attempt.findUnique({ where: { id: attemptId }, select: { clientInstanceId: true, exam: { select: { singleDevice: true } } } });
+        if (owner?.exam.singleDevice && owner.clientInstanceId && owner.clientInstanceId !== clientInstanceId)
+          throw new ConflictException('Bài thi đang được mở ở tab hoặc thiết bị khác');
         if (isExpired(attempt.deadlineAt, attempt, now)) {
           // Trả về thay vì ném lỗi: ném lỗi trong callback sẽ rollback luôn việc chốt bài vừa làm.
           await this.finalizeLocked(tx, attempt, 'AUTO_SUBMITTED', now);

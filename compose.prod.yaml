@@ -17,6 +17,8 @@ x-app-env: &app-env
   OWNER_SESSION_TTL_HOURS: ${OWNER_SESSION_TTL_HOURS:-4}
   TRUST_PROXY: "2"
   SWAGGER_ENABLED: "false"
+  # nginx của từng site đặt X-ExamAI-Site; API từ chối route owner không đi qua site Admin.
+  SITE_HEADER_REQUIRED: "true"
   MAX_UPLOAD_BYTES: "10485760"
   MAX_IMPORT_ROWS: "5000"
   MAX_UNCOMPRESSED_BYTES: "52428800"

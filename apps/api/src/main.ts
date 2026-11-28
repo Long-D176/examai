@@ -11,12 +11,13 @@ import { cookieNames } from './shared/cookies';
 import { AppModule } from './app.module';
 import { ApiExceptionFilter } from './shared/api-exception.filter';
 import { RequestIdMiddleware } from './shared/request-id.middleware';
+import { createHttpAdapter, siteBoundary } from './shared/site-boundary';
 
 config({ path: [resolve(process.cwd(), '.env'), resolve(process.cwd(), '../../.env')], quiet: true });
 
 export async function bootstrap() {
   validateProductionConfig();
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create(AppModule, createHttpAdapter(), { bufferLogs: true });
   const origin = process.env.APP_ORIGIN ?? 'http://localhost:5173';
   app.setGlobalPrefix('api/v1');
   // IP thật của thí sinh (giám sát đổi IP, giới hạn dải mạng) khi API đứng sau nginx. Chỉ tin proxy được khai báo.
@@ -26,6 +27,7 @@ export async function bootstrap() {
   app.use(cookieParser());
   app.enableCors({ origin, credentials: true });
   app.use(new RequestIdMiddleware().use);
+  app.use(siteBoundary());
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );

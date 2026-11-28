@@ -138,6 +138,8 @@ describe('proctoring', () => {
     expect(await service.heartbeat(view.attempt_id, ids.students[3], { clientInstanceId: 'tab-B', claim: true }, meta())).toMatchObject({ superseded: false });
     expect(await service.heartbeat(view.attempt_id, ids.students[3], { clientInstanceId: 'tab-A' }, meta())).toMatchObject({ superseded: true });
     await expect(attempts.save(view.attempt_id, q.attempt_question_id, ids.students[3], { selected_option_id: q.options[0].id, flagged: false, revision: 1 }, meta(), 'tab-A')).rejects.toBeInstanceOf(ConflictException);
+    // Bỏ header x-exam-client (gọi API bằng script ở thiết bị khác) cũng bị chặn như tab cũ.
+    await expect(attempts.save(view.attempt_id, q.attempt_question_id, ids.students[3], { selected_option_id: q.options[0].id, flagged: false, revision: 1 }, meta())).rejects.toBeInstanceOf(ConflictException);
     await expect(attempts.save(view.attempt_id, q.attempt_question_id, ids.students[3], { selected_option_id: q.options[0].id, flagged: false, revision: 1 }, meta(), 'tab-B')).resolves.toMatchObject({ revision: 1 });
     expect(await types(view.attempt_id)).toContain('CONCURRENT_CLIENT');
   });

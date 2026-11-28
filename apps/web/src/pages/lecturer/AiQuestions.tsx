@@ -278,7 +278,6 @@ export function AiQuestions({ setError }: ErrorProp) {
               </label>
               {doc && !documentRequired && <button type="button" className="button ghost small" onClick={() => { setDoc(''); setDocName(''); setDocumentStatus(''); }}>Bỏ tài liệu, tiếp tục không dùng nguồn</button>}
               <small className="field-help">Bấm để chọn hoặc kéo thả một tệp vào khung trên: PDF, Word (.docx), Excel (.xlsx), CSV, TXT hoặc Markdown.</small>
-              {documentRequired && <small className="field-help">AI chỉ soạn câu từ nội dung tài liệu bạn tải lên; tài liệu được xử lý trên máy chủ nội bộ, không gửi ra dịch vụ bên ngoài.</small>}
               {docName && <small className="field-help">Trạng thái tài liệu: {documentStatus}. Tài liệu phải sẵn sàng trước khi chọn làm nguồn.</small>}
             </Field>
             <Field label="Môn học">

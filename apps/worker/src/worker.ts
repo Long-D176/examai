@@ -319,7 +319,6 @@ export function createWorker({ prisma, env = process.env, log = (e) => console.i
     if (valid === job.requestedCount) errorCode = null;
     else if (quotaError) { status = candidates.length ? 'SUCCEEDED' : 'FAILED'; errorCode = candidates.length ? 'PARTIAL_RESULT' : quotaError.code; }
     else if (progress.budgetExceeded) { status = candidates.length ? 'SUCCEEDED' : 'FAILED'; errorCode = candidates.length ? 'PARTIAL_RESULT' : 'JOB_BUDGET_EXCEEDED'; }
-    else if (valid === job.requestedCount) errorCode = null;
     else if (valid > 0) errorCode = 'PARTIAL_RESULT';
     else if (candidates.length > 0) { status = 'FAILED'; errorCode = 'NO_VALID_CANDIDATES'; }
     else { status = 'FAILED'; errorCode = lastProviderError?.code ?? 'PROVIDER_INVALID_OUTPUT'; }

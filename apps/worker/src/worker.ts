@@ -365,6 +365,7 @@ export function createWorker({ prisma, env = process.env, log = (e) => console.i
   }
 
   /** Vòng chấm bài quá hạn: độc lập với AI, không bao giờ bị job AI chặn. */
+  const slowTickMs = Math.max(0, Number(env.WORKER_SLOW_TICK_MS ?? 1000) || 0);
   async function gradeTick() {
     if (grading || shutdownController.signal.aborted) return;
     grading = true;
@@ -373,7 +374,10 @@ export function createWorker({ prisma, env = process.env, log = (e) => console.i
       const finalized = await finalizeOverdue();
       const finalizedAt = Date.now();
       const abandoned = await failAbandonedJobs();
-      log({ event: 'grade_tick_timing', finalizeOverdueMs: finalizedAt - started, failAbandonedJobsMs: Date.now() - finalizedAt });
+      // Chỉ ghi khi vòng chấm bài chậm (mặc định ≥ 1 s): vòng chạy mỗi 5 s, ghi mọi lần là ~17.000 dòng/ngày trên production.
+      // WORKER_SLOW_TICK_MS=0 để ghi mọi vòng khi điều tra (G08).
+      const totalMs = Date.now() - started;
+      if (totalMs >= slowTickMs) log({ event: 'grade_tick_timing', finalizeOverdueMs: finalizedAt - started, failAbandonedJobsMs: Date.now() - finalizedAt });
       if (finalized) log({ event: 'overdue_attempts_finalized', count: finalized });
       if (abandoned) log({ event: 'ai_jobs_abandoned', count: abandoned });
     } finally {

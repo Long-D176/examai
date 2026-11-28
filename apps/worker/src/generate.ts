@@ -1,5 +1,5 @@
 import type { ContextWindow } from './chunks';
-import { ProviderError, type ChatProvider } from './provider';
+import { ProviderError, type ChatProvider, type ChatResult } from './provider';
 import {
   batchedDistractorSpec,
   buildBatchedDistractorMessages,
@@ -11,6 +11,7 @@ import {
   distractorSchema,
   evidenceFound,
   isNearDuplicate,
+  isSameFactInJob,
   letterToIndex,
   loadSpec,
   normalizeText,
@@ -32,6 +33,8 @@ export type CandidatePayload = {
 };
 
 export type SlotOutcome = {
+  mode: 'batch' | 'single';
+  generationCalls: number;
   /** undefined: không có ứng viên nào parse được để lưu */
   payload?: CandidatePayload;
   /** rỗng: hợp lệ; ngược lại ứng viên được lưu kèm lỗi để giảng viên thấy lý do */
@@ -48,6 +51,8 @@ export type SlotOutcome = {
 };
 
 export type GenerateOptions = {
+  /** Một phần tử của lô: vẫn đi qua toàn bộ bước kiểm; lỗi thì sinh lại riêng. */
+  initialGeneration?: ChatResult;
   difficulty?: string | null;
   subject?: string | null;
   maxAttempts: number;
@@ -82,9 +87,10 @@ function toPayload(output: ModelOutput, window: ContextWindow): CandidatePayload
  */
 export async function generateForWindow(provider: ChatProvider, window: ContextWindow, options: GenerateOptions): Promise<SlotOutcome> {
   const spec = loadSpec();
-  const outcome: SlotOutcome = { validationErrors: [], attempts: 0, promptTokens: 0, completionTokens: 0, latencyMs: 0, modelCalls: 0, failures: [], usedSchema: false };
-  const messages = buildMessages({ context: window.text, subject: options.subject, difficulty: DIFFICULTY[options.difficulty ?? ''] ?? null });
-  let fallback: { payload: CandidatePayload; errors: string[]; selfCheck?: SlotOutcome['selfCheck'] } | undefined;
+  const outcome: SlotOutcome = { mode: 'single', generationCalls: 0, validationErrors: [], attempts: 0, promptTokens: 0, completionTokens: 0, latencyMs: 0, modelCalls: 0, failures: [], usedSchema: false };
+  const baseTemperature = options.temperature ?? 0.7;
+  let duplicates = 0;
+  let fallback: { payload: CandidatePayload; errors: string[]; selfCheck?: SlotOutcome['selfCheck']; mode: SlotOutcome['mode'] } | undefined;
   const track = (r: { promptTokens: number; completionTokens: number; latencyMs: number }) => {
     outcome.promptTokens += r.promptTokens;
     outcome.completionTokens += r.completionTokens;
@@ -100,10 +106,16 @@ export async function generateForWindow(provider: ChatProvider, window: ContextW
     return result;
   };
   try {
-  for (let attempt = 1; attempt <= options.maxAttempts; attempt++) {
+  for (let attempt = options.initialGeneration ? 0 : 1; attempt <= options.maxAttempts; attempt++) {
     release();
     outcome.attempts = attempt;
-    const generated = await chat(messages, { schema: spec.output_schema, schemaName: 'mcq', temperature: options.temperature ?? 0.7, signal: options.signal });
+    // Dựng lại prompt mỗi lượt: danh sách câu đã có trong job thay đổi khi các slot khác xong. Sau mỗi lần bị trùng,
+    // tăng nhiệt độ để model không lặp lại đúng câu cũ (cùng prompt + cùng nhiệt độ thì Gemini trả gần như y hệt).
+    const messages = buildMessages({ context: window.text, subject: options.subject, difficulty: DIFFICULTY[options.difficulty ?? ''] ?? null, avoid: options.existing });
+    const temperature = Math.min(1, baseTemperature + 0.15 * duplicates);
+    outcome.mode = attempt === 0 ? 'batch' : 'single';
+    if (attempt > 0) outcome.generationCalls++;
+    const generated = attempt === 0 ? options.initialGeneration! : await chat(messages, { schema: spec.output_schema, schemaName: 'mcq', temperature, signal: options.signal });
     track(generated);
     outcome.usedSchema ||= generated.usedSchema;
     const parsed = parseGeneration(generated.content);
@@ -113,10 +125,16 @@ export async function generateForWindow(provider: ChatProvider, window: ContextW
     }
     const structural = structureErrors(parsed.output, window.text);
     const payload = toPayload(parsed.output, window);
-    if (isNearDuplicate(payload.question, payload.options[payload.answer], options.existing)) structural.push('duplicate_in_job');
+    const correct = payload.options[payload.answer];
+    if (isNearDuplicate(payload.question, correct, options.existing) || isSameFactInJob(payload.question, correct, options.existing)) {
+      // Câu trùng không bao giờ được giữ làm ứng viên dự phòng: giảng viên không cần thêm một bản của câu đã có.
+      duplicates++;
+      outcome.failures.push('duplicate_in_job');
+      continue;
+    }
     if (structural.length) {
       outcome.failures.push(structural[0]);
-      fallback ??= { payload, errors: structural };
+      fallback ??= { payload, errors: structural, mode: outcome.mode };
       continue;
     }
     // Lỗi mềm: đáp án đúng dài hơn hẳn (đoán được theo độ dài). Sinh lại; lần cuối thì chấp nhận.
@@ -138,7 +156,7 @@ export async function generateForWindow(provider: ChatProvider, window: ContextW
     const verdict = parseSelfCheck(checked.content);
     if (!verdict.answer) {
       outcome.failures.push('self_check_unparsed');
-      fallback = { payload, errors: ['self_check_unparsed'] };
+      fallback = { payload, errors: ['self_check_unparsed'], mode: outcome.mode };
       continue;
     }
     const agrees = letterToIndex(verdict.answer) === payload.answer;
@@ -146,7 +164,7 @@ export async function generateForWindow(provider: ChatProvider, window: ContextW
     if (!agrees) {
       outcome.failures.push('self_check_mismatch');
       // Ứng viên trượt tự kiểm được ưu tiên giữ hơn ứng viên trượt cấu trúc: nó vẫn có thể sửa và dùng.
-      fallback = { payload, errors: [`self_check_mismatch:${verdict.answer}`], selfCheck };
+      fallback = { payload, errors: [`self_check_mismatch:${verdict.answer}`], selfCheck, mode: outcome.mode };
       continue;
     }
     // Chế độ nhanh (job quality=FAST): dừng sau khi tự kiểm khớp đáp án, bỏ bước kiểm từng phương án sai (3 lần gọi).
@@ -202,13 +220,13 @@ export async function generateForWindow(provider: ChatProvider, window: ContextW
     }
     if (supported === null) {
       outcome.failures.push('distractor_check_unparsed');
-      fallback = { payload, errors: ['distractor_check_unparsed'], selfCheck };
+      fallback = { payload, errors: ['distractor_check_unparsed'], selfCheck, mode: outcome.mode };
       continue;
     }
     selfCheck.distractorsSupported = supported;
     if (supported.length) {
       outcome.failures.push('multiple_correct');
-      fallback = { payload, errors: [`multiple_correct:${supported.join(',')}`], selfCheck };
+      fallback = { payload, errors: [`multiple_correct:${supported.join(',')}`], selfCheck, mode: outcome.mode };
       continue;
     }
     outcome.payload = payload;
@@ -217,7 +235,13 @@ export async function generateForWindow(provider: ChatProvider, window: ContextW
     reservation = undefined; // Retain successful reservation for the whole job.
     return outcome;
   }
+  release();
+  if (fallback && (isNearDuplicate(fallback.payload.question, fallback.payload.options[fallback.payload.answer], options.existing) || isSameFactInJob(fallback.payload.question, fallback.payload.options[fallback.payload.answer], options.existing))) {
+    outcome.failures.push('duplicate_in_job');
+    fallback = undefined;
+  }
   if (fallback) {
+    outcome.mode = fallback.mode;
     outcome.payload = fallback.payload;
     outcome.validationErrors = fallback.errors;
     outcome.selfCheck = fallback.selfCheck;

@@ -1,12 +1,13 @@
 import { isIP } from 'node:net';
 import type { ChatMessage } from './spec';
+import { sharedBucket } from './rate-bucket';
 
 /**
  * Provider tương thích OpenAI (/v1/chat/completions): Ollama, llama.cpp server, vLLM...
  * Mặc định chỉ chấp nhận máy cục bộ để học liệu không rời máy.
  */
 export class ProviderError extends Error {
-  constructor(public readonly code: string) {
+  constructor(public readonly code: string, public readonly retryAfterSeconds?: number) {
     super(code);
   }
 }
@@ -66,6 +67,8 @@ export class OpenAiCompatibleProvider implements ChatProvider {
   }
 
   private async post(body: Record<string, unknown>, signal?: AbortSignal): Promise<Record<string, unknown>> {
+    const bucket = sharedBucket(this.baseUrl, this.tuning.rpmLimit ?? (isLocalUrl(this.baseUrl) ? 0 : 15));
+    try { await bucket.acquire(signal); } catch { throw new ProviderError('WORKER_SHUTDOWN'); }
     const timeout = AbortSignal.timeout(this.timeoutMs);
     const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
     let response: Response;
@@ -94,7 +97,22 @@ export class OpenAiCompatibleProvider implements ChatProvider {
     } catch {
       throw new ProviderError(timeout.aborted ? 'PROVIDER_TIMEOUT' : 'PROVIDER_BAD_RESPONSE');
     }
-    if (response.status === 429 || response.status === 503) throw new RateLimitError(`PROVIDER_HTTP_${response.status}`, retryAfterMs(response.headers.get('retry-after')));
+    if (response.status === 429 || response.status === 503) {
+      const delay = retryAfterMs(response.headers.get('retry-after'));
+      if (response.status === 429) {
+        let message = '';
+        // Gemini (endpoint OpenAI) trả lỗi dạng mảng `[{"error": {...}}]`; API khác trả object `{"error": {...}}`.
+        try { const parsed = JSON.parse(text); message = String((Array.isArray(parsed) ? parsed[0] : parsed)?.error?.message ?? ''); } catch { /* Không ghi body vào lỗi/log. */ }
+        const duration = /Please retry in\s+((?:\d+(?:\.\d+)?[hms])+)/i.exec(message)?.[1];
+        const bodyDelay = duration ? [...duration.matchAll(/(\d+(?:\.\d+)?)([hms])/g)].reduce((sum, part) => sum + Number(part[1]) * ({ h: 3600, m: 60, s: 1 }[part[2]] ?? 0), 0) * 1000 : undefined;
+        const quotaDelay = delay === undefined ? bodyDelay : bodyDelay === undefined ? delay : Math.max(delay, bodyDelay);
+        if (/per day/i.test(message) || (quotaDelay !== undefined && quotaDelay > 600_000)) {
+          throw new ProviderError('PROVIDER_QUOTA_EXHAUSTED', quotaDelay === undefined ? undefined : Math.ceil(quotaDelay / 1000));
+        }
+      }
+      if (response.status === 429 && delay !== undefined) bucket.pause(delay);
+      throw new RateLimitError(`PROVIDER_HTTP_${response.status}`, delay);
+    }
     if (!response.ok) throw new ProviderError(`PROVIDER_HTTP_${response.status}`);
     try {
       return JSON.parse(text) as Record<string, unknown>;
@@ -151,17 +169,27 @@ export class OpenAiCompatibleProvider implements ChatProvider {
 /** Lỗi do model quá tải/treo, không phải do request: đáng thử sang model khác cùng endpoint. */
 const TRANSIENT_CODES = new Set(['PROVIDER_TIMEOUT', 'PROVIDER_HTTP_429', 'PROVIDER_HTTP_500', 'PROVIDER_HTTP_502', 'PROVIDER_HTTP_503', 'PROVIDER_HTTP_504']);
 const COOLDOWN_MS = 10 * 60_000;
+/** Lỗi provider chỉ làm hỏng một câu (slot), không làm hỏng cả job: job vẫn lưu các câu khác. */
+export function isSlotRecoverable(error: unknown): error is ProviderError {
+  return error instanceof ProviderError && (TRANSIENT_CODES.has(error.code) || error.code === 'PROVIDER_UNREACHABLE' || error.code === 'PROVIDER_BAD_RESPONSE');
+}
 /** Model vừa lỗi tạm thời → tạm xếp sau các model khác trong 10 phút (dùng chung giữa các job của worker). */
 const cooldownUntil = new Map<string, number>();
 
 /**
  * Model chính quá tải (Gemini trả 503 hoặc treo tới hết thời gian chờ) → chuyển sang model dự phòng
  * trong AI_FALLBACK_MODELS thay vì làm hỏng cả job.
+ * Treo/5xx ở mọi model → thử lại cả vòng tối đa `timeoutRetries` lần (đo 2026-11-28: Gemini flash-lite treo
+ * ngẫu nhiên ~6% lần gọi, lần gọi lại ngay thường trả lời trong 1–2 s). 429 đã được chờ ở từng model nên không lặp vòng.
  */
 export class FallbackProvider implements ChatProvider {
   readonly name: string;
   private current: ChatProvider;
-  constructor(private readonly providers: ChatProvider[], private readonly key: (p: ChatProvider) => string = (p) => p.model) {
+  constructor(
+    private readonly providers: ChatProvider[],
+    private readonly key: (p: ChatProvider) => string = (p) => p.model,
+    private readonly timeoutRetries = 0,
+  ) {
     this.name = providers[0].name;
     this.current = providers[0];
   }
@@ -172,21 +200,39 @@ export class FallbackProvider implements ChatProvider {
   }
 
   async chat(messages: ChatMessage[], options: ChatOptions = {}): Promise<ChatResult> {
-    const now = Date.now();
-    const ready = this.providers.filter((p) => (cooldownUntil.get(this.key(p)) ?? 0) <= now);
-    const cooling = this.providers.filter((p) => !ready.includes(p));
     let firstError: ProviderError | undefined;
-    for (const provider of [...ready, ...cooling]) {
-      try {
-        const result = await provider.chat(messages, options);
-        cooldownUntil.delete(this.key(provider));
-        this.current = provider;
-        return result;
-      } catch (error) {
-        if (!(error instanceof ProviderError) || !TRANSIENT_CODES.has(error.code) || options.signal?.aborted) throw error;
-        cooldownUntil.set(this.key(provider), Date.now() + COOLDOWN_MS);
-        firstError ??= error;
+    let extraCalls = 0;
+    const exhausted = new Map<ChatProvider, ProviderError>();
+    for (let round = 0; round <= this.timeoutRetries; round++) {
+      const now = Date.now();
+      const ready = this.providers.filter((p) => (cooldownUntil.get(this.key(p)) ?? 0) <= now);
+      const cooling = this.providers.filter((p) => !ready.includes(p));
+      let retryable = false;
+      for (const provider of [...ready, ...cooling]) {
+        if (exhausted.has(provider)) continue;
+        try {
+          const result = await provider.chat(messages, options);
+          cooldownUntil.delete(this.key(provider));
+          this.current = provider;
+          return extraCalls ? { ...result, modelCalls: (result.modelCalls ?? 1) + extraCalls } : result;
+        } catch (error) {
+          if (error instanceof ProviderError && error.code === 'PROVIDER_QUOTA_EXHAUSTED' && !options.signal?.aborted) {
+            exhausted.set(provider, error);
+            extraCalls++;
+            continue;
+          }
+          if (!(error instanceof ProviderError) || !TRANSIENT_CODES.has(error.code) || options.signal?.aborted) throw error;
+          if (this.providers.length > 1) cooldownUntil.set(this.key(provider), Date.now() + COOLDOWN_MS);
+          firstError ??= error;
+          extraCalls++;
+          if (error.code !== 'PROVIDER_HTTP_429') retryable = true;
+        }
       }
+      if (!retryable) break;
+    }
+    if (exhausted.size === this.providers.length) {
+      const waits = [...exhausted.values()].flatMap(error => error.retryAfterSeconds === undefined ? [] : [error.retryAfterSeconds]);
+      throw new ProviderError('PROVIDER_QUOTA_EXHAUSTED', waits.length ? Math.min(...waits) : undefined);
     }
     throw firstError ?? new ProviderError('PROVIDER_UNREACHABLE');
   }
@@ -196,8 +242,8 @@ export function resetProviderCooldowns(): void {
   cooldownUntil.clear();
 }
 
-export type ProviderConfig = { provider: string; baseUrl: string; model: string; apiKey: string; timeoutMs: number; allowRemote: boolean; localHosts: Set<string>; reasoningEffort?: string; rateLimitRetries?: number; fallbackModels?: string[] };
-export type ProviderTuning = { localExtras?: boolean; reasoningEffort?: string; rateLimitRetries?: number; retryBaseMs?: number };
+export type ProviderConfig = { provider: string; baseUrl: string; model: string; apiKey: string; timeoutMs: number; allowRemote: boolean; localHosts: Set<string>; reasoningEffort?: string; rateLimitRetries?: number; fallbackModels?: string[]; timeoutRetries?: number; rpmLimit?: number };
+export type ProviderTuning = { localExtras?: boolean; reasoningEffort?: string; rateLimitRetries?: number; retryBaseMs?: number; rpmLimit?: number };
 
 class RateLimitError extends ProviderError {
   constructor(code: string, readonly retryAfterMs?: number) {
@@ -225,15 +271,19 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 export function readProviderConfig(env: NodeJS.ProcessEnv = process.env): ProviderConfig {
   return {
     provider: (env.AI_PROVIDER ?? 'mock').trim().toLowerCase(),
+    rpmLimit: rpmLimit(env),
     baseUrl: (env.AI_BASE_URL ?? '').trim(),
     model: (env.AI_MODEL ?? '').trim(),
     apiKey: env.AI_API_KEY ?? '',
-    timeoutMs: Number(env.AI_REQUEST_TIMEOUT_MS ?? 240_000),
+    // Máy cục bộ (GPU nhỏ) có thể cần vài phút; API ngoài bình thường trả lời trong vài giây nên treo lâu là treo thật.
+    timeoutMs: Number(env.AI_REQUEST_TIMEOUT_MS?.trim() || (isLocalUrl((env.AI_BASE_URL ?? '').trim(), localHosts(env)) ? 240_000 : 25_000)),
     allowRemote: env.AI_ALLOW_REMOTE === 'true',
     localHosts: localHosts(env),
     reasoningEffort: (env.AI_REASONING_EFFORT ?? 'none').trim().toLowerCase() || 'none',
     rateLimitRetries: Math.max(0, Math.min(6, Number(env.AI_RATE_LIMIT_RETRIES ?? 3) || 0)),
     fallbackModels: (env.AI_FALLBACK_MODELS ?? '').split(',').map((m) => m.trim()).filter(Boolean),
+    // Mặc định thử lại 2 vòng khi gọi API ngoài, 0 với máy cục bộ (treo ở đó thường là quá tải thật).
+    timeoutRetries: Math.max(0, Math.min(5, Number(env.AI_TIMEOUT_RETRIES?.trim() || (isLocalUrl((env.AI_BASE_URL ?? '').trim(), localHosts(env)) ? 0 : 2)) || 0)),
   };
 }
 
@@ -251,8 +301,16 @@ export function createProvider(config: ProviderConfig, jobModel?: string | null)
     localExtras: isLocalUrl(config.baseUrl, config.localHosts),
     reasoningEffort: config.reasoningEffort,
     rateLimitRetries: config.rateLimitRetries,
+    rpmLimit: config.rpmLimit,
   };
   const models = [...new Set([model, ...(config.fallbackModels ?? [])])];
   const providers = models.map((m) => new OpenAiCompatibleProvider(config.baseUrl, m, config.apiKey, config.timeoutMs, tuning));
-  return providers.length === 1 ? providers[0] : new FallbackProvider(providers, (p) => `${config.baseUrl}|${p.model}`);
+  const timeoutRetries = config.timeoutRetries ?? 0;
+  return providers.length === 1 && !timeoutRetries ? providers[0] : new FallbackProvider(providers, (p) => `${config.baseUrl}|${p.model}`, timeoutRetries);
+}
+
+function rpmLimit(env: NodeJS.ProcessEnv) {
+  const fallback = isLocalUrl((env.AI_BASE_URL ?? '').trim(), localHosts(env)) ? 0 : 15;
+  const n = Number(env.AI_RPM_LIMIT?.trim() || fallback);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
 }

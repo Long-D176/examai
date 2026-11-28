@@ -6,12 +6,14 @@ import { NavLink } from 'react-router-dom';
 import { api } from '../../api';
 import type { AiCandidate, AiConfig, AiJob, ErrorProp, Subject } from '../../types';
 import { Badge, Empty, Field, Notice, PageIntro, Panel } from '../../ui';
+import { aiDuplicateWarning, aiProgressText, shortDocumentWarning } from './ai-status';
 
 // Mã lỗi do worker/API ghi; giữ mã gốc trong ngoặc để tra cứu docs/API.md.
 export const AI_JOB_ERRORS: Record<string, string> = {
   AI_DOCUMENT_REQUIRED: 'Cần chọn ít nhất một tài liệu nguồn đã sẵn sàng.',
   DOCUMENT_HAS_NO_TEXT: 'Tài liệu không có văn bản để sinh câu hỏi (PDF scan cần OCR).',
   PROVIDER_TIMEOUT: 'Model AI không phản hồi kịp thời gian chờ.',
+  JOB_BUDGET_EXCEEDED: 'Tác vụ AI đã hết thời gian cho phép. Hãy thử lại với ít câu hơn.',
   PROVIDER_UNREACHABLE: 'Không kết nối được tới máy chủ model AI. Kiểm tra model cục bộ đã chạy chưa.',
   PROVIDER_BAD_RESPONSE: 'Máy chủ model AI trả về dữ liệu không đọc được.',
   PROVIDER_INVALID_OUTPUT: 'Model AI không tạo được câu hỏi đúng định dạng sau số lần thử cho phép.',
@@ -39,7 +41,8 @@ export const AI_CANDIDATE_ERRORS: Record<string, string> = {
   multiple_correct: 'Có phương án khác cũng được tài liệu khẳng định là đúng (câu có nhiều đáp án đúng).',
 };
 
-export function aiJobErrorText(code?: string | null) {
+export function aiJobErrorText(code?: string | null, retryAfterSeconds?: number) {
+  if (code === 'PROVIDER_QUOTA_EXHAUSTED') return `Đã hết hạn mức AI miễn phí trong ngày.${retryAfterSeconds !== undefined ? ` Có thể thử lại sau khoảng ${Math.ceil(retryAfterSeconds / 3600)} giờ.` : ''}`;
   if (!code) return 'Tác vụ AI thất bại.';
   return `${AI_JOB_ERRORS[code] ?? (code.startsWith('PROVIDER_HTTP_') ? 'Máy chủ model AI trả lỗi HTTP.' : 'Tác vụ AI thất bại.')} (${code})`;
 }
@@ -54,6 +57,7 @@ export function aiCandidateErrorText(item: unknown) {
 }
 
 export function AiQuestions({ setError }: ErrorProp) {
+  const [warning, setWarning] = useState('');
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [subjectId, setSubjectId] = useState('');
   const [quality, setQuality] = useState<'FAST' | 'THOROUGH'>('THOROUGH');
@@ -153,7 +157,7 @@ export function AiQuestions({ setError }: ErrorProp) {
     const d = new FormData(e.currentTarget);
     setBusy(true);
     try {
-      const j = await api<{ id: string; status: string; provider: string }>('/ai/jobs', {
+      const j = await api<{ id: string; status: string; provider: string; warnings?: string[]; suggestedCount?: number }>('/ai/jobs', {
         method: 'POST',
         body: JSON.stringify({
           subjectId,
@@ -164,6 +168,7 @@ export function AiQuestions({ setError }: ErrorProp) {
         }),
       });
       setJob({ ...j, quality, candidates: [] } as typeof job & object);
+      setWarning(shortDocumentWarning(j, Number(d.get('count'))));
       setJobId(j.id);
       setProviderBadge(j.provider);
       const params = new URLSearchParams(window.location.search); params.set('job', j.id); window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
@@ -312,6 +317,8 @@ export function AiQuestions({ setError }: ErrorProp) {
           </form>
         </Panel>
         <section>
+          {warning && <Notice tone="info">{warning}</Notice>}
+          {job && aiDuplicateWarning(job) && <Notice tone="info">{aiDuplicateWarning(job)}</Notice>}
           <div className="section-heading">
             <div>
               <h2>Kết quả sinh câu hỏi</h2>
@@ -325,16 +332,13 @@ export function AiQuestions({ setError }: ErrorProp) {
               title="Chưa có tác vụ AI"
               text={documentRequired ? 'Tải lên tài liệu nguồn (PDF, Word, Excel, CSV, TXT), chọn môn, độ khó và số câu.' : 'Chọn tài liệu nếu cần nguồn trích dẫn, hoặc tiếp tục mà không dùng tài liệu.'}
             />
-          ) : ['PENDING', 'QUEUED', 'RUNNING'].includes(job.status) ? (
-            <div className="ai-skeleton">
-              <Notice tone="info">Đang tạo câu hỏi bằng {providerLabel(job.provider)}. Model cục bộ có thể mất vài phút cho nhiều câu.</Notice>
-              <div className="skeleton-block candidate" />
-            </div>
           ) : job.status === 'FAILED' && !job.candidates.length ? (
-              <Notice tone="error">{providerLabel(job.provider)} · {aiJobErrorText(job.errorCode)}</Notice>
+              <Notice tone="error">{providerLabel(job.provider)} · {aiJobErrorText(job.errorCode, job.stats?.retryAfterSeconds)}</Notice>
           ) : (
             <div className="candidate-list">
-              {job.status === 'FAILED' && <Notice tone="error">{providerLabel(job.provider)} · {aiJobErrorText(job.errorCode)}</Notice>}
+              {['PENDING', 'QUEUED', 'RUNNING'].includes(job.status) && <Notice tone="info">Đang tạo câu hỏi bằng {providerLabel(job.provider)}. {aiProgressText(job)}</Notice>}
+              {job.status === 'FAILED' && <Notice tone="error">{providerLabel(job.provider)} · {aiJobErrorText(job.errorCode, job.stats?.retryAfterSeconds)}</Notice>}
+              {job.errorCode === 'PARTIAL_RESULT' && job.stats?.quotaExhausted && <Notice tone="info">{aiJobErrorText('PROVIDER_QUOTA_EXHAUSTED', job.stats.retryAfterSeconds)}</Notice>}
               {job.errorCode === 'PARTIAL_RESULT' && <Notice tone="info">Chỉ {job.stats?.valid ?? 0}/{job.stats?.requested ?? job.candidates.length} câu vượt qua mọi bước kiểm tra tự động. Câu có cảnh báo cần sửa trước khi đưa vào ngân hàng.</Notice>}
               {job.candidates.map((c, i) => (
                 <article className="candidate-card" key={c.id}>

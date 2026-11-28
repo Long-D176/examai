@@ -50,7 +50,7 @@
     },
     {
      "role": "user",
-     "content": "Môn học: Mạng máy tính\nChủ đề: TLS\nĐộ khó: khó (vận dụng hoặc so sánh nhiều ý trong tài liệu)\n\nTÀI LIỆU:\nTiếng Việt có NFD.\n\nDựa trên TÀI LIỆU, hãy tạo một câu hỏi trắc nghiệm. Trả về JSON đúng dạng:\n{\"question\": \"...\", \"options\": [\"...\", \"...\", \"...\", \"...\"], \"answer\": \"A\", \"explanation\": \"...\"}\ntrong đó options là 4 phương án theo thứ tự A, B, C, D và answer là một chữ cái A, B, C hoặc D."
+     "content": "Môn học: Mạng máy tính\nChủ đề: TLS\nĐộ khó: khó (phân tích tình huống)\n\nMức HARD: yêu cầu phân tích tình huống, kết hợp các căn cứ trong tài liệu để chọn cách giải quyết. Không hỏi lại nguyên văn một định nghĩa.\n\nTÀI LIỆU:\nTiếng Việt có NFD.\n\nDựa trên TÀI LIỆU, hãy tạo một câu hỏi trắc nghiệm. Trả về JSON đúng dạng:\n{\"question\": \"...\", \"options\": [\"...\", \"...\", \"...\", \"...\"], \"answer\": \"A\", \"explanation\": \"...\"}\ntrong đó options là 4 phương án theo thứ tự A, B, C, D và answer là một chữ cái A, B, C hoặc D."
     }
    ]
   },
@@ -68,7 +68,7 @@
     },
     {
      "role": "user",
-     "content": "Môn học: CSDL\nĐộ khó: dễ (nhớ hoặc nhận biết một ý nêu trực tiếp trong tài liệu)\n\nTÀI LIỆU:\nabc\n\nDựa trên TÀI LIỆU, hãy tạo một câu hỏi trắc nghiệm. Trả về JSON đúng dạng:\n{\"question\": \"...\", \"options\": [\"...\", \"...\", \"...\", \"...\"], \"answer\": \"A\", \"explanation\": \"...\"}\ntrong đó options là 4 phương án theo thứ tự A, B, C, D và answer là một chữ cái A, B, C hoặc D."
+     "content": "Môn học: CSDL\nĐộ khó: dễ (nhớ và hiểu)\n\nMức EASY: kiểm tra nhớ và hiểu một ý; yêu cầu nhận biết qua ví dụ hoặc diễn giải. Không hỏi lại nguyên văn một định nghĩa.\n\nTÀI LIỆU:\nabc\n\nDựa trên TÀI LIỆU, hãy tạo một câu hỏi trắc nghiệm. Trả về JSON đúng dạng:\n{\"question\": \"...\", \"options\": [\"...\", \"...\", \"...\", \"...\"], \"answer\": \"A\", \"explanation\": \"...\"}\ntrong đó options là 4 phương án theo thứ tự A, B, C, D và answer là một chữ cái A, B, C hoặc D."
     }
    ]
   },
@@ -86,7 +86,7 @@
     },
     {
      "role": "user",
-     "content": "Môn học: CSDL\nĐộ khó: trung bình (hiểu và phân biệt khái niệm trong tài liệu)\n\nTÀI LIỆU:\nabc\n\nDựa trên TÀI LIỆU, hãy tạo một câu hỏi trắc nghiệm. Trả về JSON đúng dạng:\n{\"question\": \"...\", \"options\": [\"...\", \"...\", \"...\", \"...\"], \"answer\": \"A\", \"explanation\": \"...\"}\ntrong đó options là 4 phương án theo thứ tự A, B, C, D và answer là một chữ cái A, B, C hoặc D."
+     "content": "Môn học: CSDL\nĐộ khó: trung bình (áp dụng và so sánh)\n\nMức MEDIUM: yêu cầu áp dụng hoặc so sánh các ý trong tài liệu vào một ví dụ cụ thể. Không hỏi lại nguyên văn một định nghĩa.\n\nTÀI LIỆU:\nabc\n\nDựa trên TÀI LIỆU, hãy tạo một câu hỏi trắc nghiệm. Trả về JSON đúng dạng:\n{\"question\": \"...\", \"options\": [\"...\", \"...\", \"...\", \"...\"], \"answer\": \"A\", \"explanation\": \"...\"}\ntrong đó options là 4 phương án theo thứ tự A, B, C, D và answer là một chữ cái A, B, C hoặc D."
     }
    ]
   }

@@ -37,8 +37,8 @@ it('skips distractors on final self-check mismatch', async () => {
 it('reserves candidates synchronously across concurrent generation', async () => {
   const p = provider(); const existing: [string, string][] = [];
   const results = await Promise.all([0, 1].map(() => generateForWindow(p, window, { maxAttempts: 1, existing })));
-  expect(results.filter(r => !r.validationErrors.length)).toHaveLength(1);
-  expect(results.filter(r => r.validationErrors.includes('duplicate_in_job'))).toHaveLength(1);
+  expect(results.filter(r => r.payload && !r.validationErrors.length)).toHaveLength(1);
+  expect(results.filter(r => !r.payload && r.failures.includes('duplicate_in_job'))).toHaveLength(1);
   expect(existing).toHaveLength(1);
 });
 it('requires complete unique letters and real quotes', () => {

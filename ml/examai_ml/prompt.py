@@ -47,6 +47,9 @@ def build_user_prompt(
     parts = []
     if lines:
         parts.append("\n".join(lines))
+    guidance = spec["difficulty_instructions"].get(diff.lower()) if diff else None
+    if guidance:
+        parts.append(guidance)
     parts.append(f"{spec['context_header']}\n{ctx}")
     parts.append(spec["instruction"])
     return "\n\n".join(parts)

@@ -1,5 +1,13 @@
 {
-  "version": 1,
+  "version": 2,
+  "difficulty_instructions": {
+    "easy": "Mức EASY: kiểm tra nhớ và hiểu một ý; yêu cầu nhận biết qua ví dụ hoặc diễn giải. Không hỏi lại nguyên văn một định nghĩa.",
+    "medium": "Mức MEDIUM: yêu cầu áp dụng hoặc so sánh các ý trong tài liệu vào một ví dụ cụ thể. Không hỏi lại nguyên văn một định nghĩa.",
+    "hard": "Mức HARD: yêu cầu phân tích tình huống, kết hợp các căn cứ trong tài liệu để chọn cách giải quyết. Không hỏi lại nguyên văn một định nghĩa."
+  },
+  "batch_instruction": "Dựa trên TÀI LIỆU, tạo {count} câu hỏi, mỗi câu hỏi một ý KHÁC NHAU. Không hỏi lại cùng sự kiện bằng cách diễn đạt khác. Tuân thủ danh sách CÁC CÂU ĐÃ CÓ. Mỗi câu có question, options gồm đúng 4 phương án, answer là A/B/C/D và explanation. Trả về JSON {\"questions\": [{\"question\": \"...\", \"options\": [\"...\", \"...\", \"...\", \"...\"], \"answer\": \"A\", \"explanation\": \"...\"}]}.",
+  "batch_system_prompt": "Bạn là trợ lý soạn câu hỏi trắc nghiệm cho giảng viên. Chỉ dùng kiến thức trong TÀI LIỆU. Sinh một lô câu hỏi với các ý khác nhau; mỗi câu có đúng một đáp án đúng và ba phương án sai hợp lý, độ dài tương đương. Không chép nguyên văn câu dài vào đáp án, không dùng phương án gộp kiểu tất cả đều đúng. Lời giải ngắn gọn có căn cứ. Chỉ trả về đối tượng JSON chứa questions.",
+  "batch_output_schema": { "type": "object", "properties": { "questions": { "type": "array", "minItems": 1, "maxItems": 10 } }, "required": ["questions"], "additionalProperties": false },
   "_comment": "Nguồn duy nhất cho prompt, schema đầu ra và luật cấu trúc. Dùng bởi ml/examai_ml (huấn luyện, bộ đo) và apps/worker (đọc lúc chạy). Sửa ở đây, không chép sang nơi khác.",
   "system_prompt": "Bạn là trợ lý soạn câu hỏi trắc nghiệm cho giảng viên. Bạn chỉ dùng kiến thức có trong phần TÀI LIỆU được cung cấp.\n\nQuy tắc:\n- Tạo đúng một câu hỏi trắc nghiệm có đúng 4 phương án và chỉ một phương án đúng.\n- Đáp án đúng phải được tài liệu nêu rõ; không dùng kiến thức bên ngoài tài liệu.\n- Ba phương án sai phải hợp lý nhưng sai rõ ràng theo tài liệu.\n- Không dùng các phương án kiểu \"tất cả đều đúng\", \"cả A và B\", \"không có đáp án nào\".\n- Các phương án có độ dài tương đương nhau; không để đáp án đúng luôn dài nhất.\n- Không chép nguyên văn cả câu dài từ tài liệu vào phương án đúng.\n- Lời giải ngắn gọn, nêu căn cứ trong tài liệu.\n- Chỉ trả về một đối tượng JSON, không thêm chữ nào khác.",
   "user_fields": {
@@ -8,12 +16,13 @@
     "difficulty": "Độ khó"
   },
   "difficulty_labels": {
-    "easy": "dễ (nhớ hoặc nhận biết một ý nêu trực tiếp trong tài liệu)",
-    "medium": "trung bình (hiểu và phân biệt khái niệm trong tài liệu)",
-    "hard": "khó (vận dụng hoặc so sánh nhiều ý trong tài liệu)"
+    "easy": "dễ (nhớ và hiểu)",
+    "medium": "trung bình (áp dụng và so sánh)",
+    "hard": "khó (phân tích tình huống)"
   },
   "context_header": "TÀI LIỆU:",
   "instruction": "Dựa trên TÀI LIỆU, hãy tạo một câu hỏi trắc nghiệm. Trả về JSON đúng dạng:\n{\"question\": \"...\", \"options\": [\"...\", \"...\", \"...\", \"...\"], \"answer\": \"A\", \"explanation\": \"...\"}\ntrong đó options là 4 phương án theo thứ tự A, B, C, D và answer là một chữ cái A, B, C hoặc D.",
+  "avoid_header": "CÁC CÂU ĐÃ CÓ TRONG LƯỢT NÀY — câu mới phải hỏi một ý KHÁC trong TÀI LIỆU, không hỏi lại cùng ý và không dùng lại cùng đáp án đúng dưới cách diễn đạt khác:",
   "output_schema": {
     "type": "object",
     "properties": {

@@ -2,6 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { completion, isDistractorCheck, isSelfCheck, NOT_SUPPORTED, startFakeOpenAi, type FakeResponder } from './fake-openai';
 import { createWorker } from './worker';
+import { isSameFactInJob } from './spec';
 
 /**
  * Chạy worker thật trên PostgreSQL (database *_test) với một server HTTP giả đóng vai
@@ -55,6 +56,42 @@ async function createJob(count: number, opts: { provider?: string; withDocument?
 }
 
 describe('AI worker with an OpenAI-compatible provider', () => {
+  it.each(['single', 'batch'])('quota ngày dừng job %s sau một request mỗi model, không backoff', async mode => {
+    const message = 'You exceeded your current quota. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemini-3.1-flash-lite, description: Generate content requests per day limit exceeded on Free Tier.\nPlease retry in 13h52m24.84s.';
+    const s = await server(() => ({ status: 429, body: { error: { code: 429, status: 'RESOURCE_EXHAUSTED', message } } }));
+    const job = await createJob(5);
+    const started = Date.now();
+    await workerFor(s.baseUrl, { AI_GENERATION_MODE: mode, AI_SLOT_CONCURRENCY: '1', AI_FALLBACK_MODELS: 'backup', AI_TIMEOUT_RETRIES: '2' }).aiTick(job.id);
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(s.requests.map(r => r.model)).toEqual(['fake-model', 'backup']);
+    const done = await prisma.aiGenerationJob.findUniqueOrThrow({ where: { id: job.id } });
+    expect(done).toMatchObject({ status: 'FAILED', errorCode: 'PROVIDER_QUOTA_EXHAUSTED', stats: { quotaExhausted: true, retryAfterSeconds: 49945, stored: 0 } });
+    expect(JSON.stringify(logs)).not.toContain(message);
+  });
+  it('quota ngày giữ câu đã lưu và kết thúc PARTIAL_RESULT', async () => {
+    const ok = okResponder();
+    let generated = false;
+    const s = await server((body, index) => {
+      if (isSelfCheck(body) || isDistractorCheck(body)) return ok(body, index);
+      if (!generated) { generated = true; return ok(body, index); }
+      return { status: 429, headers: { 'retry-after': '3601' }, body: { error: { message: 'quota' } } };
+    });
+    const job = await createJob(5);
+    await workerFor(s.baseUrl, { AI_SLOT_CONCURRENCY: '1' }).aiTick(job.id);
+    const done = await prisma.aiGenerationJob.findUniqueOrThrow({ where: { id: job.id }, include: { candidates: true } });
+    expect(done).toMatchObject({ status: 'SUCCEEDED', errorCode: 'PARTIAL_RESULT', stats: { quotaExhausted: true, retryAfterSeconds: 3601, stored: 1 } });
+    expect(done.candidates).toHaveLength(1);
+    expect(s.requests.filter(r => !isSelfCheck(r) && !isDistractorCheck(r))).toHaveLength(2);
+  });
+  it('quota ngày hủy request đang treo ở cửa sổ song song', async () => {
+    const s = await server((_, index) => index === 0 ? { status: 429, delayMs: 30, body: { error: { message: 'requests per day' } } } : 'hang');
+    const job = await createJob(5);
+    const started = Date.now();
+    await workerFor(s.baseUrl, { AI_SLOT_CONCURRENCY: '2' }).aiTick(job.id);
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(s.requests).toHaveLength(2);
+    expect(await prisma.aiGenerationJob.findUniqueOrThrow({ where: { id: job.id } })).toMatchObject({ status: 'FAILED', errorCode: 'PROVIDER_QUOTA_EXHAUSTED', stats: { quotaExhausted: true } });
+  });
   it('khi máy chủ tắt AI, job mock tồn đọng cũng FAILED và không sinh ứng viên', async () => {
     const job = await createJob(1, { provider: 'mock', withDocument: false });
     await workerFor('http://127.0.0.1:9', { AI_PROVIDER: 'disabled' }).aiTick(job.id);
@@ -155,12 +192,44 @@ describe('AI worker with an OpenAI-compatible provider', () => {
     const ai = worker.aiTick(job.id);
     const gradeStarted = Date.now();
     await worker.gradeTick();
+    console.info('G08', JSON.stringify(logs.filter(event => event.event === 'grade_tick_timing').at(-1)));
     expect(Date.now() - gradeStarted).toBeLessThan(2000); // không bị job AI chặn
     expect((await prisma.attempt.findUniqueOrThrow({ where: { id: attempt.id } })).status).toBe('AUTO_SUBMITTED');
     await worker.gradeTick();
     expect(await prisma.notification.count({ where: { userId: ids.student, dedupeKey: `attempt:${attempt.id}` } })).toBe(1);
     await ai;
     expect(await prisma.aiGenerationJob.findUniqueOrThrow({ where: { id: job.id } })).toMatchObject({ status: 'FAILED', errorCode: 'PROVIDER_TIMEOUT', leaseUntil: null });
+  });
+
+  it('a slot whose provider call hangs only leaves that question missing; the job keeps the others', async () => {
+    // Slot 0 nhận context bắt đầu ở "Trang 1 đoạn 2": mọi lần sinh cho context đó đều treo.
+    const ok = okResponder();
+    const s = await server((body, ...rest) => {
+      const user = (body.messages as { content: string }[])[1]?.content ?? '';
+      return !isSelfCheck(body) && !isDistractorCheck(body) && user.includes('Trang 1 đoạn 2.') ? 'hang' : ok(body, ...rest);
+    });
+    const job = await createJob(3);
+    await workerFor(s.baseUrl, { AI_REQUEST_TIMEOUT_MS: '500' }).aiTick(job.id);
+    const done = await prisma.aiGenerationJob.findUniqueOrThrow({ where: { id: job.id }, include: { candidates: { orderBy: { slot: 'asc' } } } });
+    expect(done).toMatchObject({ status: 'SUCCEEDED', errorCode: 'PARTIAL_RESULT', leaseUntil: null });
+    expect(done.candidates.map((c) => c.slot)).toEqual([1, 2]);
+    expect(done.stats).toMatchObject({ valid: 2, stored: 2, missing: 1, failedSlots: [0], failures: { PROVIDER_TIMEOUT: 2 } });
+    expect(logs).toContainEqual(expect.objectContaining({ event: 'ai_slot_provider_error', jobId: job.id, slot: 0, errorCode: 'PROVIDER_TIMEOUT' }));
+  });
+
+  it('retries a slot that hung once at the end of the job and still completes every question', async () => {
+    const ok = okResponder();
+    let hung = false;
+    const s = await server((body, ...rest) => {
+      if (!hung && !isSelfCheck(body) && !isDistractorCheck(body)) { hung = true; return 'hang'; }
+      return ok(body, ...rest);
+    });
+    const job = await createJob(3);
+    await workerFor(s.baseUrl, { AI_REQUEST_TIMEOUT_MS: '500' }).aiTick(job.id);
+    const done = await prisma.aiGenerationJob.findUniqueOrThrow({ where: { id: job.id }, include: { candidates: true } });
+    expect(done).toMatchObject({ status: 'SUCCEEDED', errorCode: null });
+    expect(done.candidates).toHaveLength(3);
+    expect(done.stats).toMatchObject({ valid: 3, failedSlots: [], failures: { PROVIDER_TIMEOUT: 1 } });
   });
 
   it('fails with PROVIDER_UNREACHABLE when the endpoint is down', async () => {
@@ -315,5 +384,74 @@ describe('AI worker with an OpenAI-compatible provider', () => {
     const text = JSON.stringify(logs);
     expect(text).not.toContain('ClientHello');
     expect(text).not.toContain('Câu hỏi số');
+  });
+
+  const distinct = [
+    ['Thiết bị nào lưu dữ liệu tạm thời khi chương trình đang chạy?', 'RAM'],
+    ['Thành phần thực thi lệnh số học và điều khiển là gì?', 'CPU'],
+    ['Bộ phận nào giữ tệp khi ngắt nguồn điện?', 'SSD'],
+    ['Người dùng nhập ký tự qua thiết bị nào?', 'Bàn phím'],
+    ['Thiết bị hiển thị hình ảnh cho người dùng là gì?', 'Màn hình'],
+  ].map(([question, answer]) => ({ question, options: ['Router', answer, 'Modem', 'Switch'], answer: 'B', explanation: 'Theo tài liệu tổng hợp kiểm thử.' }));
+  async function oneChunkJob() {
+    const document = await prisma.knowledgeDocument.create({ data: { ownerId: ids.lecturer, sourceName: 'synthetic.txt', storagePath: '/dev/null', contentHash: `synthetic-${Date.now()}-${Math.random()}`, status: 'READY', chunks: { create: { page: 1, ordinal: 0, text: 'RAM lưu dữ liệu tạm. CPU thực thi lệnh. SSD giữ tệp khi mất điện. Bàn phím nhập ký tự. Màn hình hiển thị hình ảnh.' } } } });
+    const job = await createJob(5, { withDocument: false });
+    await prisma.aiGenerationJob.update({ where: { id: job.id }, data: { documents: { create: { documentId: document.id } } } });
+    return job;
+  }
+  it('G07a: một chunk, năm ý khác nhau theo avoid, cùng window không sinh đồng thời', async () => {
+    const s = await server(body => {
+      if (isDistractorCheck(body)) return { body: NOT_SUPPORTED };
+      if (isSelfCheck(body)) return { body: CHECK('B') };
+      const prompt = (body.messages as { content: string }[])[1].content;
+      const question = distinct.find(q => !prompt.includes(q.question)) ?? distinct[0];
+      return { body: completion(JSON.stringify(question)) };
+    });
+    const job = await oneChunkJob();
+    await workerFor(s.baseUrl, { AI_SLOT_CONCURRENCY: '4' }).aiTick(job.id);
+    const done = await prisma.aiGenerationJob.findUniqueOrThrow({ where: { id: job.id }, include: { candidates: true } });
+    expect(done).toMatchObject({ status: 'SUCCEEDED', errorCode: null, stats: { progress: { done: 5, failed: 0, total: 5 }, generationCalls: 5 } });
+    expect(done.candidates).toHaveLength(5);
+    const pairs: [string, string][] = [];
+    for (const c of done.candidates) {
+      const p = c.payload as { question: string; options: string[]; answer: number };
+      expect(isSameFactInJob(p.question, p.options[p.answer], pairs)).toBe(false);
+      pairs.push([p.question, p.options[p.answer]]);
+    }
+  });
+  it('G07b: model chỉ lặp một câu thì lưu đúng một câu và PARTIAL_RESULT', async () => {
+    const s = await server(body => ({ body: isDistractorCheck(body) ? NOT_SUPPORTED : isSelfCheck(body) ? CHECK('B') : completion(JSON.stringify(distinct[0])) }));
+    const job = await oneChunkJob();
+    await workerFor(s.baseUrl, { AI_SLOT_CONCURRENCY: '4' }).aiTick(job.id);
+    const done = await prisma.aiGenerationJob.findUniqueOrThrow({ where: { id: job.id }, include: { candidates: true } });
+    expect(done).toMatchObject({ status: 'SUCCEEDED', errorCode: 'PARTIAL_RESULT', stats: { missing: 4, failures: { duplicate_in_job: 8 } } });
+    expect(done.candidates).toHaveLength(1);
+  });
+  it('G07c: hết hạn giữa slot vẫn lưu câu đang chạy, dừng slot mới', async () => {
+    const s = await server(body => ({ body: isDistractorCheck(body) ? NOT_SUPPORTED : isSelfCheck(body) ? CHECK('B') : completion(JSON.stringify(distinct[0])), delayMs: isSelfCheck(body) ? 450 : 0 }));
+    const job = await oneChunkJob();
+    await workerFor(s.baseUrl, { AI_JOB_BUDGET_MS: '300' }).aiTick(job.id);
+    const done = await prisma.aiGenerationJob.findUniqueOrThrow({ where: { id: job.id }, include: { candidates: true } });
+    expect(done).toMatchObject({ status: 'SUCCEEDED', errorCode: 'PARTIAL_RESULT', leaseUntil: null, stats: { budgetExceeded: true, missing: 4 } });
+    expect(done.candidates).toHaveLength(1);
+  });
+  it('G07c biên: hết hạn mà không có câu thì FAILED với mã budget', async () => {
+    const s = await server(() => ({ body: completion('không phải JSON'), delayMs: 100 }));
+    const job = await oneChunkJob();
+    await workerFor(s.baseUrl, { AI_JOB_BUDGET_MS: '50', AI_MAX_ATTEMPTS_PER_QUESTION: '1' }).aiTick(job.id);
+    const done = await prisma.aiGenerationJob.findUniqueOrThrow({ where: { id: job.id }, include: { candidates: true } });
+    expect(done).toMatchObject({ status: 'FAILED', errorCode: 'JOB_BUDGET_EXCEEDED', leaseUntil: null, candidates: [], stats: { budgetExceeded: true } });
+  });
+  it('G07d: lô năm câu hợp lệ chỉ gọi sinh một lần, kiểm từng câu đầy đủ', async () => {
+    const s = await server(body => ({ body: isDistractorCheck(body) ? NOT_SUPPORTED : isSelfCheck(body) ? CHECK('B') : completion(JSON.stringify({ questions: distinct })) }));
+    const job = await oneChunkJob();
+    await workerFor(s.baseUrl, { AI_GENERATION_MODE: 'batch', AI_SLOT_CONCURRENCY: '4' }).aiTick(job.id);
+    const done = await prisma.aiGenerationJob.findUniqueOrThrow({ where: { id: job.id }, include: { candidates: true } });
+    expect(done).toMatchObject({ status: 'SUCCEEDED', errorCode: null, stats: { generationCalls: 1, modelCalls: 21, valid: 5 } });
+    expect(done.candidates).toHaveLength(5);
+    expect(done.candidates.every(c => (c.generationMeta as { mode: string }).mode === 'batch')).toBe(true);
+    expect(s.requests.filter(r => !isSelfCheck(r) && !isDistractorCheck(r))).toHaveLength(1);
+    expect(s.requests.filter(isSelfCheck)).toHaveLength(5);
+    expect(s.requests.filter(isDistractorCheck)).toHaveLength(15);
   });
 });

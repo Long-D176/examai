@@ -161,7 +161,9 @@ describe('generateForWindow against a fake OpenAI-compatible server', () => {
     expect(first.outcome.validationErrors).toEqual(['catch_all_option']);
     await close?.(); close = undefined;
     const dup = await run((body) => (isSelfCheck(body) ? { body: CHECK('B') } : { body: completion(JSON.stringify(GOOD)) }), { maxAttempts: 1, existing: ['máy khách gửi thông điệp nào đầu tiên trong tls?'] });
-    expect(dup.outcome.validationErrors).toEqual(['duplicate_in_job']);
+    // Câu trùng không được giữ làm ứng viên: slot để trống thay vì hiện thêm một bản của câu đã có.
+    expect(dup.outcome.payload).toBeUndefined();
+    expect(dup.outcome.failures).toEqual(['duplicate_in_job']);
   });
 
   it('falls back to tolerant parsing when json_schema is rejected', async () => {
@@ -292,7 +294,26 @@ describe('quality rules in the generation loop', () => {
   it('treats a near-duplicate of an earlier question with the same answer as duplicate_in_job', async () => {
     const earlier: [string, string][] = [['Máy khách gửi thông điệp nào đầu tiên khi mở phiên TLS?', 'ClientHello']];
     const { outcome, requests } = await run(() => ({ body: completion(JSON.stringify(GOOD)) }), 1, earlier);
-    expect(outcome.validationErrors).toEqual(['duplicate_in_job']);
+    expect(outcome.payload).toBeUndefined();
+    expect(outcome.failures).toEqual(['duplicate_in_job']);
     expect(requests).toHaveLength(1);
+  });
+
+  it('lists earlier questions in the prompt and raises the temperature after a duplicate', async () => {
+    const earlier: [string, string][] = [['Máy khách gửi thông điệp nào đầu tiên khi mở phiên TLS?', 'ClientHello']];
+    const other = { ...GOOD, question: 'Máy chủ trả lời ClientHello bằng thông điệp nào?', options: ['ClientHello', 'ServerHello', 'Finished', 'Certificate'], answer: 'B' };
+    let generations = 0;
+    const { outcome, requests } = await run((body) => {
+      if (isDistractorCheck(body)) return { body: NOT_SUPPORTED };
+      if (isSelfCheck(body)) return { body: CHECK('B') };
+      return { body: completion(JSON.stringify(generations++ === 0 ? GOOD : other)) };
+    }, 2, earlier);
+    expect(outcome.failures).toEqual(['duplicate_in_job']);
+    expect(outcome.payload?.question).toBe(other.question);
+    const gens = requests.filter((r) => !isSelfCheck(r) && !isDistractorCheck(r));
+    const user = (r: Record<string, unknown>) => (r.messages as { role: string; content: string }[]).find((m) => m.role === 'user')!.content;
+    expect(user(gens[0])).toContain('CÁC CÂU ĐÃ CÓ TRONG LƯỢT NÀY');
+    expect(user(gens[0])).toContain('- Máy khách gửi thông điệp nào đầu tiên khi mở phiên TLS? (đáp án: ClientHello)');
+    expect(gens.map((r) => r.temperature)).toEqual([0.7, 0.85]);
   });
 });

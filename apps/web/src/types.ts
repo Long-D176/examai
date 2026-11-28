@@ -178,7 +178,7 @@ export type AiJob = {
   model?: string | null;
   candidates: AiCandidate[];
   errorCode?: string | null;
-  stats?: { requested?: number; valid?: number; withErrors?: number; missing?: number } | null;
+  stats?: { requested?: number; valid?: number; withErrors?: number; missing?: number; progress?: { done: number; failed: number; total: number }; budgetExceeded?: boolean; quotaExhausted?: boolean; retryAfterSeconds?: number; failures?: Record<string, number> } | null;
 };
 
 export type AiConfig = { provider: string; disabled: boolean; model: string | null; isMock: boolean; requiresDocument: boolean };

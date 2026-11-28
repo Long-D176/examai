@@ -80,6 +80,12 @@ export class AiController {
       if (count !== dto.documentIds.length)
         throw new BadRequestException('Có tài liệu chưa sẵn sàng hoặc không thuộc bạn');
     }
+    const chunks = dto.documentIds?.length ? await this.prisma.knowledgeChunk.findMany({
+      where: { documentId: { in: dto.documentIds }, document: { ownerId: user.id, status: 'READY' } },
+      select: { text: true },
+    }) : [];
+    const suggestedCount = chunks.filter(chunk => chunk.text.trim().length > 0).length * 3;
+    const warnings = dto.documentIds?.length && dto.count > suggestedCount ? ['DOCUMENT_TOO_SHORT_FOR_COUNT'] : [];
     const provider = aiProvider();
     const job = await this.prisma.aiGenerationJob.create({
       data: {
@@ -94,7 +100,7 @@ export class AiController {
       },
       select: { id: true, status: true, provider: true, createdAt: true },
     });
-    return { ...job, httpStatus: 202 };
+    return { ...job, httpStatus: 202, warnings, ...(warnings.length ? { suggestedCount } : {}) };
   }
   @Get('jobs/:id')
   async get(@Param('id') id: string, @CurrentUser() user: AuthUser) {

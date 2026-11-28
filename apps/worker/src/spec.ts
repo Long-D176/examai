@@ -11,8 +11,12 @@ export type PromptSpec = {
   system_prompt: string;
   user_fields: { subject: string; topic: string; difficulty: string };
   difficulty_labels: Record<string, string>;
+  difficulty_instructions: Record<string, string>;
   context_header: string;
   instruction: string;
+  batch_instruction: string;
+  batch_system_prompt: string;
+  batch_output_schema: Record<string, unknown>;
   output_schema: Record<string, unknown> & { properties: Record<string, unknown>; required: string[] };
   answer_letters: string[];
   catch_all_patterns: string[];
@@ -63,7 +67,11 @@ function present(value: unknown): string | undefined {
   return UNKNOWN.has(text.toLowerCase()) ? undefined : text;
 }
 
-export type PromptInput = { context: string; subject?: string | null; topic?: string | null; difficulty?: string | null };
+/** avoid: [thân câu, đáp án đúng] đã sinh trong cùng job. Rỗng/thiếu thì prompt giống hệt gói Python (golden test). */
+export type PromptInput = { context: string; subject?: string | null; topic?: string | null; difficulty?: string | null; avoid?: [string, string][] };
+
+/** Số câu đã có tối đa được nhắc lại trong prompt (câu gần nhất trước). */
+const AVOID_LIMIT = 12;
 
 export function buildUserPrompt(input: PromptInput): string {
   const spec = loadSpec();
@@ -79,7 +87,12 @@ export function buildUserPrompt(input: PromptInput): string {
   if (!context) throw new Error('CONTEXT_REQUIRED');
   const parts: string[] = [];
   if (lines.length) parts.push(lines.join('\n'));
+  const guidance = difficulty ? spec.difficulty_instructions[difficulty.toLowerCase()] : undefined;
+  if (guidance) parts.push(guidance);
   parts.push(`${spec.context_header}\n${context}`);
+  const avoid = (input.avoid ?? []).filter(([q]) => normalizeText(q)).slice(-AVOID_LIMIT);
+  const avoidHeader = (spec as PromptSpec & { avoid_header?: string }).avoid_header;
+  if (avoid.length && avoidHeader) parts.push(`${avoidHeader}\n${avoid.map(([q, a]) => `- ${normalizeText(q)} (đáp án: ${normalizeText(a)})`).join('\n')}`);
   parts.push(spec.instruction);
   return parts.join('\n\n');
 }
@@ -89,6 +102,20 @@ export function buildMessages(input: PromptInput): ChatMessage[] {
     { role: 'system', content: loadSpec().system_prompt },
     { role: 'user', content: buildUserPrompt(input) },
   ];
+}
+
+export function buildBatchMessages(input: PromptInput, count: number): ChatMessage[] {
+  const spec = loadSpec();
+  const single = buildUserPrompt(input);
+  return [
+    { role: 'system', content: spec.batch_system_prompt },
+    { role: 'user', content: single.slice(0, -spec.instruction.length) + spec.batch_instruction.replace('{count}', String(count)) },
+  ];
+}
+
+export function batchSchema(count: number): Record<string, unknown> {
+  const spec = loadSpec();
+  return { ...spec.batch_output_schema, properties: { questions: { type: 'array', items: spec.output_schema, minItems: count, maxItems: count } } };
 }
 
 export function buildSelfCheckMessages(context: string, question: string, options: string[]): ChatMessage[] {
@@ -374,5 +401,30 @@ export function isNearDuplicate(question: string, answerText: string, existing: 
   return existing.some(([q, a]) => {
     const sim = jaccard(grams, charNgrams(q));
     return sim >= cfg.any_jaccard || (sim >= cfg.same_answer_jaccard && comparisonKey(a) === key);
+  });
+}
+
+const FACT_STOPWORDS = new Set(['là', 'các', 'của', 'những', 'một', 'và', 'có', 'được', 'cho', 'trong', 'với', 'thì', 'này', 'đó', 'nào', 'sau', 'đây', 'bài', 'toán']);
+const factWords = (text: string) => (comparisonKey(text).match(WORDS) ?? []).filter((w) => !FACT_STOPWORDS.has(w));
+/** Tỷ lệ từ (bỏ hư từ) của `part` có mặt trong `whole`. */
+function coverage(part: string, whole: string): number {
+  const words = factWords(part);
+  if (!words.length) return 0;
+  const pool = new Set(factWords(whole));
+  return words.filter((w) => pool.has(w)).length / words.length;
+}
+
+/**
+ * Hai câu trong cùng job hỏi cùng một điểm kiến thức, dù diễn đạt khác — điều trigram (isNearDuplicate) bỏ sót.
+ * Hiệu chỉnh trên 15 câu production 2026-11-28 (tài liệu 1 chunk, 3–5/5 câu cùng hỏi "đầu ra liên tục → hồi quy"):
+ * - cùng đáp án (một đáp án chứa trọn từ của đáp án kia, vd "Hồi quy" ⊂ "Bài toán hồi quy") và thân câu Jaccard ≥ 0,4; hoặc
+ * - câu hỏi ngược: ≥ 75% từ của đáp án câu này nằm trong thân câu kia, và ngược lại.
+ */
+export function isSameFactInJob(question: string, answerText: string, existing: [string, string][]): boolean {
+  const grams = charNgrams(question);
+  return existing.some(([q, a]) => {
+    const sameAnswer = factWords(answerText).length > 0 && factWords(a).length > 0 && (coverage(answerText, a) === 1 || coverage(a, answerText) === 1);
+    if (sameAnswer && jaccard(grams, charNgrams(q)) >= 0.4) return true;
+    return coverage(answerText, q) >= 0.75 && coverage(a, question) >= 0.75;
   });
 }

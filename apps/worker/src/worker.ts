@@ -2,11 +2,14 @@ import { isExpired, overdueAttemptWhere } from '@examai/contracts/exam-freeze';
 import { notifyAiFinished, notifyAttemptRecorded } from './notices';
 import { createSimilarityIndex, similarityLevel, similarityMinScore } from './similarity';
 import { runSlots, slotConcurrency } from './slot-pool';
+import { jobBudget, JobProgress } from './job-progress';
+import { batchSize, generateBatch, generationMode, windowGroups } from './batch-generation';
+import type { ChatResult } from './provider';
 import { AttemptStatus, Prisma, PrismaClient } from '@prisma/client';
 import { mockCandidates, validateCandidate } from './ai';
 import { selectContextWindows, type SourceChunk } from './chunks';
 import { generateForWindow, shuffleOptions } from './generate';
-import { createProvider, ProviderError, readProviderConfig, type ChatProvider, type ProviderConfig } from './provider';
+import { createProvider, isSlotRecoverable, ProviderError, readProviderConfig, type ChatProvider, type ProviderConfig } from './provider';
 
 type LockedAttempt = { id: string; status: AttemptStatus };
 export type Logger = (event: Record<string, unknown>) => void;
@@ -126,6 +129,7 @@ export function createWorker({ prisma, env = process.env, log = (e) => console.i
   }
 
   async function processRealJob(id: string, token: number, signal: AbortSignal) {
+    const started = Date.now();
     const job = await prisma.aiGenerationJob.findUniqueOrThrow({
       where: { id },
       include: { documents: { include: { document: { select: { id: true, sourceName: true, createdAt: true } } } }, candidates: { select: { slot: true, payload: true, validationErrors: true } } },
@@ -150,14 +154,63 @@ export function createWorker({ prisma, env = process.env, log = (e) => console.i
       const p = c.payload as { question?: string; options?: string[]; answer?: number };
       return [p.question ?? '', p.options?.[p.answer ?? -1] ?? ''];
     });
-    const stats = { requested: job.requestedCount, quality: job.quality, resumedSlots: doneSlots.size, calls: 0, modelCalls: 0, failures: {} as Record<string, number>, usedSchema: false, startedAt: new Date().toISOString() };
-    const started = Date.now();
+    const stats = { requested: job.requestedCount, quality: job.quality, resumedSlots: doneSlots.size, calls: 0, generationCalls: 0, modelCalls: 0, failures: {} as Record<string, number>, failedSlots: [] as number[], usedSchema: false, startedAt: new Date().toISOString() };
+    const progress = new JobProgress(job.requestedCount, doneSlots, started + jobBudget(env.AI_JOB_BUDGET_MS));
+    let progressWrite = Promise.resolve();
+    const saveProgress = (promptTokens = 0, completionTokens = 0) => {
+      progressWrite = progressWrite.then(async () => {
+      const owned = await prisma.aiGenerationJob.updateMany({
+        where: { id, attemptCount: token, status: 'RUNNING' },
+        data: { promptTokens: { increment: promptTokens }, completionTokens: { increment: completionTokens }, stats: { ...stats, progress: progress.snapshot(), budgetExceeded: progress.budgetExceeded } },
+      });
+      if (!owned.count) throw new ProviderError('LEASE_LOST');
+      });
+      return progressWrite;
+    };
+    // Đếm cả lần gọi sinh bị lỗi; tự kiểm không phải một lần sinh mới.
+    const quotaController = new AbortController();
+    const generationProvider: ChatProvider = {
+      name: provider.name,
+      get model() { return provider.model; },
+      async chat(messages, options) {
+        if (quotaError) return Promise.reject(quotaError);
+        if (options?.schemaName === 'mcq' || options?.schemaName === 'mcq_batch') stats.generationCalls++;
+        try {
+          return await provider.chat(messages, { ...options, signal: options?.signal ? AbortSignal.any([options.signal, quotaController.signal]) : quotaController.signal });
+        } catch (error) {
+          if (quotaError && !options?.signal?.aborted) throw quotaError;
+          throw error;
+        }
+      },
+    };
 
     const fast = job.quality === 'FAST';
     const slots = Array.from({ length: job.requestedCount }, (_, i) => i).filter(slot => !doneSlots.has(slot));
-    await runSlots(slots, slotConcurrency(env.AI_SLOT_CONCURRENCY), signal, async (slot, signal) => {
+    // Lỗi tạm thời của provider (treo, 5xx, 429 đã hết lượt chờ) chỉ làm thiếu câu đó; các câu khác vẫn chạy.
+    // Các slot lỗi được thử lại một lượt cuối job. Ngắt mạch: 3 slot lỗi liên tiếp khi chưa có câu nào thì dừng job,
+    // để không phải chờ timeout cho từng câu khi provider sập hẳn.
+    const failedSlots: number[] = [];
+    const unresolvedFailures = new Set<number>();
+    let lastProviderError: ProviderError | undefined;
+    let consecutiveFailures = 0;
+    let succeededSlots = 0;
+    let circuitOpen = false;
+    let quotaError: ProviderError | undefined;
+    const stopForQuota = (error: unknown) => {
+      if (!(error instanceof ProviderError) || error.code !== 'PROVIDER_QUOTA_EXHAUSTED') return false;
+      quotaError = error;
+      circuitOpen = true;
+      quotaController.abort();
+      log({ event: 'ai_provider_quota_exhausted', jobId: id, errorCode: error.code, retryAfterSeconds: error.retryAfterSeconds });
+      return true;
+    };
+    const runSlot = async (slot: number, signal: AbortSignal, initialGeneration?: ChatResult) => {
       if (signal.aborted) throw new ProviderError(shutdownController.signal.aborted ? 'WORKER_SHUTDOWN' : 'LEASE_LOST');
-      const outcome = await generateForWindow(provider, windows[slot], {
+      if (circuitOpen || (!initialGeneration && !progress.canStart())) return;
+      let outcome: Awaited<ReturnType<typeof generateForWindow>>;
+      try {
+        outcome = await generateForWindow(generationProvider, windows[slot], {
+        initialGeneration,
         subject: subject?.name,
         difficulty: job.requestedDifficulty,
         maxAttempts: fast ? Math.min(2, maxAttemptsPerQuestion) : maxAttemptsPerQuestion,
@@ -166,17 +219,32 @@ export function createWorker({ prisma, env = process.env, log = (e) => console.i
         existing,
         signal,
       });
+      } catch (error) {
+        if (!signal.aborted && stopForQuota(error)) return;
+        if (signal.aborted || !isSlotRecoverable(error)) throw error;
+        lastProviderError = error;
+        stats.failures[error.code] = (stats.failures[error.code] ?? 0) + 1;
+        failedSlots.push(slot);
+        unresolvedFailures.add(slot);
+        progress.record(slot, false);
+        await saveProgress();
+        log({ event: 'ai_slot_provider_error', jobId: id, slot, errorCode: error.code });
+        if (++consecutiveFailures >= 3 && succeededSlots === 0) circuitOpen = true;
+        return;
+      }
+      consecutiveFailures = 0;
+      succeededSlots++;
+      unresolvedFailures.delete(slot);
       stats.calls += outcome.attempts;
       stats.modelCalls += outcome.modelCalls;
       if (signal.aborted) throw new ProviderError(shutdownController.signal.aborted ? 'WORKER_SHUTDOWN' : 'LEASE_LOST');
       stats.usedSchema ||= outcome.usedSchema;
       for (const code of outcome.failures) stats.failures[code] = (stats.failures[code] ?? 0) + 1;
-      const owned = await prisma.aiGenerationJob.updateMany({
-        where: { id, attemptCount: token, status: 'RUNNING' },
-        data: { promptTokens: { increment: outcome.promptTokens }, completionTokens: { increment: outcome.completionTokens } },
-      });
-      if (!owned.count) throw new ProviderError('LEASE_LOST');
-      if (!outcome.payload) return;
+      if (!outcome.payload) {
+        progress.record(slot, false);
+        await saveProgress(outcome.promptTokens, outcome.completionTokens);
+        return;
+      }
       if (outcome.validationErrors.length) existing.push([outcome.payload.question, outcome.payload.options[outcome.payload.answer]]);
       const similar = findBankSimilar({ id: '', content: outcome.payload.question, correctOption: outcome.payload.options[outcome.payload.answer] }, { limit: 3, minScore: similarityMinScore(env.SIMILARITY_MIN_SCORE) }).map(hit => ({ questionId: hit.id, score: hit.score, level: similarityLevel(hit.score) }));
       // Chỉ xáo câu hợp lệ: lỗi tự kiểm ghi chữ cái theo thứ tự gốc.
@@ -187,6 +255,7 @@ export function createWorker({ prisma, env = process.env, log = (e) => console.i
           payload: balanced.payload as unknown as Prisma.InputJsonValue,
           validationErrors: outcome.validationErrors.length ? outcome.validationErrors : undefined,
           generationMeta: {
+            mode: outcome.mode,
             similar,
             warnings: similar.some(hit => hit.level === 'NEAR_DUPLICATE') ? ['near_duplicate_in_bank'] : [],
             modelCalls: outcome.modelCalls,
@@ -205,18 +274,55 @@ export function createWorker({ prisma, env = process.env, log = (e) => console.i
         }]);
       if (created === null) throw new ProviderError('LEASE_LOST');
       if (!created.count) log({ event: 'ai_candidate_slot_exists', jobId: id, slot });
+      progress.record(slot, outcome.validationErrors.length === 0);
+      await saveProgress(outcome.promptTokens, outcome.completionTokens);
+    };
+    const groups = windowGroups(slots, windows);
+    await saveProgress();
+    await runSlots(groups.map((_, i) => i), slotConcurrency(env.AI_SLOT_CONCURRENCY), signal, async (index, groupSignal) => {
+      const group = groups[index];
+      const size = generationMode(env) === 'batch' ? batchSize(env.AI_BATCH_SIZE) : 1;
+      for (let start = 0; start < group.length && !circuitOpen && progress.canStart() && !groupSignal.aborted; start += size) {
+        const batch = group.slice(start, start + size);
+        let items: ChatResult[] = [];
+        if (generationMode(env) === 'batch') {
+          stats.calls++;
+          stats.modelCalls++;
+          try {
+            const generated = await generateBatch(generationProvider, { context: windows[batch[0]].text, subject: subject?.name, difficulty: job.requestedDifficulty?.toLowerCase(), avoid: existing }, batch.length, groupSignal);
+            items = generated.items;
+            stats.modelCalls += (generated.result.modelCalls ?? 1) - 1;
+            stats.usedSchema ||= generated.result.usedSchema;
+            await saveProgress(generated.result.promptTokens, generated.result.completionTokens);
+          } catch (error) {
+            if (!groupSignal.aborted && stopForQuota(error)) return;
+            if (groupSignal.aborted || !isSlotRecoverable(error)) throw error;
+            stats.failures[error.code] = (stats.failures[error.code] ?? 0) + 1;
+          }
+        }
+        for (const [i, slot] of batch.entries()) await runSlot(slot, groupSignal, items[i]);
+      }
     });
+    const retrySlots = failedSlots.splice(0);
+    if (retrySlots.length && !signal.aborted) await runSlots(retrySlots, 1, signal, runSlot);
+    stats.failedSlots = [...unresolvedFailures];
     if (signal.aborted) throw new ProviderError(shutdownController.signal.aborted ? 'WORKER_SHUTDOWN' : 'LEASE_LOST');
 
     const candidates = await prisma.aiGeneratedCandidate.findMany({ where: { jobId: id }, select: { validationErrors: true } });
     const valid = candidates.filter((c) => c.validationErrors === null).length;
-    const finalStats = { ...stats, stored: candidates.length, valid, withErrors: candidates.length - valid, missing: job.requestedCount - candidates.length, durationMs: Date.now() - started };
+    progress.canStart();
+    const finalStats = { ...stats, ...(quotaError ? { quotaExhausted: true, retryAfterSeconds: quotaError.retryAfterSeconds } : {}), progress: progress.snapshot(), budgetExceeded: progress.budgetExceeded, stored: candidates.length, valid, withErrors: candidates.length - valid, missing: job.requestedCount - candidates.length, durationMs: Date.now() - started };
     let status: 'SUCCEEDED' | 'FAILED' = 'SUCCEEDED';
     let errorCode: string | null = null;
+    // Đủ mọi câu hợp lệ thì là thành công, kể cả khi hạn/quota chạm đúng lúc slot cuối vừa xong
+    // (đo thật 2026-11-29: 5/5 câu hợp lệ nhưng bị báo PARTIAL_RESULT vì budgetExceeded).
     if (valid === job.requestedCount) errorCode = null;
+    else if (quotaError) { status = candidates.length ? 'SUCCEEDED' : 'FAILED'; errorCode = candidates.length ? 'PARTIAL_RESULT' : quotaError.code; }
+    else if (progress.budgetExceeded) { status = candidates.length ? 'SUCCEEDED' : 'FAILED'; errorCode = candidates.length ? 'PARTIAL_RESULT' : 'JOB_BUDGET_EXCEEDED'; }
+    else if (valid === job.requestedCount) errorCode = null;
     else if (valid > 0) errorCode = 'PARTIAL_RESULT';
     else if (candidates.length > 0) { status = 'FAILED'; errorCode = 'NO_VALID_CANDIDATES'; }
-    else { status = 'FAILED'; errorCode = 'PROVIDER_INVALID_OUTPUT'; }
+    else { status = 'FAILED'; errorCode = lastProviderError?.code ?? 'PROVIDER_INVALID_OUTPUT'; }
     await finish(id, token, { status, errorCode, stats: finalStats as Prisma.InputJsonValue });
     log({ event: 'ai_job_finished', jobId: id, status, errorCode, valid, stored: candidates.length, requested: job.requestedCount, calls: stats.calls });
   }
@@ -264,8 +370,11 @@ export function createWorker({ prisma, env = process.env, log = (e) => console.i
     if (grading || shutdownController.signal.aborted) return;
     grading = true;
     try {
+      const started = Date.now();
       const finalized = await finalizeOverdue();
+      const finalizedAt = Date.now();
       const abandoned = await failAbandonedJobs();
+      log({ event: 'grade_tick_timing', finalizeOverdueMs: finalizedAt - started, failAbandonedJobsMs: Date.now() - finalizedAt });
       if (finalized) log({ event: 'overdue_attempts_finalized', count: finalized });
       if (abandoned) log({ event: 'ai_jobs_abandoned', count: abandoned });
     } finally {

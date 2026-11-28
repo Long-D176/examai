@@ -30,9 +30,19 @@ x-app-env: &app-env
   AI_API_KEY: ${AI_API_KEY:-}
   AI_REASONING_EFFORT: ${AI_REASONING_EFFORT:-none}
   AI_RATE_LIMIT_RETRIES: ${AI_RATE_LIMIT_RETRIES:-3}
-  AI_SLOT_CONCURRENCY: ${AI_SLOT_CONCURRENCY:-1}
-  AI_REQUEST_TIMEOUT_MS: ${AI_REQUEST_TIMEOUT_MS:-120000}
+  AI_SLOT_CONCURRENCY: ${AI_SLOT_CONCURRENCY:-2}
+  # Gemini: kiểm 3 phương án sai song song (cùng prompt với separate nên chất lượng như nhau) — đo 2026-11-29: 111 s → 50 s/5 câu.
+  AI_DISTRACTOR_CHECK: ${AI_DISTRACTOR_CHECK:-parallel}
+  AI_REQUEST_TIMEOUT_MS: ${AI_REQUEST_TIMEOUT_MS:-}
+  # Giữ dự phòng mặc định: nếu runtime.env vẫn để AI_MODEL=gemini-3.8-flash (hay treo) thì vẫn còn flash-lite.
+  # Trùng với AI_MODEL thì createProvider tự bỏ bản trùng.
   AI_FALLBACK_MODELS: ${AI_FALLBACK_MODELS:-gemini-3.1-flash-lite}
+  AI_TIMEOUT_RETRIES: ${AI_TIMEOUT_RETRIES:-}
+  # Free tier flash-lite chạy ~26 request/phút không gặp 429 (đo 2026-11-29); 25 để chừa biên.
+  AI_RPM_LIMIT: ${AI_RPM_LIMIT:-25}
+  AI_JOB_BUDGET_MS: ${AI_JOB_BUDGET_MS:-600000}
+  AI_GENERATION_MODE: ${AI_GENERATION_MODE:-}
+  AI_BATCH_SIZE: ${AI_BATCH_SIZE:-5}
 services:
   tools:
     profiles: [staging-tools]

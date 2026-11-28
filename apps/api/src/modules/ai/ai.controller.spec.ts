@@ -5,6 +5,7 @@ import { AiController } from './ai.controller';
 function controller() {
   const prisma = {
     knowledgeDocument: { count: vi.fn().mockResolvedValue(1) },
+    knowledgeChunk: { findMany: vi.fn().mockResolvedValue([{ text: 'Có chữ' }]) },
     aiGenerationJob: { create: vi.fn().mockResolvedValue({ id: 'job', status: 'PENDING', provider: 'x', createdAt: new Date(0) }) },
   };
   const questions = { ensureSubject: vi.fn(), ensureSubjectAccess: vi.fn() };
@@ -47,6 +48,29 @@ describe('AI job creation', () => {
     const error = await ctrl.create(dto(), user).catch((e: unknown) => e);
     expect((error as BadRequestException).getStatus()).toBe(409);
     expect((error as BadRequestException).getResponse()).toMatchObject({ code: 'AI_DISABLED' });
+    expect(prisma.aiGenerationJob.create).not.toHaveBeenCalled();
+  });
+  it('cảnh báo vượt ba lần chunk có chữ nhưng vẫn tạo job', async () => {
+    process.env.AI_PROVIDER = 'openai_compatible';
+    const { ctrl, prisma } = controller();
+    prisma.knowledgeChunk.findMany.mockResolvedValue([{ text: '  ' }, { text: 'Có chữ' }]);
+    await expect(ctrl.create({ ...dto(['doc']), count: 5 }, user)).resolves.toMatchObject({ id: 'job', warnings: ['DOCUMENT_TOO_SHORT_FOR_COUNT'], suggestedCount: 3 });
+    expect(prisma.aiGenerationJob.create).toHaveBeenCalledTimes(1);
+    expect(prisma.knowledgeChunk.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { documentId: { in: ['doc'] }, document: { ownerId: 'u1', status: 'READY' } } }));
+  });
+  it('đúng ngưỡng không cảnh báo; tài liệu rỗng gợi ý không sinh', async () => {
+    process.env.AI_PROVIDER = 'openai_compatible';
+    const { ctrl, prisma } = controller();
+    await expect(ctrl.create({ ...dto(['doc']), count: 3 }, user)).resolves.toMatchObject({ warnings: [] });
+    prisma.knowledgeChunk.findMany.mockResolvedValue([{ text: '\n\t' }]);
+    await expect(ctrl.create(dto(['doc']), user)).resolves.toMatchObject({ warnings: ['DOCUMENT_TOO_SHORT_FOR_COUNT'], suggestedCount: 0 });
+  });
+  it('không đếm chunk tài liệu không thuộc người gọi', async () => {
+    process.env.AI_PROVIDER = 'openai_compatible';
+    const { ctrl, prisma } = controller();
+    prisma.knowledgeDocument.count.mockResolvedValue(0);
+    await expect(ctrl.create(dto(['doc']), user)).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.knowledgeChunk.findMany).not.toHaveBeenCalled();
     expect(prisma.aiGenerationJob.create).not.toHaveBeenCalled();
   });
 });

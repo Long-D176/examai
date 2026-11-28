@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { api, errorText, setCsrf, type Me } from './api';
+import { ThemeToggle } from './theme';
 
 export function Login({ notice, onDone }: { notice: string; onDone: (user: Me) => void }) {
   const [step, setStep] = useState<'password' | 'totp'>('password');
@@ -30,6 +31,7 @@ export function Login({ notice, onDone }: { notice: string; onDone: (user: Me) =
 
   return (
     <main className="auth-page">
+      <ThemeToggle />
       <section className="card auth-card">
         <div className="brand"><span className="brand-mark">E</span><span>ExamAI <strong>Admin</strong></span></div>
         {notice && <p className="alert info" role="status">{notice}</p>}

@@ -22,7 +22,7 @@
   line-height: 1.5;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     color-scheme: dark;
     --bg: #111318;
     --surface: #1a1d24;
@@ -41,6 +41,25 @@
     --info-bg: #1e2444;
     --shadow: none;
   }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #111318;
+  --surface: #1a1d24;
+  --surface-2: #20242c;
+  --border: #2f3440;
+  --text: #e8eaef;
+  --muted: #9aa2b1;
+  --accent: #7d8cff;
+  --accent-text: #0d0f14;
+  --danger: #ff7a70;
+  --danger-bg: #3a1d1b;
+  --warn: #f2c063;
+  --warn-bg: #33290f;
+  --ok: #6fd39c;
+  --ok-bg: #15301f;
+  --info-bg: #1e2444;
+  --shadow: none;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); }
@@ -111,6 +130,9 @@ legend { font-size: .9rem; font-weight: 500; margin-bottom: 6px; }
 .btn.ghost { border-color: transparent; background: transparent; }
 .btn.small { padding: 5px 10px; font-size: .85rem; }
 .btn.icon { font-size: 1.3rem; line-height: 1; padding: 4px 10px; }
+.theme-toggle { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; }
+.theme-toggle svg { width: 18px; height: 18px; }
+.auth-page .theme-toggle { position: fixed; top: 12px; right: 12px; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .row.end { justify-content: flex-end; }
 

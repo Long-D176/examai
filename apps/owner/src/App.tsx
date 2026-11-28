@@ -4,6 +4,7 @@ import { Login } from './Login';
 import { Accounts } from './Accounts';
 import { Audit } from './Audit';
 import { PasswordForm } from './PasswordForm';
+import { ThemeToggle } from './theme';
 
 type Tab = 'accounts' | 'audit' | 'password';
 const TABS: { id: Tab; label: string }[] = [
@@ -36,6 +37,7 @@ export function App() {
   if (me.mustChangePassword) {
     return (
       <main className="auth-page">
+        <ThemeToggle />
         <section className="card auth-card">
           <h1>Đổi mật khẩu lần đầu</h1>
           <p className="muted">Mật khẩu hiện tại là mật khẩu tạm. Đặt mật khẩu mới để tiếp tục; bạn sẽ phải đăng nhập lại.</p>
@@ -53,7 +55,7 @@ export function App() {
             <button key={item.id} type="button" className={tab === item.id ? 'tab active' : 'tab'} aria-current={tab === item.id ? 'page' : undefined} onClick={() => setTab(item.id)}>{item.label}</button>
           ))}
         </nav>
-        <div className="who"><span className="muted">{me.email}</span><button type="button" className="btn ghost" onClick={logout}>Đăng xuất</button></div>
+        <div className="who"><span className="muted">{me.email}</span><ThemeToggle /><button type="button" className="btn ghost" onClick={logout}>Đăng xuất</button></div>
       </header>
       <main className="content">
         {tab === 'accounts' && <Accounts />}

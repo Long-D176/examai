@@ -56,14 +56,14 @@ export function Accounts() {
                 <td><div className="strong">{user.displayName}</div><div className="muted small">{user.email}{user.studentProfile?.studentCode ? ` · ${user.studentProfile.studentCode}` : ''}</div></td>
                 <td><span className={`badge role-${user.role.toLowerCase()}`}>{ROLE_LABEL[user.role]}</span></td>
                 <td><span className={user.status === 'ACTIVE' ? 'badge ok' : 'badge off'}>{user.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}</span>{user.mustChangePassword && <div className="muted small">Chờ đổi mật khẩu</div>}</td>
-                <td className="right actions">
-                  {user.role !== 'OWNER' && <>
+                <td className="right">
+                  {user.role !== 'OWNER' && <div className="actions">
                     <button type="button" className="btn small" onClick={() => setAction({ kind: 'role', user })}>Đổi vai trò</button>
                     <button type="button" className="btn small" onClick={() => setAction({ kind: 'reset', user })}>Đặt lại mật khẩu</button>
                     {user.status === 'ACTIVE'
                       ? <button type="button" className="btn small danger" onClick={() => setAction({ kind: 'lock', user })}>Khóa</button>
                       : <button type="button" className="btn small" onClick={() => setAction({ kind: 'unlock', user })}>Mở khóa</button>}
-                  </>}
+                  </div>}
                 </td>
               </tr>
             ))}

@@ -148,7 +148,55 @@ export class OpenAiCompatibleProvider implements ChatProvider {
   }
 }
 
-export type ProviderConfig = { provider: string; baseUrl: string; model: string; apiKey: string; timeoutMs: number; allowRemote: boolean; localHosts: Set<string>; reasoningEffort?: string; rateLimitRetries?: number };
+/** Lỗi do model quá tải/treo, không phải do request: đáng thử sang model khác cùng endpoint. */
+const TRANSIENT_CODES = new Set(['PROVIDER_TIMEOUT', 'PROVIDER_HTTP_429', 'PROVIDER_HTTP_500', 'PROVIDER_HTTP_502', 'PROVIDER_HTTP_503', 'PROVIDER_HTTP_504']);
+const COOLDOWN_MS = 10 * 60_000;
+/** Model vừa lỗi tạm thời → tạm xếp sau các model khác trong 10 phút (dùng chung giữa các job của worker). */
+const cooldownUntil = new Map<string, number>();
+
+/**
+ * Model chính quá tải (Gemini trả 503 hoặc treo tới hết thời gian chờ) → chuyển sang model dự phòng
+ * trong AI_FALLBACK_MODELS thay vì làm hỏng cả job.
+ */
+export class FallbackProvider implements ChatProvider {
+  readonly name: string;
+  private current: ChatProvider;
+  constructor(private readonly providers: ChatProvider[], private readonly key: (p: ChatProvider) => string = (p) => p.model) {
+    this.name = providers[0].name;
+    this.current = providers[0];
+  }
+
+  /** Model đã trả lời gần nhất, để generationMeta ghi đúng model thật. */
+  get model(): string {
+    return this.current.model;
+  }
+
+  async chat(messages: ChatMessage[], options: ChatOptions = {}): Promise<ChatResult> {
+    const now = Date.now();
+    const ready = this.providers.filter((p) => (cooldownUntil.get(this.key(p)) ?? 0) <= now);
+    const cooling = this.providers.filter((p) => !ready.includes(p));
+    let firstError: ProviderError | undefined;
+    for (const provider of [...ready, ...cooling]) {
+      try {
+        const result = await provider.chat(messages, options);
+        cooldownUntil.delete(this.key(provider));
+        this.current = provider;
+        return result;
+      } catch (error) {
+        if (!(error instanceof ProviderError) || !TRANSIENT_CODES.has(error.code) || options.signal?.aborted) throw error;
+        cooldownUntil.set(this.key(provider), Date.now() + COOLDOWN_MS);
+        firstError ??= error;
+      }
+    }
+    throw firstError ?? new ProviderError('PROVIDER_UNREACHABLE');
+  }
+}
+
+export function resetProviderCooldowns(): void {
+  cooldownUntil.clear();
+}
+
+export type ProviderConfig = { provider: string; baseUrl: string; model: string; apiKey: string; timeoutMs: number; allowRemote: boolean; localHosts: Set<string>; reasoningEffort?: string; rateLimitRetries?: number; fallbackModels?: string[] };
 export type ProviderTuning = { localExtras?: boolean; reasoningEffort?: string; rateLimitRetries?: number; retryBaseMs?: number };
 
 class RateLimitError extends ProviderError {
@@ -185,6 +233,7 @@ export function readProviderConfig(env: NodeJS.ProcessEnv = process.env): Provid
     localHosts: localHosts(env),
     reasoningEffort: (env.AI_REASONING_EFFORT ?? 'none').trim().toLowerCase() || 'none',
     rateLimitRetries: Math.max(0, Math.min(6, Number(env.AI_RATE_LIMIT_RETRIES ?? 3) || 0)),
+    fallbackModels: (env.AI_FALLBACK_MODELS ?? '').split(',').map((m) => m.trim()).filter(Boolean),
   };
 }
 
@@ -198,9 +247,12 @@ export function createProvider(config: ProviderConfig, jobModel?: string | null)
   if (!model) throw new ProviderError('AI_MODEL_NOT_CONFIGURED');
   if (!isLocalUrl(config.baseUrl, config.localHosts) && !config.allowRemote) throw new ProviderError('REMOTE_ENDPOINT_NOT_ALLOWED');
   if (!Number.isFinite(config.timeoutMs) || config.timeoutMs <= 0) throw new ProviderError('AI_TIMEOUT_INVALID');
-  return new OpenAiCompatibleProvider(config.baseUrl, model, config.apiKey, config.timeoutMs, {
+  const tuning: ProviderTuning = {
     localExtras: isLocalUrl(config.baseUrl, config.localHosts),
     reasoningEffort: config.reasoningEffort,
     rateLimitRetries: config.rateLimitRetries,
-  });
+  };
+  const models = [...new Set([model, ...(config.fallbackModels ?? [])])];
+  const providers = models.map((m) => new OpenAiCompatibleProvider(config.baseUrl, m, config.apiKey, config.timeoutMs, tuning));
+  return providers.length === 1 ? providers[0] : new FallbackProvider(providers, (p) => `${config.baseUrl}|${p.model}`);
 }

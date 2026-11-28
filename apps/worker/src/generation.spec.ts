@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { joinOverlapping, selectContextWindows, type SourceChunk } from './chunks';
 import { completion, isDistractorCheck, isSelfCheck, NOT_SUPPORTED, startFakeOpenAi, type FakeResponder } from './fake-openai';
 import { generateForWindow, shuffleOptions, type CandidatePayload } from './generate';
-import { createProvider, isLocalUrl, ProviderError, readProviderConfig } from './provider';
+import { createProvider, isLocalUrl, ProviderError, readProviderConfig, resetProviderCooldowns } from './provider';
 
 const chunk = (i: number, page = 1, doc = 'd1', text?: string): SourceChunk => ({ id: `c${doc}${page}-${i}`, documentId: doc, sourceName: `${doc}.pdf`, page, ordinal: i, text: text ?? `Đoạn ${doc}/${page}/${i}. `.repeat(20) });
 
@@ -64,6 +64,38 @@ describe('provider configuration', () => {
     expect(codeOf({ ...base, AI_BASE_URL: '' })).toBe('AI_BASE_URL_NOT_CONFIGURED');
     expect(codeOf({ ...base, AI_MODEL: '' })).toBe('AI_MODEL_NOT_CONFIGURED');
     expect(codeOf(base)).toBe('ok');
+  });
+});
+
+describe('fallback models', () => {
+  let close: (() => Promise<void>) | undefined;
+  afterEach(async () => { await close?.(); close = undefined; resetProviderCooldowns(); });
+  async function setup(responder: FakeResponder, extra: Record<string, string> = {}) {
+    const server = await startFakeOpenAi(responder);
+    close = server.close;
+    const provider = createProvider(readProviderConfig({ AI_PROVIDER: 'openai_compatible', AI_BASE_URL: server.baseUrl, AI_MODEL: 'main', AI_FALLBACK_MODELS: 'backup', AI_RATE_LIMIT_RETRIES: '0', AI_REQUEST_TIMEOUT_MS: '300', ...extra }));
+    return { provider, requests: server.requests };
+  }
+  const msg = [{ role: 'user' as const, content: 'x' }];
+
+  it('switches to the fallback model when the main one hangs, then keeps using it', async () => {
+    const { provider, requests } = await setup((body) => (body.model === 'main' ? 'hang' : { body: completion('ok') }));
+    await expect(provider.chat(msg)).resolves.toMatchObject({ content: 'ok' });
+    expect(provider.model).toBe('backup');
+    await provider.chat(msg);
+    expect(requests.map((r) => r.model)).toEqual(['main', 'backup', 'backup']);
+  });
+  it('falls back on 503 but not on a non-transient error', async () => {
+    const busy = await setup((body) => (body.model === 'main' ? { status: 503, body: {} } : { body: completion('ok') }));
+    await expect(busy.provider.chat(msg)).resolves.toMatchObject({ content: 'ok' });
+    await close?.(); resetProviderCooldowns();
+    const bad = await setup(() => ({ status: 401, body: {} }));
+    await expect(bad.provider.chat(msg)).rejects.toMatchObject({ code: 'PROVIDER_HTTP_401' });
+    expect(bad.requests).toHaveLength(1);
+  });
+  it('reports the main model error when every model is overloaded', async () => {
+    const { provider } = await setup((body) => (body.model === 'main' ? 'hang' : { status: 503, body: {} }));
+    await expect(provider.chat(msg)).rejects.toMatchObject({ code: 'PROVIDER_TIMEOUT' });
   });
 });
 

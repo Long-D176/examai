@@ -32,6 +32,7 @@ x-app-env: &app-env
   AI_RATE_LIMIT_RETRIES: ${AI_RATE_LIMIT_RETRIES:-3}
   AI_SLOT_CONCURRENCY: ${AI_SLOT_CONCURRENCY:-1}
   AI_REQUEST_TIMEOUT_MS: ${AI_REQUEST_TIMEOUT_MS:-120000}
+  AI_FALLBACK_MODELS: ${AI_FALLBACK_MODELS:-gemini-3.1-flash-lite}
 services:
   tools:
     profiles: [staging-tools]

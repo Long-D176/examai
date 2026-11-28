@@ -47,6 +47,7 @@ import {
   mockDifficulty,
   committedDifficulty,
   parseRowUpdate,
+  recheckRules,
   type RawQuestion,
   type Analysis,
 } from './import-analysis';
@@ -172,7 +173,7 @@ export class ImportsController {
   }
 
   private analysis(batch: ImportBatch): Analysis {
-    if (batch.analysis) return batch.analysis as unknown as Analysis;
+    if (batch.analysis) return recheckRules(batch.analysis as unknown as Analysis);
     // Legacy previews did not retain invalid rows. Their valid payload is still committable.
     return {
       rows: (batch.payload as unknown as RawQuestion[]).map((r, i) => reviewRow(r, i + 1)),
@@ -570,22 +571,40 @@ export class ImportsController {
             continue;
           }
           const difficulty = committedDifficulty(row, mapping.acceptAiDifficulty === true);
-          const q = await tx.question.create({
-            data: {
-              ...data,
-              ...difficulty,
-              ownerId: user.id,
-              subjectId: mapping.subjectId,
-              status: 'PENDING',
-              ...(difficulty.difficultySource === 'AI'
-                ? { aiAudit: json({ importDifficulty: row.suggestion }) }
-                : {}),
-              options: { create: data.options.map((o, position) => ({ ...o, position })) },
-            },
-            select: { id: true, content: true, difficulty: true, difficultySource: true },
-          });
+          // Cùng cổng lưu câu với soạn tay và câu AI; môn và phân công đã kiểm trong giao dịch này ở trên.
+          let q;
+          try {
+            q = await this.questions.create(
+              user.id,
+              {
+                ...data,
+                difficulty: difficulty.difficulty,
+                subjectId: mapping.subjectId,
+              },
+              'PENDING',
+              tx,
+              {
+                accessChecked: true,
+                difficultySource: difficulty.difficultySource,
+                ...(difficulty.difficultySource === 'AI'
+                  ? { aiAudit: json({ importDifficulty: row.suggestion }) }
+                  : {}),
+              },
+            );
+          } catch (error) {
+            if (error instanceof BadRequestException)
+              throw new BadRequestException(
+                `Dòng ${row.rowNumber}: ${error.message}. Hãy sửa dòng này rồi nhập lại.`,
+              );
+            throw error;
+          }
           createdIds.push(q.id);
-          created.push(q);
+          created.push({
+            id: q.id,
+            content: q.content,
+            difficulty: q.difficulty,
+            difficultySource: q.difficultySource,
+          });
           if (difficulty.difficultySource === 'AI') aiDifficultyCount++;
         }
         a.subjectId = mapping.subjectId;

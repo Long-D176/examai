@@ -1,5 +1,6 @@
 import { Difficulty } from '@prisma/client';
 import { assessQuestionQuality, nearDuplicatePairs } from '../questions/question-quality';
+import { questionRuleErrors } from '../questions/question-rules';
 import {
   createSimilarityIndex,
   normalizeSimilarity,
@@ -105,6 +106,8 @@ export function reviewRow(raw: RawQuestion, rowNumber: number, previous?: Import
   const errors: Hint[] = [];
   try {
     data = normalize(raw);
+    // Cùng bộ luật với lúc lưu câu (questions.create): dòng nào sẽ bị từ chối khi commit thì báo ngay ở bước xem trước.
+    errors.push(...ruleHints(data));
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Dòng không hợp lệ';
     errors.push({ code: message.split(':')[0], message });
@@ -157,6 +160,21 @@ export function reviewRow(raw: RawQuestion, rowNumber: number, previous?: Import
     difficultySource,
     ...(unchanged && previous.suggestion ? { suggestion: previous.suggestion } : {}),
   };
+}
+const ruleHints = (data: NormalizedQuestion): Hint[] =>
+  questionRuleErrors(data).map(({ code, message }) => ({ code, message: `${code}: ${message}` }));
+
+/**
+ * Lô đã lưu trước khi luật mới được thêm vẫn giữ trạng thái VALID cũ: kiểm lại theo luật hiện hành mỗi lần đọc,
+ * để bảng xem trước và commit luôn thấy cùng một kết quả.
+ */
+export function recheckRules(analysis: Analysis): Analysis {
+  for (const row of analysis.rows) {
+    if (row.status !== 'VALID') continue;
+    const errors = ruleHints(row.data);
+    if (errors.length) Object.assign(row, { status: 'ERROR', errors });
+  }
+  return analysis;
 }
 export function rowHints(data: NormalizedQuestion): Hint[] {
   const hints: Hint[] = assessQuestionQuality(data).map(({ code, message }) => ({ code, message }));

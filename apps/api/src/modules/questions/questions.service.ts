@@ -14,6 +14,7 @@ import type { AuthUser } from '../../shared/auth.types';
 import { CreateQuestionDto } from './dto';
 import { normalizeRichField } from '../../shared/rich-text';
 import { assessQuestionQuality, type QualityQuestion } from './question-quality';
+import { questionRuleErrors, type QuestionRuleInput } from './question-rules';
 
 export const QUESTION_CHANGED_MESSAGE = 'Câu hỏi đã được sửa sau khi bạn mở, hãy tải lại và xem lại trước khi duyệt';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -62,21 +63,13 @@ export class QuestionsService {
       option.content = field.text;
       return { content: field.text, contentHtml: field.html, isCorrect: option.isCorrect, fixedPosition: option.fixedPosition ?? false };
     });
-    if (stem.text.length < 2) throw new BadRequestException('Nội dung câu hỏi quá ngắn');
     return { contentHtml: stem.html, explanationHtml: explanation.html, options };
   }
 
-  validate(dto: Pick<CreateQuestionDto, 'options'>) {
-    if (dto.options.length !== 4) throw new BadRequestException('Câu hỏi phải có đúng 4 phương án');
-    const normalized = dto.options.map((option) =>
-      option.content.normalize('NFC').trim().toLocaleLowerCase('vi'),
-    );
-    if (normalized.some((value) => !value))
-      throw new BadRequestException('Phương án không được để trống');
-    if (new Set(normalized).size !== 4)
-      throw new BadRequestException('Các phương án không được trùng nhau');
-    if (dto.options.filter((option) => option.isCorrect).length !== 1)
-      throw new BadRequestException('Phải có đúng một đáp án đúng');
+  /** Luật chung trong `question-rules.ts`: soạn tay, câu AI và import cùng kiểm một chỗ. */
+  validate(dto: QuestionRuleInput) {
+    const errors = questionRuleErrors(dto);
+    if (errors.length) throw new BadRequestException(errors.map((e) => e.message).join('; '));
   }
 
   validateForApproval(dto: QualityQuestion) {
@@ -101,14 +94,28 @@ export class QuestionsService {
   }
 
   /** `client` cho phép tạo câu trong giao dịch của nơi gọi (vd nhận câu AI), để tạo câu và cập nhật nguồn cùng commit. */
-  async create(ownerId: string, dto: CreateQuestionDto, status: QuestionStatus = 'DRAFT', client: Prisma.TransactionClient = this.prisma) {
+  /**
+   * `extra.accessChecked`: nơi gọi đã kiểm môn và phân công trong giao dịch của nó (vd commit import hàng trăm dòng),
+   * bỏ hai truy vấn lặp cho mỗi câu. `difficultySource`/`aiAudit` cho nguồn có độ khó do file hoặc AI gợi ý.
+   */
+  async create(
+    ownerId: string,
+    dto: CreateQuestionDto,
+    status: QuestionStatus = 'DRAFT',
+    client: Prisma.TransactionClient = this.prisma,
+    extra: { accessChecked?: boolean; difficultySource?: string | null; aiAudit?: Prisma.InputJsonValue } = {},
+  ) {
     const rich = this.prepareRich(dto);
     this.validate(dto);
-    await this.ensureSubject(dto.subjectId);
-    await this.ensureSubjectAccess(ownerId, dto.subjectId);
+    if (!extra.accessChecked) {
+      await this.ensureSubject(dto.subjectId);
+      await this.ensureSubjectAccess(ownerId, dto.subjectId);
+    }
     try {
       return await client.question.create({
         data: {
+          ...(extra.difficultySource !== undefined ? { difficultySource: extra.difficultySource } : {}),
+          ...(extra.aiAudit !== undefined ? { aiAudit: extra.aiAudit } : {}),
           ownerId,
           subjectId: dto.subjectId,
           content: dto.content.trim(),

@@ -232,6 +232,7 @@
 .email-fix-input { display: flex; align-items: center; gap: 0.4rem; flex: 0 1 340px; }
 .email-fix-input span { color: var(--muted); font-weight: 600; }
 .email-fix-input input { flex: 1; min-width: 0; padding: 0.4rem 0.55rem; }
+.email-domain-field { flex: 1; min-width: 0; }
 @media (prefers-reduced-motion: reduce) { .email-fix { animation: none; } }
 
 /* Chọn vai trò từng dòng ở bước xem trước */

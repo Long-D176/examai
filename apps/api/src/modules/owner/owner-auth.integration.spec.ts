@@ -42,6 +42,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await db.auditLog.deleteMany({ where: { OR: [{ actorId: { in: ids } }, { entityId: { in: ids } }] } });
+  await db.studentProfile.deleteMany({ where: { userId: { in: ids } } });
   await db.user.deleteMany({ where: { id: { in: ids } } });
   await app?.close(); await db.$disconnect();
   if (oldKey === undefined) delete process.env.OWNER_TOTP_KEY; else process.env.OWNER_TOTP_KEY = oldKey;
@@ -95,6 +96,42 @@ it.each(['TECHNICIAN', 'LECTURER', 'STUDENT'])('owner creates %s with forced pas
   const result = await agent.post('/api/v1/owner/users').set('x-csrf-token', csrf).send({ email: `${role.toLowerCase()}-new-${suffix}@test.local`, displayName: suffix, role, password }).expect(201);
   ids.push(result.body.id); expect(result.body.mustChangePassword).toBe(true);
   expect(result.body).not.toHaveProperty('passwordHash');
+});
+it('owner import uses owner audience/CSRF, shared validation and actor audit; replay returns no passwords', async () => {
+  const file = Buffer.from(`Họ tên,Email,Vai trò,Mã SV
+Import Student,import-student-${suffix}@test.local,STUDENT,IS${Date.now()}
+Import Lecturer,import-lecturer-${suffix}@test.local,LECTURER,
+Skip Tech,skip-tech-${suffix}@test.local,TECHNICIAN,
+Skip Owner,skip-owner-${suffix}@test.local,OWNER,`);
+  const path = '/api/v1/owner/users/import';
+  await request(app.getHttpServer()).post(path + '/preview').attach('file', file, 'users.csv').expect(401);
+  await appAgent.post(path + '/preview').attach('file', file, 'users.csv').expect(401);
+  await agent.post(path + '/preview').attach('file', file, 'users.csv').expect(403);
+  const preview = await agent.post(path + '/preview').set('x-csrf-token', csrf).attach('file', file, 'users.csv').expect(201);
+  expect(preview.body.summary).toMatchObject({ create: 2, skipped: 2 });
+  expect(JSON.stringify(preview.body)).not.toContain('password');
+  const rows = preview.body.rows.filter((r: { action: string }) => r.action === 'CREATE').map((r: Record<string, unknown>) => ({ rowNumber: r.rowNumber, displayName: r.displayName, email: r.email, role: r.role, studentCode: r.studentCode, classCode: r.classCode }));
+  await agent.post(path + '/commit').send({ rows }).expect(403);
+  await agent.post(path + '/commit').set('x-csrf-token', csrf).send({ rows: [{ ...rows[0], role: 'OWNER' }] }).expect(400);
+  // Express rejects this oversized JSON before DTO validation; preview also enforces 2,000 rows.
+  await agent.post(path + '/commit').set('x-csrf-token', csrf).send({ rows: Array.from({ length: 2001 }, () => rows[0]) }).expect(413);
+  const committed = await agent.post(path + '/commit').set('x-csrf-token', csrf).send({ rows }).expect(201);
+  const users = await db.user.findMany({ where: { email: { in: rows.map((r: { email: string }) => r.email) } } });
+  ids.push(...users.map(u => u.id));
+  expect(committed.body.created).toBe(2);
+  expect(committed.body.credentials).toHaveLength(2);
+  expect(users.every(u => u.mustChangePassword)).toBe(true);
+  const audit = await db.auditLog.findFirstOrThrow({ where: { actorId: ownerId, action: 'Nhập danh sách tài khoản' }, orderBy: { createdAt: 'desc' } });
+  expect(audit.diff).toMatchObject({ created: 2 });
+  expect(JSON.stringify(audit)).not.toMatch(/password/i);
+  const replay = await agent.post(path + '/commit').set('x-csrf-token', csrf).send({ rows }).expect(201);
+  expect(replay.body).toMatchObject({ created: 0, existing: 2, credentials: [] });
+  const lookup = await agent.get('/api/v1/owner/lookups').expect(200);
+  expect(Array.isArray(lookup.body.courseSections)).toBe(true);
+  for (const format of ['xlsx', 'csv']) {
+    const template = await agent.get(path + '/template?format=' + format).expect(200);
+    expect(template.headers['content-disposition']).toContain('attachment');
+  }
 });
 it('rejects creation of OWNER, missing owner CSRF and mutations of OWNER', async () => {
   await agent.post('/api/v1/owner/users').set('x-csrf-token', csrf).send({ email: `denied-${suffix}@test.local`, displayName: suffix, role: 'OWNER', password }).expect(400);

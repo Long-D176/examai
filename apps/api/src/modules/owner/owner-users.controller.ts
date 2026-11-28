@@ -41,7 +41,7 @@ export class OwnerUsersController {
   }
   @Get('lookups')
   async lookups() {
-    return { administrativeClasses: await this.prisma.administrativeClass.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } }), subjects: await this.prisma.subject.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } }) };
+    return { courseSections: await this.prisma.courseSection.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } }), administrativeClasses: await this.prisma.administrativeClass.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } }), subjects: await this.prisma.subject.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } }) };
   }
   @Get('audit')
   async audit(@Query('search') search = '') {

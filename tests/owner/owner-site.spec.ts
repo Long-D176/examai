@@ -135,3 +135,27 @@ test('app chính từ chối tài khoản Admin; site Admin từ chối kỹ thu
   await page.getByRole('button', { name: 'Tiếp tục' }).click();
   await expect(page.getByRole('alert')).toContainText('Email hoặc mật khẩu không đúng');
 });
+
+
+test('Admin nhập danh sách CSV và thấy tài khoản mới trong bảng', async ({ page }) => {
+  await ownerLogin(page);
+  const email = `import-${tag}@test.local`;
+  await page.getByRole('button', { name: 'Nhập danh sách', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Nhập danh sách tài khoản', exact: true });
+  await dialog.getByLabel('Tệp danh sách').setInputFiles({ name: 'tai-khoan.csv', mimeType: 'text/csv', buffer: Buffer.from(`Họ và tên,Email,Vai trò
+Giảng viên nhập CSV,${email},Giảng viên`) });
+  await dialog.getByRole('button', { name: 'Xem trước', exact: true }).click();
+  await expect(dialog.getByRole('row').filter({ hasText: email })).toContainText('Tạo mới');
+  await dialog.getByRole('button', { name: 'Nhập 1 giảng viên', exact: true }).click();
+  await expect(dialog.getByRole('status')).toContainText('Đã tạo 1 tài khoản');
+  const user = await db.user.findUniqueOrThrow({ where: { email } });
+  created.push(user.id);
+  expect(user.role).toBe('LECTURER');
+  expect(user.mustChangePassword).toBe(true);
+  const downloadEvent = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Tải tệp mật khẩu (1)' }).click();
+  expect((await downloadEvent).suggestedFilename()).toMatch(/mat-khau-ban-dau.*\.csv$/);
+  await dialog.getByRole('button', { name: 'Đóng', exact: true }).last().click();
+  await page.getByPlaceholder('Tên hoặc email').fill(email);
+  await expect(page.getByRole('row').filter({ hasText: email })).toHaveCount(1);
+});

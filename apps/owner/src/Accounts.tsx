@@ -1,3 +1,4 @@
+import { AccountImport } from './AccountImport';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, errorText, MANAGED_ROLES, ROLE_LABEL, type Lookups, type ManagedRole, type OwnerUser, type Role } from './api';
 import { Modal, TotpField } from './ui';
@@ -13,9 +14,10 @@ export function Accounts() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [flash, setFlash] = useState('');
+  const [importing, setImporting] = useState(false);
   const [creating, setCreating] = useState(false);
   const [action, setAction] = useState<Action>(null);
-  const [lookups, setLookups] = useState<Lookups>({ administrativeClasses: [], subjects: [] });
+  const [lookups, setLookups] = useState<Lookups>({ administrativeClasses: [], subjects: [], courseSections: [] });
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -31,7 +33,7 @@ export function Accounts() {
     <section className="stack">
       <div className="page-head">
         <div><h1>Tài khoản</h1><p className="muted">Tạo, khóa, đặt lại mật khẩu và đổi vai trò cho Kỹ thuật viên, Giảng viên, Thí sinh.</p></div>
-        <button type="button" className="btn primary" onClick={() => setCreating(true)}>Tạo tài khoản</button>
+        <div className="row"><button type="button" className="btn" onClick={() => setImporting(true)}>Nhập danh sách</button><button type="button" className="btn primary" onClick={() => setCreating(true)}>Tạo tài khoản</button></div>
       </div>
       {flash && <p className="alert success" role="status">{flash}</p>}
       <div className="filters card">
@@ -45,15 +47,15 @@ export function Accounts() {
         </select></label>
       </div>
       {error && <p className="alert error" role="alert">{error}</p>}
-      <div className="card table-wrap">
-        <table>
+      <div className="card table-wrap" aria-busy={loading}>
+        <table className="accounts-table">
           <thead><tr><th>Tài khoản</th><th>Vai trò</th><th>Trạng thái</th><th className="right">Thao tác</th></tr></thead>
           <tbody>
             {loading && !items.length && <tr><td colSpan={4} className="muted center">Đang tải…</td></tr>}
             {!loading && !items.length && <tr><td colSpan={4} className="muted center">Không có tài khoản phù hợp</td></tr>}
             {items.map((user) => (
               <tr key={user.id}>
-                <td><div className="strong">{user.displayName}</div><div className="muted small">{user.email}{user.studentProfile?.studentCode ? ` · ${user.studentProfile.studentCode}` : ''}</div></td>
+                <td><div className="account-identity"><span className="avatar" aria-hidden="true">{user.displayName.trim().split(/\s+/).slice(-2).map(part => part[0]).join('').toLocaleUpperCase('vi')}</span><div><div className="strong">{user.displayName}</div><div className="muted small">{user.email}{user.studentProfile?.studentCode ? ` · ${user.studentProfile.studentCode}` : ''}</div></div></div></td>
                 <td><span className={`badge role-${user.role.toLowerCase()}`}>{ROLE_LABEL[user.role]}</span></td>
                 <td><span className={user.status === 'ACTIVE' ? 'badge ok' : 'badge off'}>{user.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}</span>{user.mustChangePassword && <div className="muted small">Chờ đổi mật khẩu</div>}</td>
                 <td className="right">
@@ -70,6 +72,7 @@ export function Accounts() {
           </tbody>
         </table>
       </div>
+      {importing && <AccountImport sections={lookups.courseSections} onClose={() => setImporting(false)} onImported={() => { void load(); }} />}
       {creating && <CreateDialog lookups={lookups} onClose={() => setCreating(false)} onDone={(u) => done(`Đã tạo ${ROLE_LABEL[u.role]} ${u.email}. Người dùng phải đổi mật khẩu ở lần đăng nhập đầu.`)} />}
       {action?.kind === 'role' && <RoleChangeDialog user={action.user} lookups={lookups} onClose={() => setAction(null)} onDone={(r) => done(`Đã đổi ${action.user.email} thành ${ROLE_LABEL[r]}. Tài khoản đã bị đăng xuất khỏi mọi thiết bị.`)} />}
       {(action?.kind === 'lock' || action?.kind === 'unlock') && <StatusDialog user={action.user} lock={action.kind === 'lock'} onClose={() => setAction(null)} onDone={done} />}

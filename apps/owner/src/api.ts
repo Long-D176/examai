@@ -13,7 +13,7 @@ export interface OwnerUser {
 }
 export interface Me { id: string; email: string; displayName: string; role: 'OWNER'; mustChangePassword: boolean }
 export interface Lookup { id: string; code: string; name: string }
-export interface Lookups { administrativeClasses: Lookup[]; subjects: Lookup[] }
+export interface Lookups { administrativeClasses: Lookup[]; subjects: Lookup[]; courseSections: Lookup[] }
 export interface AuditEntry {
   id: string;
   action: string;
@@ -56,8 +56,8 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   const response = await fetch(`/api/v1/owner${path}`, {
     method: init.method ?? 'GET',
     credentials: 'same-origin',
-    headers: { 'content-type': 'application/json', ...(csrf ? { 'x-csrf-token': csrf } : {}) },
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    headers: { ...(init.body instanceof FormData ? {} : { 'content-type': 'application/json' }), ...(csrf ? { 'x-csrf-token': csrf } : {}) },
+    body: init.body === undefined ? undefined : init.body instanceof FormData ? init.body : JSON.stringify(init.body),
   });
   const text = await response.text();
   const data = text ? JSON.parse(text) as Record<string, unknown> : {};
@@ -72,3 +72,21 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
 
 export const errorText = (error: unknown) => error instanceof Error ? error.message : 'Có lỗi xảy ra';
 export const formatTime = (value: string) => new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value));
+
+/** Tải tệp trong phiên Admin; tên tải về lấy từ header của server. */
+export async function apiDownload(path: string, fallback: string): Promise<void> {
+  const response = await fetch(`/api/v1/owner${path}`, { credentials: 'same-origin' });
+  if (!response.ok) {
+    if (response.status === 401) onUnauthorized?.();
+    const data = await response.json().catch(() => ({})) as { message?: string | string[] };
+    throw new ApiError(Array.isArray(data.message) ? data.message.join('; ') : data.message || 'Không tải được tệp', response.status);
+  }
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const encoded = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+  let filename = disposition.match(/filename="([^"]+)"/i)?.[1] ?? fallback;
+  if (encoded) { try { filename = decodeURIComponent(encoded); } catch { /* dùng tên dự phòng */ } }
+  const url = URL.createObjectURL(await response.blob());
+  const anchor = document.createElement('a');
+  anchor.href = url; anchor.download = filename.replace(/[\\/]/g, '_'); document.body.appendChild(anchor);
+  try { anchor.click(); } finally { anchor.remove(); setTimeout(() => URL.revokeObjectURL(url), 0); }
+}

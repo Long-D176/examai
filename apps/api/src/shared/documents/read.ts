@@ -2,7 +2,7 @@ import { parse as parseCsv } from 'csv-parse/sync';
 import { parseInWorker } from './parse-safety';
 
 /** Định dạng tệp đọc được, nhận theo đuôi tệp và kiểm chữ ký nhị phân (không tin MIME trình duyệt gửi). */
-export type DocumentKind = 'pdf' | 'docx' | 'xlsx' | 'csv' | 'txt';
+export type DocumentKind = 'pdf' | 'docx' | 'xlsx' | 'csv' | 'txt' | 'json' | 'html';
 
 export class DocumentReadError extends Error {}
 
@@ -15,14 +15,36 @@ export function detectKind(filename: string, buffer: Buffer): DocumentKind {
     if (head !== '%PDF-') throw new DocumentReadError('Tệp .pdf không đúng định dạng PDF');
     return 'pdf';
   }
-  if (name.endsWith('.docx') || name.endsWith('.xlsx')) {
-    if (!head.startsWith(ZIP_MAGIC)) throw new DocumentReadError(`Tệp ${name.endsWith('.docx') ? '.docx' : '.xlsx'} bị hỏng hoặc không đúng định dạng`);
+  if (name.endsWith('.docx') || name.endsWith('.xlsx') || name.endsWith('.xlsm')) {
+    if (!head.startsWith(ZIP_MAGIC)) throw new DocumentReadError(`Tệp ${name.slice(name.lastIndexOf('.'))} bị hỏng hoặc không đúng định dạng`);
     return name.endsWith('.docx') ? 'docx' : 'xlsx';
   }
   if (name.endsWith('.csv') || name.endsWith('.tsv')) return 'csv';
   if (name.endsWith('.txt') || name.endsWith('.md')) return 'txt';
+  if (name.endsWith('.json')) return 'json';
+  if (/\.html?$/.test(name)) return 'html';
+  if (/\.od[st]$/.test(name)) throw new DocumentReadError('Định dạng OpenDocument (.ods/.odt) chưa hỗ trợ; hãy lưu lại thành .xlsx, .docx hoặc .csv');
   if (name.endsWith('.doc') || name.endsWith('.xls')) throw new DocumentReadError('Định dạng Office cũ (.doc/.xls) chưa hỗ trợ; hãy lưu lại thành .docx hoặc .xlsx');
-  throw new DocumentReadError('Chỉ hỗ trợ tệp .pdf, .docx, .xlsx, .csv, .txt');
+  throw new DocumentReadError('Chỉ hỗ trợ tệp .pdf, .docx, .xlsx, .xlsm, .csv, .tsv, .txt, .md, .json, .html, .htm');
+}
+
+/** JSON bảng: hợp nhất tên cột theo thứ tự xuất hiện, không đoán/flatten object lồng. */
+function jsonTable(text: string): string[][] {
+  let value: unknown;
+  try { value = JSON.parse(text); } catch { throw new DocumentReadError('Không đọc được JSON: cú pháp không hợp lệ'); }
+  if (!Array.isArray(value)) throw new DocumentReadError('JSON phải là mảng object hoặc mảng các dòng dạng mảng');
+  if (!value.length) return [];
+  const cell = (v: unknown): string => {
+    if (v === null || v === undefined) return '';
+    if (typeof v === 'object') throw new DocumentReadError('Ô JSON chỉ được chứa chữ, số, boolean hoặc null');
+    return String(v).normalize('NFC');
+  };
+  if (value.every(Array.isArray)) return value.map(row => row.map(cell));
+  if (!value.every(row => row && typeof row === 'object' && !Array.isArray(row)))
+    throw new DocumentReadError('JSON phải là mảng object hoặc mảng các dòng dạng mảng');
+  const objects = value as Record<string, unknown>[];
+  const keys = [...new Set(objects.flatMap(Object.keys))];
+  return [keys, ...objects.map(row => keys.map(key => cell(row[key])))];
 }
 
 function decodeText(buffer: Buffer) {
@@ -91,6 +113,12 @@ export async function readTable(filename: string, buffer: Buffer): Promise<strin
   const kind = detectKind(filename, buffer);
   let rows: string[][];
   if (kind === 'csv') rows = parseDelimited(decodeText(buffer));
+  else if (kind === 'json') rows = jsonTable(decodeText(buffer));
+  else if (kind === 'html') {
+    // Stable sort: chọn bảng nhiều dòng nhất; nếu bằng nhau dùng bảng xuất hiện trước.
+    rows = tablesFromHtml(decodeText(buffer).replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '')).sort((a, b) => b.length - a.length)[0] ?? [];
+    if (!rows.length) throw new DocumentReadError('Không tìm thấy bảng trong tệp HTML');
+  }
   else if (kind === 'xlsx') rows = (await readXlsxSheets(buffer)).find((sheet) => sheet.rows.length)?.rows ?? [];
   else if (kind === 'docx') {
     const value = await parseInWorker<string>('docx-html', buffer);
@@ -124,8 +152,8 @@ export async function extractDocumentPages(filename: string, buffer: Buffer, sec
       // Mỗi dòng thành một câu "Cột: giá trị; ..." để model đọc được quan hệ giữa cột và giá trị.
       return [`Bảng ${sheet.name}`, ...body.map((row) => row.map((value, i) => (value ? `${header[i] || `Cột ${i + 1}`}: ${value}` : '')).filter(Boolean).join('; '))];
     });
-  } else if (kind === 'csv') {
-    const [header, ...body] = parseDelimited(decodeText(buffer));
+  } else if (kind === 'csv' || kind === 'json' || kind === 'html') {
+    const [header, ...body] = await readTable(filename, buffer);
     paragraphs = header ? body.map((row) => row.map((value, i) => (value ? `${header[i] || `Cột ${i + 1}`}: ${value}` : '')).filter(Boolean).join('; ')) : [];
   } else paragraphs = decodeText(buffer).split(/\n\s*\n|\r?\n/);
   const pages: { page: number; text: string }[] = [];

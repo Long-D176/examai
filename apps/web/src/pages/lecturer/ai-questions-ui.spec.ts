@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { chromium, type Browser } from '@playwright/test';
 import { build } from 'vite';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 let browser: Browser;
@@ -97,5 +98,95 @@ it('rời trang rồi quay lại (không còn ?job=) vẫn mở đúng tác vụ
     await page.addScriptTag({ content: code });
     await response;
     await expect.poll(remembered).toBeNull();
+  } finally { await page.close(); }
+});
+
+/** Nạp đúng CSS thật theo thứ tự main.tsx để đo bố cục. */
+async function addAppStyles(page: Awaited<ReturnType<Browser['newPage']>>) {
+  for (const line of readFileSync('src/main.tsx', 'utf8').split('\n')) {
+    const match = /^import '\.\/(.+\.css)';/.exec(line.trim());
+    if (match) await page.addStyleTag({ content: readFileSync(`src/${match[1]}`, 'utf8').replace(/@import[^;]+;/g, '') });
+  }
+  await page.addStyleTag({ content: readFileSync('src/pages/lecturer/ai-questions.css', 'utf8') });
+}
+
+it('sinh tiếp được: nút luôn thấy ở cửa sổ thấp, Tạo lượt mới giữ tài liệu, đang chạy thì khoá; không lộ model', async () => {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 650 } });
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  let posts = 0;
+  let finished = false;
+  const asked: string[] = [];
+  page.on('dialog', dialog => { asked.push(dialog.message()); void (asked.length === 1 ? dialog.dismiss() : dialog.accept()); });
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (!url.pathname.startsWith('/api/')) return route.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' });
+    let data: unknown = { items: [] };
+    if (url.pathname.endsWith('/ai/config')) data = { isMock: false, requiresDocument: true };
+    if (url.pathname.endsWith('/subjects')) data = { items: [{ id: 'subject', name: 'Môn thử' }] };
+    if (url.pathname.endsWith('/knowledge/documents')) data = { id: 'doc', status: 'READY' };
+    if (url.pathname.endsWith('/ai/jobs')) { posts++; finished = false; data = { id: `job${posts}`, status: 'PENDING', isMock: false, createdAt: new Date().toISOString() }; }
+    if (/\/ai\/jobs\/job\d$/.test(url.pathname)) {
+      const candidates = Array.from({ length: finished ? 5 : 2 }, (_, i) => ({ id: `c${i}`, status: 'DRAFT', payload: { question: `Câu số ${i}`, options: ['a', 'b', 'c', 'd'], answer: 0, explanation: 'vì', context: 'x' } }));
+      data = { id: url.pathname.split('/').pop(), status: finished ? 'SUCCEEDED' : 'RUNNING', isMock: false, createdAt: new Date().toISOString(), requestedCount: 5, stats: finished ? {} : { progress: { done: 2, failed: 0, total: 5 } }, candidates };
+    }
+    await route.fulfill({ contentType: 'application/json', body: JSON.stringify(data) });
+  });
+  try {
+    await page.goto('http://ai-ui.test/ai');
+    await addAppStyles(page);
+    await page.addScriptTag({ content: code });
+    await page.locator('input[type=file]').setInputFiles({ name: 'tai-lieu.docx', mimeType: 'application/octet-stream', buffer: Buffer.from('x') });
+    const submit = page.locator('.ai-submit');
+    await submit.click();
+    // Đang chạy: hoạt ảnh với tiến độ thật, nút sinh bị khoá, chưa có nút tạo lượt mới.
+    await page.getByRole('progressbar', { name: 'Tiến độ sinh câu' }).waitFor({ timeout: 6000 });
+    await expect.poll(() => page.locator('.ai-bar .is-done').count(), { timeout: 6000 }).toBe(2);
+    expect(await page.locator('.ai-bar span').count()).toBe(5);
+    expect(await submit.isDisabled()).toBe(true);
+    expect((await submit.innerText()).trim()).toBe('Đang tạo…');
+    expect(await page.getByRole('button', { name: 'Tạo lượt mới' }).count()).toBe(0);
+    finished = true;
+    await page.getByText('Câu số 4', { exact: true }).waitFor({ timeout: 6000 });
+    expect(await page.locator('.ai-loading').count()).toBe(0);
+    // Lỗi gốc: cửa sổ thấp + danh sách dài thì nút nằm dưới mép màn hình.
+    for (const y of [0, 600]) {
+      await page.evaluate(top => window.scrollTo(0, top), y);
+      const box = (await submit.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(650);
+    }
+    expect(await page.locator('body').innerText()).not.toMatch(/openai|gemini|compatible|model/i);
+    // Còn câu nháp: hỏi lại; từ chối thì giữ nguyên danh sách.
+    const restart = page.getByRole('button', { name: 'Tạo lượt mới' }).first();
+    await restart.click();
+    expect(asked[0]).toContain('Còn 5 câu chưa đưa vào ngân hàng');
+    expect(await page.locator('.candidate-card').count()).toBe(5);
+    await restart.click();
+    await page.getByText('Chưa có tác vụ AI').waitFor({ timeout: 3000 });
+    expect(await page.evaluate(() => [location.search, sessionStorage.getItem('examai.ai.lastJob')])).toEqual(['', null]);
+    expect(await page.getByText('tai-lieu.docx - READY').count()).toBe(1);
+    await submit.click();
+    await expect.poll(() => posts).toBe(2);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 40000);
+
+it('job mock vẫn ghi nhãn DEMO; lỗi không nhắc tới model', async () => {
+  const page = await browser.newPage();
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (!url.pathname.startsWith('/api/')) return route.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' });
+    let data: unknown = { items: [] };
+    if (url.pathname.endsWith('/ai/config')) data = { isMock: true, requiresDocument: false };
+    if (url.pathname.endsWith('/ai/jobs/job')) data = { id: 'job', status: 'FAILED', isMock: true, errorCode: 'PROVIDER_TIMEOUT', stats: {}, candidates: [] };
+    await route.fulfill({ contentType: 'application/json', body: JSON.stringify(data) });
+  });
+  try {
+    await page.goto('http://ai-ui.test/?job=job');
+    await page.addScriptTag({ content: code });
+    await page.getByText('AI không phản hồi kịp thời gian chờ. Hãy thử lại. Mã hỗ trợ: PROVIDER_TIMEOUT').waitFor({ timeout: 3000 });
+    expect(await page.locator('.section-heading').innerText()).toContain('DEMO · MOCK');
+    expect(await page.getByRole('button', { name: 'Tạo lượt mới' }).count()).toBe(1);
   } finally { await page.close(); }
 });

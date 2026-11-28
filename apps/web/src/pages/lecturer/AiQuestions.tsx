@@ -1,34 +1,36 @@
 import { SimilarQuestions, similarityLabel, type SimilarResult } from '../../SimilarQuestions';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { isPdfFile, KNOWLEDGE_ACCEPT, PDF_FILE_ERROR, selectDroppedFile } from '../../pdf-upload';
-import { Bot, Check, Pencil, Save, Send, ShieldCheck, Sparkles, Upload, X, Zap } from 'lucide-react';
+import { Bot, Check, Pencil, Plus, Save, Send, ShieldCheck, Sparkles, Upload, X, Zap } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { api } from '../../api';
 import type { AiCandidate, AiConfig, AiJob, ErrorProp, Subject } from '../../types';
 import { Badge, Empty, Field, Notice, PageIntro, Panel } from '../../ui';
 import { forgetJobId, rememberedJobId, rememberJobId } from './ai-last-job';
-import { aiDuplicateWarning, aiProgressText, shortDocumentWarning } from './ai-status';
+import { AiCandidateSkeleton, AiLoading, STUCK_AFTER_SECONDS, useElapsed } from './AiLoading';
+import { aiDuplicateWarning, shortDocumentWarning } from './ai-status';
+import './ai-questions.css';
 
 // Mã lỗi do worker/API ghi; giữ mã gốc trong ngoặc để tra cứu docs/API.md.
 export const AI_JOB_ERRORS: Record<string, string> = {
   AI_DOCUMENT_REQUIRED: 'Cần chọn ít nhất một tài liệu nguồn đã sẵn sàng.',
   DOCUMENT_HAS_NO_TEXT: 'Tài liệu không có văn bản để sinh câu hỏi (PDF scan cần OCR).',
-  PROVIDER_TIMEOUT: 'Model AI không phản hồi kịp thời gian chờ.',
+  PROVIDER_TIMEOUT: 'AI không phản hồi kịp thời gian chờ. Hãy thử lại.',
   JOB_BUDGET_EXCEEDED: 'Tác vụ AI đã hết thời gian cho phép. Hãy thử lại với ít câu hơn.',
-  PROVIDER_UNREACHABLE: 'Không kết nối được tới máy chủ model AI. Kiểm tra model cục bộ đã chạy chưa.',
-  PROVIDER_BAD_RESPONSE: 'Máy chủ model AI trả về dữ liệu không đọc được.',
-  PROVIDER_INVALID_OUTPUT: 'Model AI không tạo được câu hỏi đúng định dạng sau số lần thử cho phép.',
+  PROVIDER_UNREACHABLE: 'Không kết nối được tới dịch vụ AI. Thử lại sau hoặc báo quản trị viên.',
+  PROVIDER_BAD_RESPONSE: 'Dịch vụ AI trả về dữ liệu không đọc được.',
+  PROVIDER_INVALID_OUTPUT: 'AI không tạo được câu hỏi đúng định dạng sau số lần thử cho phép.',
   NO_VALID_CANDIDATES: 'Không có câu nào vượt qua bước tự kiểm đáp án. Các câu bên dưới cần sửa trước khi dùng.',
-  REMOTE_ENDPOINT_NOT_ALLOWED: 'Cấu hình trỏ tới máy chủ AI bên ngoài; hệ thống từ chối gửi học liệu ra ngoài.',
-  AI_BASE_URL_NOT_CONFIGURED: 'Chưa cấu hình địa chỉ máy chủ model AI (AI_BASE_URL).',
-  AI_MODEL_NOT_CONFIGURED: 'Chưa cấu hình tên model AI (AI_MODEL).',
-  UNKNOWN_PROVIDER: 'Provider AI trong cấu hình không được hỗ trợ.',
+  REMOTE_ENDPOINT_NOT_ALLOWED: 'Cấu hình AI của hệ thống không cho phép gửi học liệu đi. Hãy báo quản trị viên.',
+  AI_BASE_URL_NOT_CONFIGURED: 'Dịch vụ AI chưa được cấu hình. Hãy báo quản trị viên.',
+  AI_MODEL_NOT_CONFIGURED: 'Dịch vụ AI chưa được cấu hình. Hãy báo quản trị viên.',
+  UNKNOWN_PROVIDER: 'Dịch vụ AI chưa được cấu hình đúng. Hãy báo quản trị viên.',
   LEASE_EXPIRED_RETRIES_EXHAUSTED: 'Worker dừng giữa chừng quá số lần cho phép.',
   VALIDATION_FAILED: 'Có câu không hợp lệ về cấu trúc.',
 };
 
 export const AI_CANDIDATE_ERRORS: Record<string, string> = {
-  self_check_mismatch: 'Tự kiểm đáp án không khớp: khi giải lại mà không biết đáp án, model chọn phương án khác. Câu có thể sai hoặc có nhiều đáp án đúng.',
+  self_check_mismatch: 'Tự kiểm đáp án không khớp: khi giải lại mà không biết đáp án, AI chọn phương án khác. Câu có thể sai hoặc có nhiều đáp án đúng.',
   self_check_unparsed: 'Không đọc được kết quả tự kiểm đáp án.',
   catch_all_option: 'Có phương án kiểu "tất cả đều đúng" hoặc "cả A và B".',
   duplicate_options: 'Có phương án trùng nhau.',
@@ -45,14 +47,14 @@ export const AI_CANDIDATE_ERRORS: Record<string, string> = {
 export function aiJobErrorText(code?: string | null, retryAfterSeconds?: number) {
   if (code === 'PROVIDER_QUOTA_EXHAUSTED') return `Đã hết hạn mức AI miễn phí trong ngày.${retryAfterSeconds !== undefined ? ` Có thể thử lại sau khoảng ${Math.ceil(retryAfterSeconds / 3600)} giờ.` : ''}`;
   if (!code) return 'Tác vụ AI thất bại.';
-  return `${AI_JOB_ERRORS[code] ?? (code.startsWith('PROVIDER_HTTP_') ? 'Máy chủ model AI trả lỗi HTTP.' : 'Tác vụ AI thất bại.')} (${code})`;
+  return `${AI_JOB_ERRORS[code] ?? (code.startsWith('PROVIDER_HTTP_') ? 'Dịch vụ AI đang báo lỗi.' : 'Tác vụ AI thất bại.')} Mã hỗ trợ: ${code}`;
 }
 
 export function aiCandidateErrorText(item: unknown) {
   if (typeof item !== 'string') return JSON.stringify(item);
   const [code, detail] = item.split(':');
   const text = AI_CANDIDATE_ERRORS[code] ?? item;
-  if (code === 'self_check_mismatch' && detail) return `${text} Model chọn ${detail}.`;
+  if (code === 'self_check_mismatch' && detail) return `${text} AI chọn ${detail}.`;
   if (code === 'multiple_correct' && detail) return `${text} Phương án bị nghi cũng đúng: ${detail}.`;
   return text;
 }
@@ -73,7 +75,7 @@ export function AiQuestions({ setError }: ErrorProp) {
   const uploadingPdf = useRef(false);
   const [editingCandidate, setEditingCandidate] = useState<string | null>(null);
   const pollSequence = useRef(0);
-  const [providerBadge, setProviderBadge] = useState('');
+  const submitButton = useRef<HTMLButtonElement>(null);
   const [aiConfig, setAiConfig] = useState<AiConfig | null>(null);
   useEffect(() => {
     api<AiConfig>('/ai/config').then(setAiConfig).catch(() => setAiConfig(null));
@@ -89,7 +91,7 @@ export function AiQuestions({ setError }: ErrorProp) {
   useEffect(() => {
     if (!jobId) return;
     const sequence = ++pollSequence.current;
-    api<AiJob>(`/ai/jobs/${jobId}`).then((loaded) => { if (sequence === pollSequence.current) { setJob(loaded); setProviderBadge(loaded.provider); rememberJobId(loaded.id); } }).catch((e) => {
+    api<AiJob>(`/ai/jobs/${jobId}`).then((loaded) => { if (sequence === pollSequence.current) { setJob(loaded); rememberJobId(loaded.id); } }).catch((e) => {
       // Mã đã nhớ không còn xem được (đổi tài khoản, đã xoá): bỏ đi, không báo lỗi cho người không hề mở nó.
       if (!new URLSearchParams(window.location.search).get('job') && rememberedJobId() === jobId) forgetJobId();
       else setError((e as Error).message);
@@ -162,7 +164,7 @@ export function AiQuestions({ setError }: ErrorProp) {
     const d = new FormData(e.currentTarget);
     setBusy(true);
     try {
-      const j = await api<{ id: string; status: string; provider: string; warnings?: string[]; suggestedCount?: number }>('/ai/jobs', {
+      const j = await api<{ id: string; status: string; isMock?: boolean; createdAt?: string; warnings?: string[]; suggestedCount?: number }>('/ai/jobs', {
         method: 'POST',
         body: JSON.stringify({
           subjectId,
@@ -172,17 +174,34 @@ export function AiQuestions({ setError }: ErrorProp) {
           documentIds: doc && documentStatus === 'READY' ? [doc] : [],
         }),
       });
-      setJob({ ...j, quality, candidates: [] } as typeof job & object);
+      setJob({ ...j, quality, requestedCount: Number(d.get('count')), candidates: [] } as typeof job & object);
+      setEditingCandidate(null);
       setWarning(shortDocumentWarning(j, Number(d.get('count'))));
       setJobId(j.id);
       rememberJobId(j.id);
-      setProviderBadge(j.provider);
-      const params = new URLSearchParams(window.location.search); params.set('job', j.id); window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
+      const params = new URLSearchParams(window.location.search); params.set('job', j.id); window.history.replaceState(window.history.state, '', `${window.location.pathname}?${params.toString()}`);
     } catch (err) {
       setError((err as Error).message);
     } finally {
       setBusy(false);
     }
+  }
+  /** Đóng tác vụ đang xem để sinh lượt khác. Giữ môn, độ khó, số câu, chế độ và tài liệu đã chọn. */
+  function startNewRun() {
+    const unhandled = job?.candidates.filter((c) => c.status === 'DRAFT').length ?? 0;
+    if (unhandled && !window.confirm(`Còn ${unhandled} câu chưa đưa vào ngân hàng. Tạo lượt mới sẽ đóng danh sách này. Tiếp tục?`)) return;
+    setJob(null);
+    setJobId('');
+    setWarning('');
+    setEditingCandidate(null);
+    setError('');
+    forgetJobId();
+    const params = new URLSearchParams(window.location.search);
+    params.delete('job');
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${params.size ? `?${params.toString()}` : ''}`);
+    window.scrollTo({ top: 0 });
+    // Đợi vẽ lại để nút hết bị khoá rồi mới đưa con trỏ vào.
+    window.setTimeout(() => submitButton.current?.focus(), 0);
   }
   async function accept(id: string) {
     setBusy(true);
@@ -235,7 +254,12 @@ export function AiQuestions({ setError }: ErrorProp) {
   }
   const selected = subjects.find((s) => s.id === subjectId);
   const documentRequired = Boolean(aiConfig?.requiresDocument);
-  const providerLabel = (provider: string) => (provider.toLowerCase() === 'mock' ? 'DEMO · MOCK' : `${provider}${job?.model ? ` · ${job.model}` : aiConfig?.model ? ` · ${aiConfig.model}` : ''}`);
+  const running = Boolean(job && ['PENDING', 'QUEUED', 'RUNNING'].includes(job.status));
+  const elapsed = useElapsed(job?.createdAt, running);
+  // Đang chạy thì không cho gửi chồng; quá hạn tổng (worker kẹt) thì mở lại để trang không bị khoá mãi.
+  const locked = running && elapsed < STUCK_AFTER_SECONDS;
+  const canRestart = Boolean(job) && !locked;
+  const isDemo = job?.isMock ?? aiConfig?.isMock ?? false;
   return (
     <>
       <PageIntro
@@ -316,9 +340,11 @@ export function AiQuestions({ setError }: ErrorProp) {
                 </label>
               </div>
             </fieldset>
-            <button className="button primary wide" disabled={!aiConfig || aiConfig.disabled || busy || !selected || (Boolean(doc) && documentStatus !== 'READY') || (documentRequired && !(doc && documentStatus === 'READY'))}>
-              <Sparkles size={18} /> {busy ? 'Đang xử lý...' : 'Tạo câu hỏi bằng AI'}
-            </button>
+            <div className="ai-submit-bar">
+              <button ref={submitButton} className="button primary wide ai-submit" disabled={!aiConfig || aiConfig.disabled || busy || locked || !selected || (Boolean(doc) && documentStatus !== 'READY') || (documentRequired && !(doc && documentStatus === 'READY'))}>
+                <Sparkles size={18} /> {busy ? 'Đang xử lý...' : locked ? 'Đang tạo…' : 'Tạo câu hỏi bằng AI'}
+              </button>
+            </div>
           </form>
         </Panel>
         <section>
@@ -329,7 +355,11 @@ export function AiQuestions({ setError }: ErrorProp) {
               <h2>Kết quả sinh câu hỏi</h2>
               <p>Câu AI luôn cần giảng viên kiểm duyệt.{(job as { quality?: string } | null)?.quality === 'FAST' ? ' Tác vụ này chạy chế độ Nhanh: phương án sai chưa được AI kiểm, hãy đọc kỹ từng phương án.' : ''}</p>
             </div>
-            {job && <><Badge value={job.status} /><Badge value={providerLabel(providerBadge)} /></>}
+            {job && <div className="ai-run-actions">
+              <Badge value={job.status} />
+              {isDemo && <Badge value="DEMO · MOCK" />}
+              {canRestart && <button type="button" className="button secondary small" onClick={startNewRun}><Plus size={15} /> Tạo lượt mới</button>}
+            </div>}
           </div>
           {!job ? (
             <Empty
@@ -338,11 +368,11 @@ export function AiQuestions({ setError }: ErrorProp) {
               text={documentRequired ? 'Tải lên tài liệu nguồn (PDF, Word, Excel, CSV, TXT), chọn môn, độ khó và số câu.' : 'Chọn tài liệu nếu cần nguồn trích dẫn, hoặc tiếp tục mà không dùng tài liệu.'}
             />
           ) : job.status === 'FAILED' && !job.candidates.length ? (
-              <Notice tone="error">{providerLabel(job.provider)} · {aiJobErrorText(job.errorCode, job.stats?.retryAfterSeconds)}</Notice>
+              <Notice tone="error">{aiJobErrorText(job.errorCode, job.stats?.retryAfterSeconds)}</Notice>
           ) : (
             <div className="candidate-list">
-              {['PENDING', 'QUEUED', 'RUNNING'].includes(job.status) && <Notice tone="info">Đang tạo câu hỏi bằng {providerLabel(job.provider)}. {aiProgressText(job)}</Notice>}
-              {job.status === 'FAILED' && <Notice tone="error">{providerLabel(job.provider)} · {aiJobErrorText(job.errorCode, job.stats?.retryAfterSeconds)}</Notice>}
+              {running && <AiLoading job={job} elapsed={elapsed} />}
+              {job.status === 'FAILED' && <Notice tone="error">{aiJobErrorText(job.errorCode, job.stats?.retryAfterSeconds)}</Notice>}
               {job.errorCode === 'PARTIAL_RESULT' && job.stats?.quotaExhausted && <Notice tone="info">{aiJobErrorText('PROVIDER_QUOTA_EXHAUSTED', job.stats.retryAfterSeconds)}</Notice>}
               {job.errorCode === 'PARTIAL_RESULT' && <Notice tone="info">Chỉ {job.stats?.valid ?? 0}/{job.stats?.requested ?? job.candidates.length} câu vượt qua mọi bước kiểm tra tự động. Câu có cảnh báo cần sửa trước khi đưa vào ngân hàng.</Notice>}
               {job.candidates.map((c, i) => (
@@ -440,6 +470,8 @@ export function AiQuestions({ setError }: ErrorProp) {
                   )}
                 </article>
               ))}
+              {running && <AiCandidateSkeleton />}
+              {canRestart && job.candidates.length > 0 && <button type="button" className="button secondary" onClick={startNewRun}><Plus size={16} /> Tạo lượt mới</button>}
             </div>
           )}
         </section>

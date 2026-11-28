@@ -68,6 +68,10 @@ test('lecturer generates questions from a PDF with a real provider and accepts o
     const job = await prisma.aiGenerationJob.findUniqueOrThrow({ where: { id: jobId! }, include: { candidates: true } });
     expect(['SUCCEEDED', 'FAILED']).toContain(job.status);
     expect(job.provider).toBe('openai_compatible');
+    // Giảng viên không được thấy tên provider hay model, kể cả trong phản hồi API.
+    const seen = await (await page.request.get(`/api/v1/ai/jobs/${jobId}`)).text();
+    expect(seen).not.toMatch(/openai_compatible|fake-model/);
+    await expect(page.locator('.section-heading')).not.toContainText('openai_compatible');
     // Chunk mang số trang thật.
     const pages = await prisma.knowledgeChunk.findMany({ where: { document: { jobs: { some: { jobId: jobId! } } } }, select: { page: true } });
     expect(new Set(pages.map((p) => p.page))).toEqual(new Set([1, 2, 3]));

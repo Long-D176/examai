@@ -174,14 +174,15 @@ export type AiCandidate = {
 export type AiJob = {
   id: string;
   status: string;
-  provider: string;
-  model?: string | null;
+  isMock?: boolean;
+  createdAt?: string;
+  requestedCount?: number;
   candidates: AiCandidate[];
   errorCode?: string | null;
   stats?: { requested?: number; valid?: number; withErrors?: number; missing?: number; progress?: { done: number; failed: number; total: number }; budgetExceeded?: boolean; quotaExhausted?: boolean; retryAfterSeconds?: number; failures?: Record<string, number> } | null;
 };
 
-export type AiConfig = { provider: string; disabled: boolean; model: string | null; isMock: boolean; requiresDocument: boolean };
+export type AiConfig = { disabled: boolean; isMock: boolean; requiresDocument: boolean };
 
 export type ReportAttempt = {
   startedAt?: string;

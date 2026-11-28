@@ -9,7 +9,7 @@ it('quota ngày hiển thị số giờ làm tròn lên và không đoán khi th
   expect(aiJobErrorText('PROVIDER_QUOTA_EXHAUSTED')).toBe('Đã hết hạn mức AI miễn phí trong ngày.');
 });
 
-const job: AiJob = { id: 'job', status: 'RUNNING', provider: 'fake', candidates: [], stats: { progress: { done: 2, failed: 1, total: 5 } } };
+const job: AiJob = { id: 'job', status: 'RUNNING', candidates: [], stats: { progress: { done: 2, failed: 1, total: 5 } } };
 it('hiển thị tiến độ tiếng Việt chỉ khi đang chạy', () => {
   expect(aiProgressText(job)).toBe('Đã xong 2/5 câu');
   expect(aiProgressText({ ...job, status: 'SUCCEEDED' })).toBe('');

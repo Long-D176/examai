@@ -96,7 +96,7 @@ test('I02 job mock có trạng thái, ứng viên, cảnh báo gần trùng, nh�
   };
   const firstJob = await run();
   const job = await (await page.request.get(`${prefix}/ai/jobs/${firstJob}`)).json();
-  expect(job).toMatchObject({ provider: 'mock', status: 'SUCCEEDED' });
+  expect(job).toMatchObject({ isMock: true, status: 'SUCCEEDED' });
   expect(job.candidates).toHaveLength(3);
   const card = page.locator('.candidate-card').first();
   page.once('dialog', dialog => void dialog.accept());

@@ -24,6 +24,7 @@ import { CsrfGuard } from '../../shared/csrf.guard';
 import { RolesGuard } from '../../shared/roles.guard';
 import { QuestionsService } from '../questions/questions.service';
 import { CreateAiJobDto, UpdateAiCandidateDto } from './dto';
+import { publicCandidate, publicJob } from './public-job';
 
 export function aiProvider(): string {
   return (process.env.AI_PROVIDER || 'mock').trim().toLowerCase();
@@ -46,11 +47,11 @@ export class AiController {
     private readonly prisma: PrismaService,
     private readonly questions: QuestionsService,
   ) {}
-  /** Cấu hình hiển thị cho giao diện: provider, model, có bắt buộc tài liệu không. Không lộ URL hay khoá. */
+  /** Cấu hình hiển thị cho giao diện: có tắt, có phải demo, có bắt buộc tài liệu không. Không lộ provider, model, URL hay khoá. */
   @Get('config')
   config() {
     const provider = aiProvider();
-    return { provider, disabled: provider === 'disabled', model: ['mock', 'disabled'].includes(provider) ? null : process.env.AI_MODEL || null, isMock: provider === 'mock', requiresDocument: !['mock', 'disabled'].includes(provider) };
+    return { disabled: provider === 'disabled', isMock: provider === 'mock', requiresDocument: !['mock', 'disabled'].includes(provider) };
   }
 
   @Get('candidates/:id/similar')
@@ -100,7 +101,7 @@ export class AiController {
       },
       select: { id: true, status: true, provider: true, createdAt: true },
     });
-    return { ...job, httpStatus: 202, warnings, ...(warnings.length ? { suggestedCount } : {}) };
+    return { ...publicJob(job), httpStatus: 202, warnings, ...(warnings.length ? { suggestedCount } : {}) };
   }
   @Get('jobs/:id')
   async get(@Param('id') id: string, @CurrentUser() user: AuthUser) {
@@ -109,7 +110,7 @@ export class AiController {
       include: { candidates: true },
     });
     if (!job) throw new NotFoundException('Không tìm thấy AI job');
-    return job;
+    return publicJob(job);
   }
   @Post('candidates/:id/accept')
   @UseGuards(CsrfGuard)
@@ -182,7 +183,7 @@ export class AiController {
     ) {
       throw new BadRequestException('Bốn phương án phải khác nhau và không được để trống');
     }
-    return this.prisma.aiGeneratedCandidate.update({
+    const updated = await this.prisma.aiGeneratedCandidate.update({
       where: { id },
       data: {
         payload: {
@@ -195,6 +196,7 @@ export class AiController {
         validationErrors: Prisma.JsonNull,
       },
     });
+    return publicCandidate(updated);
   }
 
   @Post('candidates/:id/reject')
@@ -205,6 +207,6 @@ export class AiController {
     });
     if (!candidate) throw new NotFoundException('Không tìm thấy câu AI');
     if (candidate.status !== 'DRAFT') throw new ConflictException('Câu AI đã được xử lý');
-    return this.prisma.aiGeneratedCandidate.update({ where: { id }, data: { status: 'REJECTED' } });
+    return publicCandidate(await this.prisma.aiGeneratedCandidate.update({ where: { id }, data: { status: 'REJECTED' } }));
   }
 }

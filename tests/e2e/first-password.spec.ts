@@ -9,7 +9,7 @@ test('tài khoản mới bắt buộc đổi mật khẩu trước khi vào ứn
   const user = await db.user.create({ data: { email, displayName: 'Admin mới', role: 'TECHNICIAN', passwordHash: await hash('Initial123!'), mustChangePassword: true } });
   try {
     await page.goto('/');
-    await page.getByLabel('Email').fill(email);
+    await page.getByLabel('Email', { exact: true }).fill(email);
     await page.locator('input[name="password"]').fill('Initial123!');
     await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText('Bạn cần đổi mật khẩu');
@@ -20,7 +20,7 @@ test('tài khoản mới bắt buộc đổi mật khẩu trước khi vào ứn
     await page.getByRole('button', { name: 'Đổi mật khẩu', exact: true }).click();
     await expect(page.locator('input[name="password"]')).toBeVisible();
     expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).mustChangePassword).toBe(false);
-    await page.getByLabel('Email').fill(email);
+    await page.getByLabel('Email', { exact: true }).fill(email);
     await page.locator('input[name="password"]').fill('Changed123!');
     await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
     await expect(page.locator('.app-shell')).toBeVisible();

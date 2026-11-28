@@ -8,6 +8,11 @@ import {
 } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
+/** Các bộ lọc trong `next` khác với snapshot `base` mà nơi gọi đã dùng để dựng `next`. */
+export function changedFilters<T extends Record<string, string>>(next: T, base: T): Partial<T> {
+  return Object.fromEntries(Object.entries(next).filter(([key, value]) => value !== base[key])) as Partial<T>;
+}
+
 export function useUrlFilters<T extends Record<string, string>>(defaults: T) {
   const [query, setQuery] = useSearchParams();
   const schema = JSON.stringify(defaults);
@@ -17,33 +22,43 @@ export function useUrlFilters<T extends Record<string, string>>(defaults: T) {
     ),
   );
   const filters = useMemo(() => JSON.parse(values) as T, [values]);
+  // setSearchParams(fn) của react-router truyền vào query của lần render trước, không phải lần ghi vừa rồi:
+  // hai lần ghi trong cùng một nhịp sẽ đè nhau. Giữ query đã ghi mà chưa render để lần ghi sau cộng dồn lên.
+  const pending = useRef<string | null>(null);
+  useEffect(() => {
+    pending.current = null;
+  }, [query]);
+  function apply(change: (params: URLSearchParams) => void, replace: boolean) {
+    const result = new URLSearchParams(pending.current ?? query.toString());
+    change(result);
+    pending.current = result.toString();
+    setQuery(result, { replace });
+  }
+  function write(next: Partial<T>) {
+    apply((result) => {
+      for (const [key, value] of Object.entries(next)) {
+        if (value) result.set(key, value);
+        else result.delete(key);
+      }
+      result.delete('page');
+    }, true);
+  }
+  /**
+   * Nơi gọi truyền `{ ...filters, key: value }` dựng từ lần render của chính nó. Chỉ ghi các key khác snapshot đó:
+   * đổi hai bộ lọc liên tiếp trước khi React render lại không còn ghi đè bộ lọc vừa chọn bằng giá trị cũ.
+   */
   function update(next: T) {
-    setQuery(
-      (current) => {
-        const result = new URLSearchParams(current);
-        for (const [key, value] of Object.entries(next)) {
-          if (value) result.set(key, value);
-          else result.delete(key);
-        }
-        result.delete('page');
-        return result;
-      },
-      { replace: true },
-    );
+    write(changedFilters(next, filters));
   }
   const rawPage = Number(query.get('page'));
   const page = Number.isFinite(rawPage) ? Math.max(1, Math.floor(rawPage)) : 1;
   function setPage(next: number) {
-    setQuery((current) => {
-      const result = new URLSearchParams(current);
-      result.set('page', String(next));
-      return result;
-    });
+    apply((result) => result.set('page', String(next)), false);
   }
   return {
     filters,
     update,
-    clear: () => update(JSON.parse(schema) as T),
+    clear: () => write(JSON.parse(schema) as T),
     active: Object.entries(filters).some(([k, v]) => v !== defaults[k]),
     query,
     setQuery,

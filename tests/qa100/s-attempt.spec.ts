@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { activateCreatedUser } from '../first-password';
 import { PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import { authenticate, login, prefix, password } from './helpers';
+import { authenticate, login, prefix, password, userPassword } from './helpers';
 import { assertTestDatabase } from './safety';
 import { createStoryExam } from './story';
 import { stopWorker, startWorker } from './worker-control';
@@ -147,8 +147,8 @@ test('S12 sinh viên khác không đọc ghi hoặc nộp lượt thi của ch�
   expect((await request.post(`${prefix}/users`, { headers: admin.headers, data: { email, password: `${password}Initial`, displayName: 'Sinh viên kiểm tra quyền', role: 'STUDENT' } })).status()).toBe(201);
   const other = await playwright.request.newContext({ baseURL: 'http://127.0.0.1:5180' });
   try {
-    await activateCreatedUser(other, email, `${password}Initial`, password);
-    const auth = await other.post(`${prefix}/auth/login`, { data: { email, password } });
+    await activateCreatedUser(other, email, `${password}Initial`, userPassword);
+    const auth = await other.post(`${prefix}/auth/login`, { data: { email, password: userPassword } });
     expect(auth.status()).toBe(201);
     const headers = { 'x-csrf-token': (await auth.json()).csrfToken };
     for (const suffix of ['', '/result']) expect((await other.get(`${prefix}/attempts/${attempt.attempt_id}${suffix}`)).status()).toBe(404);

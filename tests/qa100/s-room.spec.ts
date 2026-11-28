@@ -14,7 +14,13 @@ async function openRoom(page: Page, label: string) {
   const attempt = await response.json();
   await page.goto(`/student/attempts/${attempt.attempt_id}`);
   await expect(page.locator('.answer-option')).toHaveCount(4);
-  return { exam, attempt, headers };
+  // Kỳ thi một thiết bị: request trực tiếp phải mang x-exam-client của tab đang giữ bài (thiếu header bị coi là thiết bị khác).
+  // Tab giữ mã trong bộ nhớ; server lưu vào Attempt.clientInstanceId sau heartbeat đầu tiên.
+  assertTestDatabase(); const db = new PrismaClient(); let client = '';
+  try {
+    await expect.poll(async () => (client = (await db.attempt.findUniqueOrThrow({ where: { id: attempt.attempt_id }, select: { clientInstanceId: true } })).clientInstanceId ?? '')).not.toBe('');
+  } finally { await db.$disconnect(); }
+  return { exam, attempt, headers: { ...headers, 'x-exam-client': client } };
 }
 
 test('S04 chọn đổi bỏ chọn, đánh dấu, điều hướng và bàn phím', async ({ page }) => {

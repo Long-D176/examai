@@ -28,7 +28,7 @@ test('student preflight, save, reload, submit and publication against the test d
     examId = exam.id;
 
     await page.goto('/');
-    await page.getByLabel('Email').fill(student.email);
+    await page.getByLabel('Email', { exact: true }).fill(student.email);
     await page.locator('input[name="password"]').fill('Acceptance123!');
     await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
     const card = page.locator('.student-exam-card').filter({ hasText: exam.title });

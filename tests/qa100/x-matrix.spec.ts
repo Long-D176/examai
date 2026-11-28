@@ -1,7 +1,7 @@
 import { test, expect, request as playwrightRequest, type APIRequestContext } from '@playwright/test';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { adminStory } from './admin-story';
-import { password, prefix } from './helpers';
+import { password, prefix, userPassword } from './helpers';
 import { createStoryExam } from './story';
 
 import { API, ID, declaredRoutes, type Role, type Route } from './routes';
@@ -23,7 +23,7 @@ test('X01 ma trận quyền mọi endpoint × khách, SV, GV, Admin và GV khác
   for (const [name, role] of [['khách', null], ['sinh viên', 'STUDENT'], ['giảng viên', 'LECTURER'], ['admin', 'TECHNICIAN']] as const) {
     const api = await playwrightRequest.newContext({ baseURL: API });
     let csrf = '';
-    if (role) { const r = await api.post(`${prefix}/auth/login`, { data: { email: `${role.toLowerCase()}@examai.local`, password } }); expect(r.status()).toBe(201); csrf = (await r.json()).csrfToken; }
+    if (role) { const r = await api.post(`${prefix}/auth/login`, { data: { email: role === 'TECHNICIAN' ? 'admin@examai.local' : `${role.toLowerCase()}@examai.local`, password } }); expect(r.status()).toBe(201); csrf = (await r.json()).csrfToken; }
     actors.push({ name, role, api, csrf });
   }
   const rows: string[] = ['route | ' + actors.map(a => a.name).join(' | ')];
@@ -39,13 +39,17 @@ test('X01 ma trận quyền mọi endpoint × khách, SV, GV, Admin và GV khác
         const status = response.status();
         const message = status === 403 ? String((await response.json().catch(() => ({}))).message ?? '') : '';
         cells.push(String(status));
+        if (route.roles === 'OWNER_SITE') {
+          if (status < 400 || status >= 500) deviations.push(`${key} ${actor.name}: route site Admin phải từ chối phiên app, nhận ${status}`);
+          continue;
+        }
         const allowed = route.roles === 'PUBLIC' || (actor.role !== null && (route.roles === 'AUTH' || route.roles.includes(actor.role)));
         if (status >= 500) deviations.push(`${key} ${actor.name}: ${status}`);
         else if (route.roles !== 'PUBLIC' && !actor.role) { if (status !== 401) deviations.push(`${key} khách: mong 401, nhận ${status}`); }
         else if (!allowed) { if (status !== 403 || message !== 'Không có quyền truy cập') deviations.push(`${key} ${actor.name}: mong 403 do vai trò, nhận ${status} ${message}`); }
         else if (status === 401 || message === 'Không có quyền truy cập') deviations.push(`${key} ${actor.name}: được phép theo @Roles nhưng nhận ${status}`);
       }
-      rows.push(`${key} [${route.roles === 'PUBLIC' || route.roles === 'AUTH' ? route.roles : route.roles.join(',')}] | ${cells.join(' | ')}`);
+      rows.push(`${key} [${typeof route.roles === 'string' ? route.roles : route.roles.join(',')}] | ${cells.join(' | ')}`);
     }
   } finally { for (const actor of actors) await actor.api.dispose(); }
   mkdirSync('docs/qa100/evidence', { recursive: true });
@@ -61,7 +65,7 @@ test('X01 ma trận quyền mọi endpoint × khách, SV, GV, Admin và GV khác
     ?? (await (await owner.get(`${prefix}/questions?status=APPROVED&limit=1`)).json()).items[0].id;
   const story = await adminStory(request, 'x01');
   const other = await playwrightRequest.newContext({ baseURL: API });
-  const otherLogin = await other.post(`${prefix}/auth/login`, { data: { email: story.lecturer.email, password } });
+  const otherLogin = await other.post(`${prefix}/auth/login`, { data: { email: story.lecturer.email, password: userPassword } });
   const csrf = (await otherLogin.json()).csrfToken;
   const probes: [string, string, object?][] = [
     ['GET', `/exams/${exam.id}`], ['PATCH', `/exams/${exam.id}`, { title: 'X01 chiếm quyền', subjectId: exam.subjectId, semesterId: exam.semesterId, type: 'CLASS_BASED', mode: 'ASYNCHRONOUS', opensAt: exam.opensAt, closesAt: exam.closesAt, durationSeconds: 900, maxAttempts: 1 }], ['POST', `/exams/${exam.id}/lifecycle`, { action: 'PAUSE', reason: 'X01 thử thao tác trái phép' }],

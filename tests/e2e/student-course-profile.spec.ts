@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('student course, profile and security navigation', async ({ page }) => {
   await page.goto('/');
-  await page.getByLabel('Email').fill('student@examai.local');
+  await page.getByLabel('Email', { exact: true }).fill('student@examai.local');
   await page.locator('input[name="password"]').fill('Demo123!');
   await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Lớp học phần của tôi' })).toBeVisible();

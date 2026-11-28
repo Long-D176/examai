@@ -7,7 +7,7 @@ export const DEMO_PASSWORD = 'Demo123!';
 export async function login(page: Page, email: string, password = DEMO_PASSWORD) {
   await page.context().clearCookies();
   await page.goto('/');
-  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Email', { exact: true }).fill(email);
   await page.locator('input[name="password"]').fill(password);
   await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
   // Shell xuất hiện trước khi Navigate từ trang đăng nhập tới trang mặc định hoàn tất.

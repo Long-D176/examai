@@ -47,20 +47,8 @@ export class AttemptsService {
   async start(examId: string, studentId: string, meta: RequestMeta = NO_META) {
     const activeStudent = await this.prisma.user.findFirst({ where: { id: studentId, role: 'STUDENT', status: 'ACTIVE' }, select: { id: true } });
     if (!activeStudent) throw new ForbiddenException('Tài khoản sinh viên không hoạt động');
-    const existing = await this.prisma.attempt.findFirst({
-      where: { examId, studentId, status: 'IN_PROGRESS' },
-      orderBy: { attemptNumber: 'desc' },
-    });
-    if (existing) {
-      await this.finalizeIfExpired(existing.id, studentId);
-      const active = await this.prisma.attempt.findUnique({ where: { id: existing.id }, include: { exam: { select: { allowedCidrs: true, frozenAt: true } } } });
-      if (active?.status === 'IN_PROGRESS') {
-        this.assertNotFrozen(active.exam);
-        this.signals.assertAdmission(active.exam, meta);
-        await this.signals.onResume(existing.id, meta);
-        return this.view(existing.id, studentId);
-      }
-    }
+    const resumed = await this.inProgressView(examId, studentId, meta, true);
+    if (resumed) return resumed;
     const exam = await this.prisma.exam.findFirst({
       where: {
         id: examId,
@@ -90,6 +78,10 @@ export class AttemptsService {
       orderBy: { attemptNumber: 'desc' },
     });
     if (previousAttempts.length >= exam.maxAttempts) {
+      // Hai lượt bắt đầu đồng thời (bấm đúp, client gửi lại): request kia có thể vừa tạo lượt sau lần kiểm tra ở đầu hàm.
+      // Lượt đó là lượt của chính sinh viên này nên trả lại nó thay vì báo hết lượt (ARCHITECTURE: "race trả lại attempt có sẵn").
+      const raced = await this.inProgressView(examId, studentId, meta, false);
+      if (raced) return raced;
       throw new ForbiddenException('Bạn đã sử dụng hết số lượt làm bài');
     }
     const attemptNumber = (previousAttempts[0]?.attemptNumber ?? 0) + 1;
@@ -143,6 +135,25 @@ export class AttemptsService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Lượt đang làm của sinh viên trong kỳ thi (sau khi chốt nếu quá hạn), hoặc null.
+   * `recordResume`: ghi tín hiệu mở lại bài; tắt khi đây chỉ là request trùng đua với request vừa tạo lượt.
+   */
+  private async inProgressView(examId: string, studentId: string, meta: RequestMeta, recordResume: boolean) {
+    const existing = await this.prisma.attempt.findFirst({
+      where: { examId, studentId, status: 'IN_PROGRESS' },
+      orderBy: { attemptNumber: 'desc' },
+    });
+    if (!existing) return null;
+    await this.finalizeIfExpired(existing.id, studentId);
+    const active = await this.prisma.attempt.findUnique({ where: { id: existing.id }, include: { exam: { select: { allowedCidrs: true, frozenAt: true } } } });
+    if (active?.status !== 'IN_PROGRESS') return null;
+    this.assertNotFrozen(active.exam);
+    this.signals.assertAdmission(active.exam, meta);
+    if (recordResume) await this.signals.onResume(existing.id, meta);
+    return this.view(existing.id, studentId);
   }
 
   async view(id: string, studentId: string) {

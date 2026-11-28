@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 test('student pages render from the running API without starting an attempt', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/');
-  await page.getByLabel('Email').fill('student@examai.local');
+  await page.getByLabel('Email', { exact: true }).fill('student@examai.local');
   await page.locator('input[name="password"]').fill('Demo123!');
   await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Kỳ thi của tôi', level: 2 })).toBeVisible();

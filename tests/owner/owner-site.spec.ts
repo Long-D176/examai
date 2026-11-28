@@ -22,7 +22,7 @@ async function freshCode() {
 
 async function ownerLogin(page: Page) {
   await page.goto('/');
-  await page.getByLabel('Email').fill(ownerEmail);
+  await page.getByLabel('Email', { exact: true }).fill(ownerEmail);
   await page.getByLabel('Mật khẩu').fill(ownerPassword);
   await page.getByRole('button', { name: 'Tiếp tục' }).click();
   await expect(page.getByRole('heading', { name: 'Xác thực 2 bước' })).toBeVisible();
@@ -58,7 +58,7 @@ test('Admin đăng nhập bằng TOTP, tạo đủ 3 vai trò và đổi thí si
     const dialog = page.getByRole('dialog', { name: 'Tạo tài khoản' });
     await dialog.getByText(labels[role], { exact: true }).click();
     await dialog.getByLabel('Họ tên').fill(`${labels[role]} ${tag}`);
-    await dialog.getByLabel('Email').fill(emails[role]);
+    await dialog.getByLabel('Email', { exact: true }).fill(emails[role]);
     await dialog.getByLabel('Mật khẩu tạm').fill(tempPassword);
     if (role === 'STUDENT') await dialog.getByLabel('Mã sinh viên').fill(`${tag}SV`.toUpperCase());
     await dialog.getByRole('button', { name: `Tạo ${labels[role]}` }).click();
@@ -103,14 +103,14 @@ test('Admin đăng nhập bằng TOTP, tạo đủ 3 vai trò và đổi thí si
   // Tài khoản vừa đổi đăng nhập app chính, đổi mật khẩu lần đầu và thấy giao diện giảng viên.
   const app = await browser.newPage({ baseURL: APP });
   await app.goto('/');
-  await app.getByLabel('Email').fill(emails.STUDENT);
+  await app.getByLabel('Email', { exact: true }).fill(emails.STUDENT);
   await app.locator('input[name="password"]').fill(tempPassword);
   await app.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
   await app.locator('input[name="currentPassword"]').fill(tempPassword);
   await app.locator('input[name="newPassword"]').fill('Changed-Pass-456');
   await app.locator('input[name="confirmPassword"]').fill('Changed-Pass-456');
   await app.getByRole('button', { name: 'Đổi mật khẩu', exact: true }).click();
-  await app.getByLabel('Email').fill(emails.STUDENT);
+  await app.getByLabel('Email', { exact: true }).fill(emails.STUDENT);
   await app.locator('input[name="password"]').fill('Changed-Pass-456');
   await app.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
   await expect(app).toHaveURL(/\/lecturer\/dashboard$/);
@@ -121,7 +121,7 @@ test('Admin đăng nhập bằng TOTP, tạo đủ 3 vai trò và đổi thí si
 test('app chính từ chối tài khoản Admin; site Admin từ chối kỹ thuật viên', async ({ page, browser }) => {
   const app = await browser.newPage({ baseURL: APP });
   await app.goto('/');
-  await app.getByLabel('Email').fill(ownerEmail);
+  await app.getByLabel('Email', { exact: true }).fill(ownerEmail);
   await app.locator('input[name="password"]').fill(ownerPassword);
   await app.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
   // App chính hiển thị thông báo chung của nó, giống hệt khi sai mật khẩu.
@@ -130,7 +130,7 @@ test('app chính từ chối tài khoản Admin; site Admin từ chối kỹ thu
   await app.close();
 
   await page.goto('/');
-  await page.getByLabel('Email').fill('admin@examai.local');
+  await page.getByLabel('Email', { exact: true }).fill('admin@examai.local');
   await page.getByLabel('Mật khẩu').fill('Demo123!');
   await page.getByRole('button', { name: 'Tiếp tục' }).click();
   await expect(page.getByRole('alert')).toContainText('Email hoặc mật khẩu không đúng');

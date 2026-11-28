@@ -1,12 +1,12 @@
 import { test, expect } from '@playwright/test';
 import { adminStory } from './admin-story';
-import { authenticate, login, password, prefix } from './helpers';
+import { authenticate, login, prefix, userPassword } from './helpers';
 
 test('Q07 giảng viên chỉ thấy và sửa câu của môn được phân công, cờ chất lượng và câu tương tự hiển thị', async ({ page, request }) => {
   test.setTimeout(90_000);
   const s = await adminStory(request, 'q07');
   expect((await request.put(`${prefix}/users/${s.lecturer.id}/subjects`, { headers: s.headers, data: { subjectIds: [s.subject.id] } })).status()).toBe(200);
-  const login1 = await request.post(`${prefix}/auth/login`, { data: { email: s.lecturer.email, password } });
+  const login1 = await request.post(`${prefix}/auth/login`, { data: { email: s.lecturer.email, password: userPassword } });
   const owner = { 'x-csrf-token': (await login1.json()).csrfToken as string };
   const make = async (content: string, difficulty = 'EASY') => {
     const response = await request.post(`${prefix}/questions`, { headers: owner, data: { subjectId: s.subject.id, content, difficulty, source: 'qa100-synthetic',
@@ -39,7 +39,7 @@ test('Q07 giảng viên chỉ thấy và sửa câu của môn được phân c�
   expect((await request.post(`${prefix}/questions/${base.id}/submit-review`, { headers: other.headers })).status()).toBe(404);
 
   // UI: the owner sees the quality warning and the similar-question suggestion.
-  await login(page, s.lecturer.email);
+  await login(page, s.lecturer.email, userPassword);
   await page.goto('/lecturer/questions');
   await page.getByLabel('Tìm câu hỏi theo nội dung').fill(tag);
   await page.locator('.question-summary').filter({ hasText: 'Quan sát hình sau' }).click();

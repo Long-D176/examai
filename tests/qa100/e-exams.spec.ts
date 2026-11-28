@@ -1,7 +1,7 @@
 import { test, expect, type APIRequestContext } from '@playwright/test';
 import { activateCreatedUser } from '../first-password';
 import { PrismaClient } from '@prisma/client';
-import { authenticate, prefix, password } from './helpers';
+import { authenticate, prefix, password, userPassword } from './helpers';
 import { createStoryExam } from './story';
 import { assertTestDatabase } from './safety';
 
@@ -73,8 +73,8 @@ test('E07 lịch SYNC chỉ admin được đóng, giảng viên khác không th
   expect(draftResponse.status()).toBe(201); const draft = await draftResponse.json();
   const admin = await authenticate(request);
   expect((await request.post(`${prefix}/users`, { headers: admin.headers, data: { email: 'e07-other@examai.local', displayName: 'Giảng viên khác E07', role: 'LECTURER', password: `${password}Initial` } })).status()).toBe(201);
-  await activateCreatedUser(request, 'e07-other@examai.local', `${password}Initial`, password);
-  const otherLogin = await request.post(`${prefix}/auth/login`, { data: { email: 'e07-other@examai.local', password } });
+  await activateCreatedUser(request, 'e07-other@examai.local', `${password}Initial`, userPassword);
+  const otherLogin = await request.post(`${prefix}/auth/login`, { data: { email: 'e07-other@examai.local', password: userPassword } });
   expect(otherLogin.status()).toBe(201); const otherHeaders = { 'x-csrf-token': (await otherLogin.json()).csrfToken };
   expect((await request.post(`${prefix}/exams/${source.id}/lifecycle`, { headers: otherHeaders, data: { action: 'FORCE', reason } })).status()).toBe(403);
   expect((await request.delete(`${prefix}/exams/${draft.id}/draft`, { headers: otherHeaders })).status()).toBe(404);
@@ -193,8 +193,8 @@ test('E05 sửa nguồn và thay đăng ký sau công bố không đổi snapsho
     expect(await (await request.get(`${prefix}/exams/${exam.id}/candidates`)).json()).toEqual(roster);
     const enrolledBefore = await authenticate(request, 'student');
     expect((await request.post(`${prefix}/exams/${exam.id}/attempts`, { headers: enrolledBefore.headers })).status()).toBe(201);
-    await activateCreatedUser(request, newcomer.email, `${password}Initial`, password);
-    const login = await request.post(`${prefix}/auth/login`, { data: { email: newcomer.email, password } });
+    await activateCreatedUser(request, newcomer.email, `${password}Initial`, userPassword);
+    const login = await request.post(`${prefix}/auth/login`, { data: { email: newcomer.email, password: userPassword } });
     expect(login.status()).toBe(201);
     const csrf = (await login.json()).csrfToken;
     expect((await request.post(`${prefix}/exams/${exam.id}/attempts`, { headers: { 'x-csrf-token': csrf } })).status()).toBe(403);

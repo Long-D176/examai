@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 export type Role = 'TECHNICIAN' | 'LECTURER' | 'STUDENT';
-export type Route = { method: string; path: string; roles: Role[] | 'AUTH' | 'PUBLIC'; file: string };
+export type Route = { method: string; path: string; roles: Role[] | 'AUTH' | 'PUBLIC' | 'OWNER_SITE'; file: string };
 export const API = 'http://127.0.0.1:3007';
 export const PUBLIC = new Set(['POST /auth/login', 'GET /health/live', 'GET /health/ready']);
 export const ID = '00000000-0000-4000-8000-00000000abcd';
@@ -32,6 +32,8 @@ export function declaredRoutes(): Route[] {
         const full = '/' + [base, sub].filter(Boolean).join('/');
         const method = route[1].toUpperCase();
         const key = `${method} ${full}`;
+        // Module owner dùng OwnerGuard + phiên audience OWNER riêng: không tác nhân nào của app chính được 2xx.
+        if (mod === 'owner') { routes.push({ method, path: full, file, roles: 'OWNER_SITE' }); continue; }
         routes.push({ method, path: full, file, roles: PUBLIC.has(key) ? 'PUBLIC' : methodRoles.length ? methodRoles : classRoles ?? (guarded || file === 'auth.controller.ts' ? 'AUTH' : 'PUBLIC') });
       }
     }

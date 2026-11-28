@@ -1,7 +1,7 @@
 import { test, expect, request as playwrightRequest } from '@playwright/test';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { adminStory } from './admin-story';
-import { authenticate, login, password, prefix } from './helpers';
+import { authenticate, login, password, prefix, userPassword } from './helpers';
 import { API, declaredRoutes } from './routes';
 import { createStoryExam } from './story';
 
@@ -62,7 +62,7 @@ test('X03 HTML và script trong câu hỏi, tên người dùng và lý do từ 
     [student.email, '/student/profile?tab=info', 'SV X03'],
   ];
   const visit = async (email: string, url: string, text: string) => {
-    await login(page, email);
+    await login(page, email, email.endsWith('@examai.local') ? password : userPassword);
     await page.goto(url);
     await expect(page.getByText(text).first()).toBeVisible();
     expect(await page.evaluate(() => (window as unknown as { __xss?: string }).__xss)).toBeUndefined();

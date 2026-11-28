@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('admin subjects and course sections preview without data mutation', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  await page.getByLabel('Email').fill('admin@examai.local');
+  await page.getByLabel('Email', { exact: true }).fill('admin@examai.local');
   await page.locator('#login-password').fill('Demo123!');
   await page.getByRole('button', { name: 'Tiếp tục' }).click();
   await page.locator('.app-shell').waitFor();

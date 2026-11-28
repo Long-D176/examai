@@ -1,7 +1,7 @@
 import { test, expect, request as playwrightRequest } from '@playwright/test';
 import { spawn, execSync } from 'node:child_process';
 import { adminStory } from './admin-story';
-import { authenticate, login, password, prefix } from './helpers';
+import { authenticate, login, password, prefix, userPassword } from './helpers';
 import { database } from './safety';
 
 test('A03 API với giới hạn đăng nhập mặc định trả 429 sau 10 lần sai và không chặn email khác', async () => {
@@ -37,7 +37,7 @@ test('A07 hồ sơ ba vai trò hiển thị đúng và đồng bộ khi admin c�
   await login(page, 'lecturer@examai.local');
   await page.goto('/lecturer/profile?tab=info');
   await expect(page.locator('.profile-facts')).toContainText('lecturer@examai.local');
-  await login(page, student.email);
+  await login(page, student.email, userPassword);
   await page.goto('/student/profile?tab=info');
   const facts = page.locator('.profile-facts');
   await expect(facts).toContainText(student.email);

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { adminStory } from './admin-story';
-import { authenticate, login, password, prefix } from './helpers';
+import { authenticate, login, prefix, userPassword } from './helpers';
 
 function localDateTime(date: Date) {
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -19,7 +19,7 @@ test('E06 admin tạo kỳ thi CENTRALIZED, giao GV ra đề; GV soạn đề, c
   for (const n of [0, 1, 2]) await enroll(first.id, s.students[n].id);
   for (const n of [2, 3]) await enroll(second.id, s.students[n].id);
 
-  const lecturerLogin = await request.post(`${prefix}/auth/login`, { data: { email: s.lecturer.email, password } });
+  const lecturerLogin = await request.post(`${prefix}/auth/login`, { data: { email: s.lecturer.email, password: userPassword } });
   const lecturer = { 'x-csrf-token': (await lecturerLogin.json()).csrfToken as string };
   for (const [i, stem] of ['Giao thức nào dùng để phân giải tên miền thành địa chỉ IP?', 'Cổng mặc định của giao thức HTTPS là cổng nào?'].entries()) {
     const created = await request.post(`${prefix}/questions`, { headers: lecturer, data: { subjectId: s.subject.id, content: `${s.stamp} ${stem}`, difficulty: 'EASY', source: 'qa100-synthetic',
@@ -67,7 +67,7 @@ test('E06 admin tạo kỳ thi CENTRALIZED, giao GV ra đề; GV soạn đề, c
   await expect(page.getByRole('button', { name: 'Công bố kỳ thi' })).toHaveCount(0);
 
   // Giảng viên được giao soạn đề và công bố.
-  await login(page, s.lecturer.email, password);
+  await login(page, s.lecturer.email, userPassword);
   await page.goto(`/lecturer/exams/${examId}?step=3`);
   await expect(page.getByRole('heading', { name: 'Ra đề kỳ thi tập trung' })).toBeVisible();
   await page.getByRole('spinbutton', { name: 'Số câu' }).first().fill('2');
@@ -87,7 +87,7 @@ test('E06 admin tạo kỳ thi CENTRALIZED, giao GV ra đề; GV soạn đề, c
   const ids = (candidates.items ?? candidates).map((c: { studentId?: string; student?: { id: string } }) => c.studentId ?? c.student?.id).sort();
   expect(ids).toEqual(s.students.map((x: { id: string }) => x.id).sort());
   // A lecturer cannot create a CENTRALIZED exam (admin-only type).
-  const relog = await request.post(`${prefix}/auth/login`, { data: { email: s.lecturer.email, password } });
+  const relog = await request.post(`${prefix}/auth/login`, { data: { email: s.lecturer.email, password: userPassword } });
   const denied = await request.post(`${prefix}/exams`, { headers: { 'x-csrf-token': (await relog.json()).csrfToken }, data: { title: `${title} GV`, type: 'CENTRALIZED', mode: 'SYNCHRONOUS', subjectId: s.subject.id, semesterId: s.semester.id,
     opensAt: new Date(Date.now() + 3_600_000).toISOString(), durationSeconds: 900, maxAttempts: 1 } });
   expect([400, 403]).toContain(denied.status());

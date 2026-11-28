@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext } from '@playwright/test';
-import { authenticate, prefix, password } from './helpers';
+import { authenticate, prefix, password, userPassword } from './helpers';
 import { activateCreatedUser } from '../first-password';
 
 // All fixtures are created through the protected HTTP API, never by inserting DB rows.
@@ -13,7 +13,7 @@ export async function adminStory(request: APIRequestContext, tag: string) {
     const result = await response.json();
     if (path === 'users') {
       const account = data as { email: string; password: string };
-      await activateCreatedUser(request, account.email, account.password, password);
+      await activateCreatedUser(request, account.email, account.password, userPassword);
       Object.assign(headers, (await authenticate(request)).headers);
     }
     return result;

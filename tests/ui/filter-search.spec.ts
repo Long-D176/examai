@@ -107,3 +107,24 @@ test('5. Enter gửi trước mốc debounce 300 ms và không gửi lặp', asy
   await page.clock.runFor(301);
   expect(requests).toHaveLength(count);
 });
+
+test('6. Đổi hai bộ lọc trong cùng một nhịp không làm mất bộ lọc trước', async ({ page }) => {
+  const requests = await mockApi(page);
+  // Route đăng ký sau được ưu tiên: thêm một môn để có hai bộ lọc chọn được.
+  await page.route('**/api/v1/subjects*', (route) => route.fulfill({ json: { items: [{ id: 'm1', code: 'M1', name: 'Môn một' }] } }));
+  await page.goto(path);
+  await expect(page.getByRole('combobox', { name: 'Môn học' }).locator('option[value="m1"]')).toHaveCount(1);
+  // Hai sự kiện change phát liền nhau, trước khi React render lại: sự kiện sau dựng từ snapshot cũ (subjectId rỗng).
+  await page.evaluate(() => {
+    const select = (label: string) => [...document.querySelectorAll('label')].find((item) => item.textContent?.trim().startsWith(label))!.querySelector('select')!;
+    const subject = select('Môn học');
+    const semester = select('Học kỳ');
+    subject.value = 'm1';
+    subject.dispatchEvent(new Event('change', { bubbles: true }));
+    semester.value = 's1';
+    semester.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await expect(page).toHaveURL(/subjectId=m1/);
+  await expect(page).toHaveURL(/semesterId=s1/);
+  await expect.poll(() => ({ subject: lastParams(requests).get('subjectId'), semester: lastParams(requests).get('semesterId') })).toEqual({ subject: 'm1', semester: 's1' });
+});

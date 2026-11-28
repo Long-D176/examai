@@ -5,7 +5,7 @@ for (const [role, email] of [['student', 'student@examai.local'], ['lecturer', '
     await page.setViewportSize({ width: 900, height: 900 });
     await page.addInitScript(() => localStorage.setItem('examai-theme', 'dark'));
     await page.goto('/');
-    await page.getByLabel('Email').fill(email);
+    await page.getByLabel('Email', { exact: true }).fill(email);
     await page.locator('input[name="password"]').fill('Demo123!');
     await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
     await expect(page.getByRole('link', { name: 'Xem hồ sơ của tôi' })).toBeVisible();

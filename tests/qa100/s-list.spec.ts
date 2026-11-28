@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { adminStory } from './admin-story';
-import { authenticate, login, prefix } from './helpers';
+import { authenticate, login, prefix, userPassword } from './helpers';
 import { createStoryExam } from './story';
 
 test('S01 thí sinh chỉ thấy kỳ thi đủ điều kiện và trạng thái chưa mở, có thể bắt đầu, đã nộp, đã đóng đúng', async ({ page, request }) => {
@@ -49,7 +49,7 @@ test('S01 thí sinh chỉ thấy kỳ thi đủ điều kiện và trạng thái
 
   // A student outside the course section sees none of them, and direct access is refused.
   const outsider = (await adminStory(request, 's01')).students[0];
-  await login(page, outsider.email);
+  await login(page, outsider.email, userPassword);
   const other = await (await page.request.get(`${prefix}/my/exams`)).json();
   expect(other.items.filter((exam: { title: string }) => exam.title.startsWith(tag))).toHaveLength(0);
   expect((await page.request.get(`${prefix}/my/exams/${open.id}`)).status()).toBe(404);

@@ -28,7 +28,7 @@ test('quản trị viên sửa và khóa/mở khóa tài khoản', async ({ page
 
     await page.context().clearCookies();
     await page.goto('/');
-    await page.getByLabel('Email').fill(email);
+    await page.getByLabel('Email', { exact: true }).fill(email);
     await page.locator('input[name="password"]').fill(DEMO_PASSWORD);
     await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
     await expect(page.getByText('Tài khoản đã bị khóa, hãy liên hệ với đội kỹ thuật')).toBeVisible();

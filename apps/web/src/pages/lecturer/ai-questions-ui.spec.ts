@@ -67,3 +67,35 @@ it('poll RUNNING hiển thị câu đã lưu và tiến độ, không cần ch�
     expect(await page.getByText('Câu đã lưu đang chờ duyệt', { exact: true }).count()).toBe(1);
   } finally { await page.close(); }
 });
+
+it('rời trang rồi quay lại (không còn ?job=) vẫn mở đúng tác vụ đang chạy; mã không xem được thì bỏ', async () => {
+  const page = await browser.newPage();
+  let status = 200;
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (!url.pathname.startsWith('/api/')) return route.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' });
+    let data: unknown = { items: [] };
+    if (url.pathname.endsWith('/ai/config')) data = { provider: 'fake', isMock: false, requiresDocument: false };
+    if (url.pathname.endsWith('/ai/jobs/job')) {
+      if (status !== 200) return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ message: 'Không tìm thấy AI job' }) });
+      data = { id: 'job', status: 'RUNNING', provider: 'fake', stats: { progress: { done: 2, failed: 0, total: 5 } }, candidates: [] };
+    }
+    await route.fulfill({ contentType: 'application/json', body: JSON.stringify(data) });
+  });
+  const remembered = () => page.evaluate(() => sessionStorage.getItem('examai.ai.lastJob'));
+  try {
+    await page.goto('http://ai-ui.test/?job=job');
+    await page.addScriptTag({ content: code });
+    await page.getByText(/Đã xong 2\/5 câu/).waitFor({ timeout: 1500 });
+    // Mở lại như khi bấm menu: địa chỉ không còn mã tác vụ.
+    await page.goto('http://ai-ui.test/ai');
+    await page.addScriptTag({ content: code });
+    await page.getByText(/Đã xong 2\/5 câu/).waitFor({ timeout: 1500 });
+    status = 404;
+    await page.goto('http://ai-ui.test/ai');
+    const response = page.waitForResponse(r => r.url().endsWith('/ai/jobs/job'));
+    await page.addScriptTag({ content: code });
+    await response;
+    await expect.poll(remembered).toBeNull();
+  } finally { await page.close(); }
+});

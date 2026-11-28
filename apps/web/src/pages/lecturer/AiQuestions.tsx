@@ -6,6 +6,7 @@ import { NavLink } from 'react-router-dom';
 import { api } from '../../api';
 import type { AiCandidate, AiConfig, AiJob, ErrorProp, Subject } from '../../types';
 import { Badge, Empty, Field, Notice, PageIntro, Panel } from '../../ui';
+import { forgetJobId, rememberedJobId, rememberJobId } from './ai-last-job';
 import { aiDuplicateWarning, aiProgressText, shortDocumentWarning } from './ai-status';
 
 // Mã lỗi do worker/API ghi; giữ mã gốc trong ngoặc để tra cứu docs/API.md.
@@ -62,7 +63,7 @@ export function AiQuestions({ setError }: ErrorProp) {
   const [subjectId, setSubjectId] = useState('');
   const [quality, setQuality] = useState<'FAST' | 'THOROUGH'>('THOROUGH');
   const [job, setJob] = useState<AiJob | null>(null);
-  const [jobId, setJobId] = useState(() => new URLSearchParams(window.location.search).get('job') ?? '');
+  const [jobId, setJobId] = useState(() => new URLSearchParams(window.location.search).get('job') ?? rememberedJobId());
   const [doc, setDoc] = useState('');
   const [docName, setDocName] = useState('');
   const [documentStatus, setDocumentStatus] = useState('');
@@ -88,7 +89,11 @@ export function AiQuestions({ setError }: ErrorProp) {
   useEffect(() => {
     if (!jobId) return;
     const sequence = ++pollSequence.current;
-    api<AiJob>(`/ai/jobs/${jobId}`).then((loaded) => { if (sequence === pollSequence.current) { setJob(loaded); setProviderBadge(loaded.provider); } }).catch((e) => setError((e as Error).message));
+    api<AiJob>(`/ai/jobs/${jobId}`).then((loaded) => { if (sequence === pollSequence.current) { setJob(loaded); setProviderBadge(loaded.provider); rememberJobId(loaded.id); } }).catch((e) => {
+      // Mã đã nhớ không còn xem được (đổi tài khoản, đã xoá): bỏ đi, không báo lỗi cho người không hề mở nó.
+      if (!new URLSearchParams(window.location.search).get('job') && rememberedJobId() === jobId) forgetJobId();
+      else setError((e as Error).message);
+    });
     return () => { pollSequence.current += 1; };
   }, [jobId, setError]);
   const activeJobId = job?.id;
@@ -170,6 +175,7 @@ export function AiQuestions({ setError }: ErrorProp) {
       setJob({ ...j, quality, candidates: [] } as typeof job & object);
       setWarning(shortDocumentWarning(j, Number(d.get('count'))));
       setJobId(j.id);
+      rememberJobId(j.id);
       setProviderBadge(j.provider);
       const params = new URLSearchParams(window.location.search); params.set('job', j.id); window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
     } catch (err) {

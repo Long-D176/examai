@@ -1,0 +1,210 @@
+/* Login page — "Khối màu" design (brand block + answer-sheet motif + form).
+   Selectors are scoped under .lg-page with enough specificity to beat the
+   global input/button rules in styles.css, including the dark-theme ones. */
+
+.lg-page {
+  --lg-blue: #1a4be0;
+  --lg-blue-d: #1239b0;
+  --lg-blue-dd: #0d2c8c;
+  --lg-paper: #fff;
+  --lg-field: #f6f7fa;
+  --lg-ink: #0f1424;
+  --lg-muted: #5c6375;
+  --lg-line: #e1e4ec;
+  --lg-line-h: #c9ceda;
+  --lg-red: #b42318;
+  --lg-red-bg: #fef3f2;
+  --lg-mint: #9fe7d6;
+  --lg-amber: #8a5a00;
+  --lg-amber-bg: #fff6e0;
+  --lg-link: #1a4be0;
+  --lg-edge: clamp(20px, 4vw, 56px);
+  --lg-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  background: var(--lg-paper);
+  color: var(--lg-ink);
+  font-family: 'Be Vietnam Pro', 'Segoe UI', Arial, sans-serif;
+}
+[data-theme='dark'] .lg-page {
+  --lg-paper: #0e1220;
+  --lg-field: #151a2b;
+  --lg-ink: #edf0f7;
+  --lg-muted: #949bae;
+  --lg-line: #252c40;
+  --lg-line-h: #36405a;
+  --lg-red: #ff8a7a;
+  --lg-red-bg: rgb(255 138 122 / 0.08);
+  --lg-amber: #f5c46b;
+  --lg-amber-bg: rgb(245 196 107 / 0.1);
+  --lg-link: #8ea8ff;
+}
+
+/* Hero entrance: once, on load. */
+.lg-page [data-enter] { animation: lg-enter 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--d, 0) * 90ms); }
+@keyframes lg-enter { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Brand block ---------- */
+.lg-block {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 32px;
+  padding: 32px var(--lg-edge);
+  color: #fff;
+  background:
+    radial-gradient(120% 80% at 0% 0%, #2c5bf0 0%, transparent 55%),
+    radial-gradient(90% 70% at 100% 100%, var(--lg-blue-dd) 0%, transparent 60%),
+    var(--lg-blue);
+}
+.lg-mark { display: inline-flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 800; letter-spacing: -0.03em; }
+.lg-mark svg { width: 30px; height: 30px; flex-shrink: 0; }
+.lg-mark b { font-weight: 800; opacity: 0.62; }
+.lg-hero { align-self: center; }
+.lg-hero h1 { margin: 0; font-size: clamp(42px, 4.9vw, 78px); font-weight: 800; line-height: 0.98; letter-spacing: -0.045em; color: #fff; }
+.lg-underline { position: relative; white-space: nowrap; }
+.lg-underline svg { position: absolute; left: -2%; bottom: -0.16em; width: 104%; height: 0.32em; overflow: visible; fill: none; stroke: var(--lg-mint); stroke-width: 5; stroke-linecap: round; }
+.lg-underline path { stroke-dasharray: 420; stroke-dashoffset: 420; animation: lg-draw 0.9s 0.75s cubic-bezier(0.6, 0.1, 0.2, 1) forwards; }
+@keyframes lg-draw { to { stroke-dashoffset: 0; } }
+.lg-hero p { margin: 24px 0 0; max-width: 32ch; font-size: 17px; line-height: 1.55; color: rgb(255 255 255 / 0.78); }
+.lg-meta { display: flex; justify-content: space-between; gap: 16px; font-size: 13px; color: rgb(255 255 255 / 0.7); }
+.lg-meta span { display: inline-flex; align-items: center; gap: 7px; }
+.lg-meta svg { color: var(--lg-mint); }
+
+/* Decorative answer sheet */
+.lg-sheet {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  right: clamp(-110px, -5vw, -40px);
+  translate: 0 -50%;
+  rotate: -8deg;
+  padding: 26px 26px 0;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 22px;
+  background: rgb(255 255 255 / 0.06);
+  -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent);
+  mask-image: linear-gradient(180deg, #000 70%, transparent);
+  pointer-events: none;
+}
+.lg-sheet-row { display: grid; grid-template-columns: 34px repeat(4, 44px); gap: 12px; align-items: center; margin-bottom: 12px; }
+.lg-sheet-row > span { font: 500 12px var(--lg-mono); color: rgb(255 255 255 / 0.5); text-align: center; }
+.lg-sheet-row.is-head > span { font-weight: 600; color: rgb(255 255 255 / 0.55); }
+.lg-sheet-row.is-head > span:first-child { visibility: hidden; }
+.lg-sheet-row i { position: relative; width: 44px; height: 44px; border: 2px solid rgb(255 255 255 / 0.3); border-radius: 50%; }
+.lg-sheet-row i::after { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: #fff; transform: scale(0); transition: transform 0.45s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.lg-sheet-row i.is-on::after { transform: scale(1); }
+
+/* ---------- Form side ---------- */
+.lg-side { display: grid; grid-template-rows: auto 1fr auto; padding: 28px var(--lg-edge); background: var(--lg-paper); }
+/* padding-right leaves room for the app's fixed theme toggle in the top-right corner */
+.lg-side-top { display: flex; justify-content: flex-end; gap: 6px; padding-right: 52px; font-size: 14px; color: var(--lg-muted); }
+.lg-side-top strong { color: var(--lg-ink); font-weight: 600; }
+.lg-form-wrap { align-self: center; justify-self: center; width: 100%; max-width: 408px; padding: 40px 0; }
+.lg-form-wrap h2 { margin: 0 0 8px; font-size: 34px; font-weight: 800; letter-spacing: -0.035em; color: var(--lg-ink); }
+.lg-sub { margin: 0 0 32px; font-size: 15px; line-height: 1.55; color: var(--lg-muted); }
+
+.lg-field { display: grid; gap: 8px; margin-bottom: 18px; }
+.lg-field > label { font-size: 14px; font-weight: 600; color: var(--lg-ink); }
+.lg-control { position: relative; }
+.lg-control > .lg-icon { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--lg-muted); pointer-events: none; transition: color 0.15s; }
+.lg-page .lg-control .lg-input {
+  width: 100%;
+  height: 54px;
+  padding: 0 52px 0 48px;
+  border: 1.5px solid var(--lg-line);
+  border-radius: 12px;
+  background: var(--lg-field);
+  color: var(--lg-ink);
+  font-size: 15px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+}
+.lg-page .lg-control .lg-input::placeholder { color: #8f95a5; }
+.lg-page .lg-control .lg-input:hover { border-color: var(--lg-line-h); }
+.lg-page .lg-control .lg-input:focus { border-color: var(--lg-blue); background: var(--lg-paper); box-shadow: 0 0 0 4px rgb(26 75 224 / 0.16); outline: none; }
+.lg-page .lg-control .lg-input:-webkit-autofill,
+.lg-page .lg-control .lg-input:-webkit-autofill:hover,
+.lg-page .lg-control .lg-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--lg-ink);
+  box-shadow: 0 0 0 1000px var(--lg-field) inset;
+  transition: background-color 9999s ease-out 0s;
+}
+.lg-control:focus-within > .lg-icon { color: var(--lg-blue); }
+.lg-page .lg-field.has-error .lg-input { border-color: var(--lg-red); }
+.lg-page .lg-field.has-error .lg-input:focus { box-shadow: 0 0 0 4px rgb(180 35 24 / 0.14); }
+.lg-field.has-error .lg-icon { color: var(--lg-red); }
+.lg-err { margin: 0; font-size: 13px; color: var(--lg-red); }
+.lg-caps { display: inline-flex; align-items: center; gap: 6px; justify-self: start; margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--lg-amber-bg); color: var(--lg-amber); font-size: 13px; }
+.lg-page .lg-eye { position: absolute; right: 5px; top: 5px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--lg-muted); cursor: pointer; }
+.lg-page .lg-eye:hover { background: var(--lg-line); color: var(--lg-blue); }
+
+.lg-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 22px; font-size: 14px; }
+.lg-check { display: flex; align-items: center; gap: 9px; min-height: 44px; color: var(--lg-muted); cursor: pointer; white-space: nowrap; }
+.lg-page .lg-check input { appearance: auto; width: 18px; height: 18px; margin: 0; padding: 0; accent-color: var(--lg-blue); cursor: pointer; }
+.lg-page .lg-textbtn { min-height: 44px; padding: 0; border: 0; background: none; color: var(--lg-link); font-weight: 700; cursor: pointer; }
+
+/* Underline that draws on hover. */
+.lg-draw { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1.5px no-repeat; transition: background-size 0.25s; }
+.lg-draw:hover, .lg-draw:focus-visible { background-size: 100% 1.5px; }
+
+.lg-page .lg-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 56px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--lg-blue);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 12px 24px -14px rgb(26 75 224 / 0.9), inset 0 1px 0 rgb(255 255 255 / 0.18);
+  transition: transform 0.18s cubic-bezier(0.2, 0.7, 0.2, 1), background-color 0.18s;
+}
+.lg-page .lg-primary:hover:not(:disabled) { background: var(--lg-blue-d); transform: translateY(-1px); }
+.lg-page .lg-primary:active:not(:disabled) { transform: translateY(1px) scale(0.99); }
+.lg-page .lg-primary:disabled { cursor: progress; opacity: 0.8; }
+.lg-primary svg { transition: transform 0.2s; }
+.lg-primary:hover:not(:disabled) svg { transform: translateX(3px); }
+.lg-spinner { width: 16px; height: 16px; border: 2px solid rgb(255 255 255 / 0.35); border-top-color: #fff; border-radius: 50%; animation: lg-spin 0.7s linear infinite; }
+@keyframes lg-spin { to { transform: rotate(360deg); } }
+
+.lg-alert { display: flex; gap: 10px; margin-bottom: 20px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--lg-red) 30%, transparent); border-radius: 12px; background: var(--lg-red-bg); color: var(--lg-red); font-size: 14px; line-height: 1.45; animation: lg-shake 0.4s; }
+.lg-alert svg { flex-shrink: 0; margin-top: 1px; }
+@keyframes lg-shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+.lg-side-foot { text-align: center; font-size: 12px; color: var(--lg-muted); }
+
+/* Forgot-password dialog */
+@keyframes lg-fade { from { opacity: 0; } }
+.lg-backdrop { animation: lg-fade 0.2s ease both; position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: rgb(10 14 22 / 0.55); backdrop-filter: blur(2px); }
+.lg-dialog { animation: lg-enter 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both; width: 100%; max-width: 430px; padding: 28px; border: 1px solid var(--lg-line); border-radius: 18px; background: var(--lg-paper); color: var(--lg-ink); box-shadow: 0 24px 70px rgb(3 15 30 / 0.24); }
+.lg-dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.lg-dialog-ic { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 16px; border-radius: 12px; background: rgb(26 75 224 / 0.1); color: var(--lg-blue); }
+.lg-dialog h2 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
+.lg-dialog p { margin: 10px 0 22px; font-size: 15px; line-height: 1.6; color: var(--lg-muted); }
+.lg-page .lg-close { display: grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; padding: 0; border: 0; border-radius: 10px; background: var(--lg-field); color: var(--lg-muted); cursor: pointer; }
+.lg-page .lg-close:hover { color: var(--lg-ink); }
+
+@media (max-width: 960px) {
+  .lg-page { grid-template-columns: 1fr; }
+  .lg-block { grid-template-rows: auto auto; gap: 40px; padding-bottom: 36px; }
+  .lg-hero h1 { font-size: clamp(36px, 8vw, 52px); }
+  .lg-hero p, .lg-meta, .lg-side-top { display: none; }
+  .lg-sheet { right: -120px; scale: 0.75; }
+  .lg-form-wrap { padding: 32px 0 24px; }
+}
+@media (max-width: 520px) {
+  .lg-sheet { right: -170px; scale: 0.6; }
+  .lg-form-wrap h2 { font-size: 28px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg-page *, .lg-page *::before, .lg-page *::after { animation: none !important; transition: none !important; }
+  .lg-underline path { stroke-dashoffset: 0; }
+}

@@ -1,7 +1,8 @@
-import { FormEvent, useEffect, useState } from 'react';
-import { AlertCircle, Check, ChevronRight, Eye, EyeOff, Mail, LockKeyhole, ShieldCheck, X } from 'lucide-react';
+import { CSSProperties, FormEvent, KeyboardEvent, useEffect, useState } from 'react';
+import { AlertCircle, ArrowBigUp, ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, X } from 'lucide-react';
 import { api, setCsrfToken } from '../api';
 import type { User } from '../types';
+import './login.css';
 
 export type LoginFieldErrors = { email?: string; password?: string };
 
@@ -10,6 +11,7 @@ export const rememberedEmailKey = 'examai-remembered-email';
 export function Login({ onLogin, notice }: { onLogin: (user: User) => void; notice?: string }) {
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
   const [values, setValues] = useState(() => {
     try {
       return { email: localStorage.getItem(rememberedEmailKey) ?? '', password: '' };
@@ -33,7 +35,7 @@ export function Login({ onLogin, notice }: { onLogin: (user: User) => void; noti
 
   useEffect(() => {
     if (!forgotOpen) return undefined;
-    const closeOnEscape = (event: KeyboardEvent) => {
+    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') setForgotOpen(false);
     };
     document.addEventListener('keydown', closeOnEscape);
@@ -126,47 +128,59 @@ export function Login({ onLogin, notice }: { onLogin: (user: User) => void; noti
     }
   }
 
+  function trackCapsLock(event: KeyboardEvent<HTMLInputElement>) {
+    setCapsLock(event.getModifierState('CapsLock'));
+  }
+
   return (
-    <main className="exam-login-page flex min-h-[100dvh] items-center justify-center bg-[#F5F5F5] p-4 text-[#262626] sm:p-5 lg:p-6">
+    <main className="lg-page">
       {notice && <div className="login-success-notice" role="status">{notice}</div>}
-      <div className="exam-login-shell relative grid w-full max-w-[1400px] overflow-hidden rounded-3xl border border-[#E9E9E9] bg-white shadow-[0_24px_70px_rgba(16,42,67,0.14)] lg:h-[calc(100dvh-3rem)] lg:min-h-[640px] lg:max-h-[760px] lg:grid-cols-[minmax(0,3fr)_minmax(380px,2fr)]">
-        <section className="exam-brand-section relative isolate flex min-h-[320px] flex-col overflow-hidden bg-white px-7 py-8 sm:px-10 sm:py-10 lg:min-h-0 lg:px-12 lg:py-9 xl:px-16">
-          <div className="exam-brand-logo relative z-[1] text-[2rem] font-semibold tracking-[-0.03em] text-[#2A2A2A] sm:text-[2.25rem]">
-            Exam<span className="text-[#1A4BE0]">AI</span>
-          </div>
-          <span
-            className="relative z-[1] mt-5 h-1 w-16 rounded-full bg-[#0F9D8A]"
-            aria-hidden="true"
-          />
 
-          <div className="relative z-[1] mt-8 max-w-[35rem] sm:mt-10 lg:mt-[clamp(2rem,5vh,3rem)]">
-            <h1 className="exam-brand-title m-0 max-w-[12ch] text-[2.35rem] font-semibold leading-[1.08] tracking-[-0.03em] text-[#2A2A2A] sm:text-[3rem] xl:text-[clamp(3.2rem,3.15vw,3.75rem)]">
-              Sẵn sàng cho kỳ thi tiếp theo?
-            </h1>
-            <p className="exam-brand-copy mb-0 mt-5 max-w-[34rem] text-base leading-7 text-[#767676] sm:text-lg sm:leading-8">
-              Đăng nhập để quản lý đề thi, theo dõi kết quả và tiếp tục hành trình học tập.
-            </p>
-          </div>
+      <section className="lg-block" aria-label="ExamAI">
+        <div className="lg-mark" data-enter>
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="9" fill="#fff" />
+            <circle cx="11" cy="16" r="5" fill="#1A4BE0" />
+            <circle cx="22" cy="16" r="4.2" fill="none" stroke="#1A4BE0" strokeWidth="2" />
+          </svg>
+          <span>Exam<b>AI</b></span>
+        </div>
+        <div className="lg-hero">
+          <h1 data-enter style={{ '--d': 1 } as CSSProperties}>
+            Sẵn sàng<br />cho kỳ thi<br />
+            <span className="lg-underline">
+              tiếp theo.
+              <svg viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M3 14 C 50 4, 120 4, 197 10" />
+              </svg>
+            </span>
+          </h1>
+          <p data-enter style={{ '--d': 2 } as CSSProperties}>
+            Nền tảng khảo thí trực tuyến dành cho giảng viên và sinh viên.
+          </p>
+        </div>
+        <div className="lg-meta" data-enter style={{ '--d': 3 } as CSSProperties}>
+          <span><ShieldCheck size={15} aria-hidden="true" />Kết nối được mã hoá</span>
+          <span>© {new Date().getFullYear()} ExamAI</span>
+        </div>
+        <AnswerSheet />
+      </section>
 
-          <ExamIllustration />
-        </section>
+      <section className="lg-side">
+        <p className="lg-side-top m-0">
+          Gặp sự cố khi đăng nhập? <strong>Liên hệ kỹ thuật viên</strong>
+        </p>
 
-        <section className="exam-login-panel relative flex items-center justify-center bg-[#F8FAFC] px-5 py-8 sm:px-8 sm:py-12 lg:px-8 lg:pb-16 xl:px-12">
-          <form
-            className="exam-login-card mx-auto w-full max-w-[440px] rounded-2xl border border-[#E6E6E6] bg-white p-6 shadow-[0_14px_36px_rgba(16,42,67,0.09)] sm:p-9 lg:p-8 xl:p-10"
-            onSubmit={submit}
-            noValidate
-          >
-            <h2 className="m-0 text-[1.65rem] font-semibold tracking-[-0.035em] text-[#2A2A2A] sm:text-[2rem]">
-              Đăng nhập vào ExamAI
-            </h2>
+        <div className="lg-form-wrap">
+          <h2 data-enter>Đăng nhập</h2>
+          <p className="lg-sub" data-enter style={{ '--d': 1 } as CSSProperties}>
+            Dùng email trường và mật khẩu đã được cấp cho bạn.
+          </p>
 
+          <form onSubmit={submit} noValidate data-enter style={{ '--d': 2 } as CSSProperties}>
             {submitError && (
-              <div
-                className="mt-5 flex gap-2.5 rounded-lg border border-[#F1A7A7] bg-[#FFF5F5] px-3 py-2.5 text-sm leading-5 text-[#B42318]"
-                role="alert"
-              >
-                <AlertCircle className="mt-0.5 shrink-0" size={17} aria-hidden="true" />
+              <div className="lg-alert" role="alert">
+                <AlertCircle size={18} aria-hidden="true" />
                 <span>
                   <strong>
                     {submitError.kind === 'network' ? 'Lỗi kết nối. ' : 'Đăng nhập thất bại. '}
@@ -176,117 +190,83 @@ export function Login({ onLogin, notice }: { onLogin: (user: User) => void; noti
               </div>
             )}
 
-            <div className="mt-7 grid gap-5">
-              <div>
-                <label
-                  className="mb-2 block text-sm font-semibold text-[#2A2A2A]"
-                  htmlFor="login-email"
-                >
-                  Email
-                </label>
-                <div className="relative">
-                  <Mail
-                    className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#767676]"
-                    size={20}
-                    strokeWidth={1.8}
-                    aria-hidden="true"
-                  />
-                  <input
-                    className="login-field-input !h-[52px] !rounded-lg !py-0 !pl-12 !pr-3.5 !text-[0.9375rem] !outline-none focus-visible:!outline focus-visible:!outline-[3px] focus-visible:!outline-[#1A4BE0]/20"
-                    id="login-email"
-                    name="email"
-                    type="email"
-                    value={values.email}
-                    onChange={(event) => updateField('email', event.target.value)}
-                    onBlur={(event) =>
-                      setFieldErrors((current) => ({
-                        ...current,
-                        email: validateField('email', event.target.value),
-                      }))
-                    }
-                    placeholder="name@school.edu.vn"
-                    autoComplete="username"
-                    inputMode="email"
-                    aria-invalid={Boolean(fieldErrors.email)}
-                    aria-describedby={fieldErrors.email ? 'login-email-error' : undefined}
-                  />
-                </div>
-                {fieldErrors.email && (
-                  <p
-                    className="mb-0 mt-1.5 text-sm text-[#B42318]"
-                    id="login-email-error"
-                    role="alert"
-                  >
-                    {fieldErrors.email}
-                  </p>
-                )}
+            <div className={`lg-field${fieldErrors.email ? ' has-error' : ''}`}>
+              <label htmlFor="login-email">Email</label>
+              <div className="lg-control">
+                <Mail className="lg-icon" size={19} strokeWidth={1.8} aria-hidden="true" />
+                <input
+                  className="lg-input"
+                  id="login-email"
+                  name="email"
+                  type="email"
+                  value={values.email}
+                  onChange={(event) => updateField('email', event.target.value)}
+                  onBlur={(event) =>
+                    setFieldErrors((current) => ({
+                      ...current,
+                      email: validateField('email', event.target.value),
+                    }))
+                  }
+                  placeholder="name@school.edu.vn"
+                  autoComplete="username"
+                  inputMode="email"
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  aria-describedby={fieldErrors.email ? 'login-email-error' : undefined}
+                />
               </div>
-
-              <div>
-                <label
-                  className="mb-2 block text-sm font-semibold text-[#2A2A2A]"
-                  htmlFor="login-password"
-                >
-                  Mật khẩu
-                </label>
-                <div className="relative">
-                  <LockKeyhole
-                    className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#767676]"
-                    size={20}
-                    strokeWidth={1.8}
-                    aria-hidden="true"
-                  />
-                  <input
-                    className="login-field-input !h-[52px] !rounded-lg !py-0 !pl-12 !pr-12 !text-[0.9375rem] !outline-none focus-visible:!outline focus-visible:!outline-[3px] focus-visible:!outline-[#1A4BE0]/20"
-                    id="login-password"
-                    name="password"
-                    type={showPassword ? 'text' : 'password'}
-                    value={values.password}
-                    onChange={(event) => updateField('password', event.target.value)}
-                    onBlur={(event) =>
-                      setFieldErrors((current) => ({
-                        ...current,
-                        password: validateField('password', event.target.value),
-                      }))
-                    }
-                    placeholder="Nhập mật khẩu"
-                    autoComplete="current-password"
-                    aria-invalid={Boolean(fieldErrors.password)}
-                    aria-describedby={fieldErrors.password ? 'login-password-error' : undefined}
-                  />
-                  <button
-                    className="login-password-toggle absolute right-1 top-1.5 grid h-10 w-10 place-items-center rounded-lg border-0 bg-transparent text-[#767676] hover:bg-[#F7F7F7] hover:text-[#1A4BE0] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#1A4BE0]/20"
-                    type="button"
-                    onClick={() => setShowPassword((current) => !current)}
-                    aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                    aria-pressed={showPassword}
-                  >
-                    {showPassword ? (
-                      <EyeOff size={19} aria-hidden="true" />
-                    ) : (
-                      <Eye size={19} aria-hidden="true" />
-                    )}
-                  </button>
-                </div>
-                {fieldErrors.password && (
-                  <p
-                    className="mb-0 mt-1.5 text-sm text-[#B42318]"
-                    id="login-password-error"
-                    role="alert"
-                  >
-                    {fieldErrors.password}
-                  </p>
-                )}
-              </div>
+              {fieldErrors.email && (
+                <p className="lg-err" id="login-email-error" role="alert">{fieldErrors.email}</p>
+              )}
             </div>
 
-            <div className="mt-4 flex items-center justify-between gap-3 text-[0.8125rem] sm:gap-4 sm:text-sm">
-              <label
-                className="login-remember flex cursor-pointer items-center gap-2 whitespace-nowrap text-[#767676] sm:gap-2.5"
-                htmlFor="login-remember"
-              >
+            <div className={`lg-field${fieldErrors.password ? ' has-error' : ''}`}>
+              <label htmlFor="login-password">Mật khẩu</label>
+              <div className="lg-control">
+                <LockKeyhole className="lg-icon" size={19} strokeWidth={1.8} aria-hidden="true" />
                 <input
-                  className="login-remember-checkbox !h-5 !w-5 shrink-0 cursor-pointer !rounded !border-[#C0C0C0] !p-0 accent-[#1A4BE0]"
+                  className="lg-input"
+                  id="login-password"
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  value={values.password}
+                  onChange={(event) => updateField('password', event.target.value)}
+                  onKeyDown={trackCapsLock}
+                  onKeyUp={trackCapsLock}
+                  onBlur={(event) => {
+                    setCapsLock(false);
+                    setFieldErrors((current) => ({
+                      ...current,
+                      password: validateField('password', event.target.value),
+                    }));
+                  }}
+                  placeholder="Nhập mật khẩu"
+                  autoComplete="current-password"
+                  aria-invalid={Boolean(fieldErrors.password)}
+                  aria-describedby={fieldErrors.password ? 'login-password-error' : undefined}
+                />
+                <button
+                  className="lg-eye"
+                  type="button"
+                  onClick={() => setShowPassword((current) => !current)}
+                  aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  aria-pressed={showPassword}
+                >
+                  {showPassword ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
+                </button>
+              </div>
+              {capsLock && (
+                <p className="lg-caps" role="status">
+                  <ArrowBigUp size={15} aria-hidden="true" />Caps Lock đang bật
+                </p>
+              )}
+              {fieldErrors.password && (
+                <p className="lg-err" id="login-password-error" role="alert">{fieldErrors.password}</p>
+              )}
+            </div>
+
+            <div className="lg-row">
+              <label className="lg-check" htmlFor="login-remember">
+                <input
                   id="login-remember"
                   type="checkbox"
                   checked={rememberLogin}
@@ -294,77 +274,54 @@ export function Login({ onLogin, notice }: { onLogin: (user: User) => void; noti
                 />
                 <span>Ghi nhớ đăng nhập</span>
               </label>
-              <button
-                className="login-forgot shrink-0 rounded border-0 bg-transparent p-0 font-semibold text-[#1A4BE0] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#1A4BE0]/20"
-                type="button"
-                onClick={() => setForgotOpen(true)}
-              >
+              <button className="lg-textbtn lg-draw" type="button" onClick={() => setForgotOpen(true)}>
                 Quên mật khẩu?
               </button>
             </div>
 
-            <button
-              className="mt-6 flex h-[52px] w-full items-center justify-center gap-2 rounded-lg border border-[#1A4BE0] bg-[#1A4BE0] px-4 text-sm font-semibold text-white shadow-[0_8px_18px_rgba(20,99,255,0.2)] hover:bg-[#153DB8] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#1A4BE0]/30 disabled:cursor-not-allowed disabled:opacity-65"
-              type="submit"
-              disabled={busy}
-            >
+            <button className="lg-primary" type="submit" disabled={busy}>
               {busy ? (
-                'Đang đăng nhập…'
+                <>
+                  <span className="lg-spinner" aria-hidden="true" />
+                  Đang đăng nhập…
+                </>
               ) : (
                 <>
-                  Tiếp tục <ChevronRight size={19} aria-hidden="true" />
+                  Tiếp tục <ArrowRight size={18} aria-hidden="true" />
                 </>
               )}
             </button>
-
-            <div className="login-divider my-5 h-px bg-[#E6E6E6]" aria-hidden="true" />
-
-            <p className="login-help mb-0 text-center text-sm leading-6 text-[#767676]">
-              Bạn gặp khó khăn?{' '}
-              <span className="font-semibold text-[#1A4BE0]">Liên hệ kỹ thuật viên</span>
-            </p>
-
-            <div className="login-security mt-5 flex items-center justify-center gap-2 text-sm text-[#767676]">
-              <ShieldCheck size={19} className="text-[#0F9D8A]" aria-hidden="true" />
-              <span>Kết nối được bảo mật</span>
-            </div>
           </form>
+        </div>
 
-          <p className="login-footer absolute bottom-5 left-0 right-0 hidden text-center text-xs text-[#767676] lg:block">
-            © {new Date().getFullYear()} ExamAI · Nền tảng khảo thí trực tuyến
-          </p>
-        </section>
-
-        <p className="login-footer col-span-full m-0 bg-[#F8FAFC] px-5 pb-6 text-center text-xs text-[#767676] lg:hidden">
-          © {new Date().getFullYear()} ExamAI · Nền tảng khảo thí trực tuyến
+        <p className="lg-side-foot m-0">
+          Nền tảng khảo thí trực tuyến · © {new Date().getFullYear()} ExamAI
         </p>
-      </div>
+      </section>
 
       {forgotOpen && (
         <div
-          className="login-dialog-backdrop fixed inset-0 z-50 grid place-items-center bg-[#131313]/55 p-5"
+          className="lg-backdrop"
           role="presentation"
           onMouseDown={(event) => {
             if (event.currentTarget === event.target) setForgotOpen(false);
           }}
         >
           <section
-            className="login-dialog w-full max-w-[430px] rounded-2xl border border-[#E6E6E6] bg-white p-6 text-[#2A2A2A] shadow-[0_24px_70px_rgba(3,15,30,0.24)] sm:p-8"
+            className="lg-dialog"
             role="dialog"
             aria-modal="true"
             aria-labelledby="forgot-password-title"
           >
-            <div className="flex items-start justify-between gap-4">
+            <div className="lg-dialog-head">
               <div>
-                <span className="mb-4 grid h-11 w-11 place-items-center rounded-xl bg-[#F4F4F4] text-[#1A4BE0]">
+                <span className="lg-dialog-ic">
                   <LockKeyhole size={22} aria-hidden="true" />
                 </span>
-                <h2 className="m-0 text-xl font-semibold" id="forgot-password-title">
-                  Khôi phục mật khẩu
-                </h2>
+                <h2 id="forgot-password-title">Khôi phục mật khẩu</h2>
               </div>
               <button
-                className="login-dialog-close grid h-10 w-10 shrink-0 place-items-center rounded-lg border-0 bg-[#F5F5F5] text-[#767676] hover:bg-[#EFEFEF]"
+                className="lg-close"
                 type="button"
                 onClick={() => setForgotOpen(false)}
                 aria-label="Đóng hộp thoại"
@@ -373,15 +330,11 @@ export function Login({ onLogin, notice }: { onLogin: (user: User) => void; noti
                 <X size={20} aria-hidden="true" />
               </button>
             </div>
-            <p className="login-dialog-copy mb-0 mt-4 text-sm leading-6 text-[#767676]">
+            <p>
               ExamAI chưa hỗ trợ tự đặt lại mật khẩu. Vui lòng liên hệ kỹ thuật viên và cung cấp
               email tài khoản để được cấp lại quyền truy cập.
             </p>
-            <button
-              className="mt-6 h-11 w-full rounded-lg border border-[#1A4BE0] bg-[#1A4BE0] px-4 text-sm font-semibold text-white hover:bg-[#153DB8]"
-              type="button"
-              onClick={() => setForgotOpen(false)}
-            >
+            <button className="lg-primary" type="button" onClick={() => setForgotOpen(false)}>
               Đã hiểu
             </button>
           </section>
@@ -391,38 +344,50 @@ export function Login({ onLogin, notice }: { onLogin: (user: User) => void; noti
   );
 }
 
-export function ExamIllustration() {
-  const options = ['Hồi quy tuyến tính', 'Cây quyết định', 'Phân cụm K-means', 'Máy vectơ hỗ trợ'];
+/** Decorative answer sheet: bubbles fill once on load, then one row changes every 3.2s. */
+const sheetAnswers = [2, 0, 3, 1, 2, 0, 1, 3, 2, 1, 0];
+
+function AnswerSheet() {
+  const reduceMotion =
+    typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const [answers, setAnswers] = useState(sheetAnswers);
+  const [filled, setFilled] = useState(reduceMotion ? sheetAnswers.length : 0);
+
+  useEffect(() => {
+    if (reduceMotion) return undefined;
+    const timers: number[] = [];
+    sheetAnswers.forEach((_, row) => {
+      timers.push(window.setTimeout(() => setFilled(row + 1), 500 + row * 110));
+    });
+    let row = 0;
+    const loop = window.setInterval(() => {
+      const target = row;
+      setAnswers((current) =>
+        current.map((answer, index) =>
+          index === target ? (answer + 1 + Math.floor(Math.random() * 3)) % 4 : answer,
+        ),
+      );
+      row = (row + 3) % sheetAnswers.length;
+    }, 3200);
+    return () => {
+      timers.forEach((timer) => window.clearTimeout(timer));
+      window.clearInterval(loop);
+    };
+  }, [reduceMotion]);
+
   return (
-    <div className="exam-illustration" aria-hidden="true">
-      <div className="ei-frame">
-        <div className="ei-head">
-          <span>Kiểm tra giữa kỳ · Học máy</span>
-          <span className="ei-chips">
-            <span>24:18</span>
-            <span><Check size={13} strokeWidth={3} />Đã lưu</span>
-          </span>
-        </div>
-        <div className="ei-body">
-          <div>
-            <p>Câu 7 / 20</p>
-            <p>Thuật toán nào sau đây thuộc nhóm học không giám sát?</p>
-            <div className="ei-options">
-              {options.map((option, index) => (
-                <div key={option} className={index === 2 ? 'sel' : undefined}>
-                  <i>{'ABCD'[index]}</i>
-                  {option}
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="ei-grid">
-            {Array.from({ length: 20 }, (_, index) => (
-              <span key={index} className={index === 6 ? 'now' : index < 6 ? 'done' : undefined}>{index + 1}</span>
-            ))}
-          </div>
-        </div>
+    <div className="lg-sheet" aria-hidden="true">
+      <div className="lg-sheet-row is-head">
+        <span>00</span><span>A</span><span>B</span><span>C</span><span>D</span>
       </div>
+      {answers.map((answer, row) => (
+        <div className="lg-sheet-row" key={row}>
+          <span>{String(row + 1).padStart(2, '0')}</span>
+          {[0, 1, 2, 3].map((option) => (
+            <i key={option} className={row < filled && option === answer ? 'is-on' : undefined} />
+          ))}
+        </div>
+      ))}
     </div>
   );
 }

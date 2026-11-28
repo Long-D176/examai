@@ -64,3 +64,46 @@
 
 /* Dialog nhận focus bằng code để bàn phím vào được danh sách; không vẽ vòng focus quanh cả khung. */
 .notification-popover:focus-visible { outline: none; }
+
+/* Khung thông báo phải tách khỏi trang phía sau: đầu khung màu đậm, nền danh sách khác mặt thẻ, lớp phủ mờ. */
+.notification-popover {
+  --nt-head: #1a43c4;
+  --nt-list: #e8edf7;
+  --nt-card: #fff;
+  --nt-card-line: #d3dbea;
+  --nt-unread: #dfe8ff;
+  --nt-unread-line: #9db3f5;
+  background: var(--nt-head);
+  border-color: var(--nt-head);
+  box-shadow: 0 24px 60px rgb(10 18 40 / 35%), 0 4px 14px rgb(10 18 40 / 20%);
+}
+:root[data-theme='dark'] .notification-popover {
+  --nt-head: #233a86;
+  --nt-list: #172033;
+  --nt-card: #212c44;
+  --nt-card-line: #364563;
+  --nt-unread: #2a3d70;
+  --nt-unread-line: #5f7fd6;
+  --muted: #b9c3d8;
+  border-color: #4a63b5;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 70%);
+}
+.notification-header, .notification-read-all, .notification-tabs { flex-shrink: 0; background: var(--nt-head); color: #fff; }
+.notification-header h2 { color: #fff; }
+.notification-popover .notification-header .icon-button { background: rgb(255 255 255 / 12%); border-color: rgb(255 255 255 / 30%); color: #fff; }
+.notification-popover .notification-header .icon-button:hover { background: rgb(255 255 255 / 24%); border-color: rgb(255 255 255 / 55%); color: #fff; }
+.notification-popover :is(.notification-header, .notification-tabs) button:focus-visible, .notification-popover .notification-read-all:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.notification-read-all:disabled { opacity: .65; }
+.notification-tabs { border-bottom: 0; }
+.notification-tabs button { color: rgb(255 255 255 / 75%); border-bottom-width: 3px; }
+.notification-tabs button[aria-selected='true'] { color: #fff; border-bottom-color: #fff; }
+.notification-list { background: var(--nt-list); padding-bottom: 8px; }
+.notification-group > h3 { color: var(--text); }
+.notification-item { width: calc(100% - 16px); margin: 0 8px 8px; padding: 12px; background: var(--nt-card); border: 1px solid var(--nt-card-line); border-radius: var(--radius); }
+.notification-item:hover { background: var(--nt-card); border-color: var(--primary); }
+.notification-item.is-unread { background: var(--nt-unread); border-color: var(--nt-unread-line); box-shadow: inset 4px 0 0 var(--primary); }
+.notification-item.is-unread:hover { border-color: var(--primary); }
+.notification-icon { background: color-mix(in srgb, currentColor 14%, var(--nt-card)); }
+.notification-state, .notification-more { background: var(--nt-list); }
+.notification-scrim { background: rgb(10 18 40 / 40%); }
+.notification-handle { background: #fff; }

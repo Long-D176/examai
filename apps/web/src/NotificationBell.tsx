@@ -151,7 +151,7 @@ export function NotificationBell({ user, mobile }: { user: User; mobile: boolean
     </button>
     <span className="notification-sr" aria-live="polite">{announcement}</span>
     {open && createPortal(<>
-      {mobile && <div className={`notification-scrim${closing ? ' is-closing' : ''}`} aria-hidden="true" onClick={close} />}
+      <div className={`notification-scrim${closing ? ' is-closing' : ''}`} aria-hidden="true" onClick={close} />
       <div style={mobile ? undefined : position} ref={dialog} role="dialog" aria-label="Thông báo" aria-modal="true" tabIndex={-1} className={`notification-popover${closing ? ' is-closing' : ''}`}>
       {mobile && <div className="notification-handle" aria-hidden="true" />}
       <header className="notification-header"><h2>Thông báo</h2><button className="icon-button" aria-label="Đóng thông báo" onClick={close}><X size={18} /></button></header>

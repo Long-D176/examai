@@ -21,11 +21,10 @@ test('C1-C6: câu chuyện UI admin → giảng viên → thí sinh → công b�
   }
   await page.getByLabel('Tìm theo họ tên hoặc email').fill(teacher);await expect(page).toHaveURL(/search=/);await page.locator('.account-list-item').filter({hasText:teacher}).click();await page.getByRole('button',{name:'Sửa hồ sơ'}).click();await page.getByRole('dialog').locator('input[name=canReviewQuestions]').check();await page.getByRole('dialog').getByRole('button',{name:'Lưu thay đổi'}).click();await expect(page.getByRole('dialog')).toHaveCount(0);await shot(page,'admin-users');
  });
- await step('C1 môn, học kỳ, lớp hành chính',async()=>{
+ await step('C1 môn, học kỳ',async()=>{
   await page.goto('/admin/subjects');await page.getByRole('button',{name:'Thêm môn học',exact:true}).first().click();let d=page.getByRole('dialog');await d.getByLabel('Mã môn').fill(subject);await d.getByLabel('Tên môn').fill(subjectName);await d.getByRole('button',{name:'Tạo môn học',exact:true}).click();await expect(d).toHaveCount(0);
   // Học kỳ là danh mục cố định trên giao diện; fixture riêng tạo qua API bằng phiên Admin hiện tại.
   {const token=(await page.context().cookies()).find(c=>c.name==='examai_csrf')?.value??'';const r=await page.request.post('/api/v1/semesters',{headers:{'x-csrf-token':token},data:{code:sem,name:sem,academicYear:'2026-2027',startsAt:'2026-01-01',endsAt:'2027-12-31'}});expect(r.status()).toBe(201);await page.goto('/admin/semesters');await expect(page.getByRole('row').filter({hasText:sem.toUpperCase()})).toBeVisible();}
-  await page.goto('/admin/administrative-classes');await page.getByRole('button',{name:'Tạo lớp hành chính',exact:true}).first().click();d=page.getByRole('dialog');await d.getByLabel('Mã lớp',{exact:true}).fill(subject);await d.getByLabel('Tên lớp hành chính').fill(`HC ${stamp}`);await d.getByRole('button',{name:'Tạo lớp hành chính',exact:true}).click();await expect(d).toHaveCount(0);
  });
  await step('C1 phân môn → lớp học phần → đăng ký 3 sinh viên',async()=>{
   await page.goto('/admin/users');await page.getByLabel('Tìm theo họ tên hoặc email').fill(teacher);await page.locator('.account-list-item').filter({hasText:teacher}).click();await page.getByRole('button',{name:'Phân công môn'}).click();let d=page.getByRole('dialog');await d.locator('label').filter({hasText:subjectName}).getByRole('checkbox').check();await d.getByRole('button',{name:'Lưu phân công'}).click();await expect(d).toHaveCount(0);

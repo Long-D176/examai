@@ -42,19 +42,18 @@ test('A07 hồ sơ ba vai trò hiển thị đúng và đồng bộ khi admin c�
   const facts = page.locator('.profile-facts');
   await expect(facts).toContainText(student.email);
   await expect(facts).toContainText(`${story.stamp}-SV0`.toUpperCase());
-  await expect(facts).toContainText(story.groups[0].code);
+  await expect(facts).not.toContainText('Lớp hành chính');
   // Admin has no self-service page by design; their identity is shown in the shell and /auth/me.
   const admin = await authenticate(request);
   const me = await (await request.get(`${prefix}/auth/me`)).json();
   expect(me.user.email).toBe('admin@examai.local');
-  // Admin edits name, student code and administrative class; the student's views follow.
+  // Admin edits name and student code; the student's views follow.
   const renamed = `Sinh viên đổi tên ${story.stamp}`;
   expect((await request.patch(`${prefix}/users/${student.id}`, { headers: admin.headers, data: { displayName: renamed } })).status()).toBe(200);
-  expect((await request.put(`${prefix}/admin/students/${student.id}/profile`, { headers: admin.headers, data: { studentCode: `${story.stamp}-moi`, administrativeClassId: story.groups[1].id } })).status()).toBe(200);
+  expect((await request.put(`${prefix}/admin/students/${student.id}/profile`, { headers: admin.headers, data: { studentCode: `${story.stamp}-moi` } })).status()).toBe(200);
   await page.reload();
   await expect(page.locator('.profile-detail h2')).toHaveText(renamed);
   await expect(facts).toContainText(`${story.stamp}-MOI`.toUpperCase());
-  await expect(facts).toContainText(story.groups[1].code);
   await expect(page.locator('.sidebar-identity strong')).toHaveText(renamed);
   const studentMe = await (await page.request.get(`${prefix}/auth/me`)).json();
   expect(studentMe.user.displayName).toBe(renamed);

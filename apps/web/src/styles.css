@@ -4079,14 +4079,11 @@ a.admin-metric:hover, a.admin-metric:focus-visible { border-color: var(--primary
 .admin-form-error-inline { margin: 0; color: var(--danger-ink); font-size: .85rem; }
 .topic-row { display: flex; align-items: center; gap: .6rem; }
 .topic-row > strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.administrative-class-students { display: grid; gap: .75rem; margin-top: 1rem; }
-.administrative-class-students .section-filters { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 0; }
 .admin-exam-views { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: 12px; }
 .exam-monitoring-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: .6rem; }
 .exam-monitoring-facts div { display: grid; gap: .2rem; padding: .6rem .75rem; border: 1px solid var(--border); border-radius: 8px; }
 .exam-monitoring-facts span { color: var(--muted); font-size: .78rem; }
 .exam-monitoring-facts strong { font-size: 1.15rem; }
-.view-administrative-classes .subject-list { max-height: 65vh; overflow-y: auto; }
 .admin-academics-page .subject-master > header { flex-wrap: wrap; gap: 10px; }
 .admin-academics-page .subject-master > header .button-group { flex-wrap: wrap; min-width: 0; }
 .exam-draft-preview { max-height: 32rem; overflow: auto; }

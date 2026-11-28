@@ -82,6 +82,6 @@ describe('database schema', () => {
         AND table_name IN ('AdministrativeClass', 'StudentProfile', 'Semester', 'ExamCandidate', 'CandidateEnrollmentSource')
       ORDER BY table_name
     `;
-    expect(tables.map((item) => item.table_name)).toEqual(['AdministrativeClass', 'CandidateEnrollmentSource', 'ExamCandidate', 'Semester', 'StudentProfile']);
+    expect(tables.map((item) => item.table_name)).toEqual(['CandidateEnrollmentSource', 'ExamCandidate', 'Semester', 'StudentProfile']); // AdministrativeClass đã gỡ (202611280001)
   });
 });

@@ -296,18 +296,9 @@ export function AccountDetail({
                 <small>Mã sinh viên</small>
                 <strong>{selected.studentProfile?.studentCode || 'Chưa cập nhật'}</strong>
               </div>
-              <div>
-                <small>Lớp hành chính</small>
-                <strong>
-                  {selected.studentProfile?.administrativeClass
-                    ? `${selected.studentProfile.administrativeClass.code} · ${selected.studentProfile.administrativeClass.name}`
-                    : 'Chưa gán'}
-                </strong>
-              </div>
             </div>
-            <p>Lớp hành chính không quyết định quyền dự thi.</p>
             <button className="button secondary small" onClick={() => open('profile', selected)}>
-              <Pencil size={15} /> Cập nhật mã SV / lớp hành chính
+              <Pencil size={15} /> Cập nhật mã sinh viên
             </button>
           </section>
         )}

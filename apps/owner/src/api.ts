@@ -9,11 +9,11 @@ export interface OwnerUser {
   status: 'ACTIVE' | 'LOCKED';
   updatedAt: string;
   mustChangePassword: boolean;
-  studentProfile: { studentCode: string | null; administrativeClassId: string | null } | null;
+  studentProfile: { studentCode: string | null } | null;
 }
 export interface Me { id: string; email: string; displayName: string; role: 'OWNER'; mustChangePassword: boolean }
 export interface Lookup { id: string; code: string; name: string }
-export interface Lookups { administrativeClasses: Lookup[]; subjects: Lookup[]; courseSections: Lookup[] }
+export interface Lookups { subjects: Lookup[]; courseSections: Lookup[] }
 export interface AuditEntry {
   id: string;
   action: string;

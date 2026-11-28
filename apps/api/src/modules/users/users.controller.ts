@@ -131,7 +131,7 @@ export class UsersController {
           canReviewQuestions: true,
           createdAt: true,
           subjectAssignments: { select: { subject: true }, orderBy: { subject: { code: 'asc' } } },
-          studentProfile: { include: { administrativeClass: true } },
+          studentProfile: true,
           enrollments: { where: { status: 'ENROLLED' }, select: { section: { select: { id: true, name: true } } } },
           lecturedCourseSections: { select: { id: true, name: true } },
         },
@@ -257,12 +257,8 @@ export class UsersController {
     if (await this.prisma.user.findUnique({ where: { email } }))
       throw new ConflictException('Email đã tồn tại');
     const isStudent = dto.role === 'STUDENT';
-    if (!isStudent && (dto.studentCode || dto.administrativeClassId))
-      throw new BadRequestException('Mã sinh viên và lớp hành chính chỉ dành cho tài khoản thí sinh');
-    if (isStudent && dto.administrativeClassId && !dto.studentCode?.trim())
-      throw new BadRequestException('Cần nhập mã sinh viên khi gán lớp hành chính');
-    if (dto.administrativeClassId && !(await this.prisma.administrativeClass.findUnique({ where: { id: dto.administrativeClassId }, select: { id: true } })))
-      throw new NotFoundException('Không tìm thấy lớp hành chính');
+    if (!isStudent && dto.studentCode)
+      throw new BadRequestException('Mã sinh viên chỉ dành cho tài khoản thí sinh');
     const studentCode = dto.studentCode?.trim().toUpperCase();
     const passwordHash = await hash(dto.password);
     return this.prisma.$transaction(async (tx) => {
@@ -274,7 +270,7 @@ export class UsersController {
           mustChangePassword: true,
           role: dto.role,
           ...(isStudent && studentCode
-            ? { studentProfile: { create: { studentCode, administrativeClassId: dto.administrativeClassId || null } } }
+            ? { studentProfile: { create: { studentCode } } }
             : {}),
         },
         select: {

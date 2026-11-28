@@ -201,7 +201,7 @@ export class ExamsController {
     const exam = await this.prisma.exam.findFirst({ where: { id, ...ExamsService.accessWhere(user.id) }, include: { subject: true } });
     if (!exam) throw new NotFoundException('Không tìm thấy kỳ thi');
     const [items, attempts] = await Promise.all([
-      this.prisma.examCandidate.findMany({ where: { examId: id }, include: { student: { select: { id: true, displayName: true, email: true, studentProfile: { include: { administrativeClass: true } } } } }, orderBy: { student: { displayName: 'asc' } } }),
+      this.prisma.examCandidate.findMany({ where: { examId: id }, include: { student: { select: { id: true, displayName: true, email: true, studentProfile: { select: { studentCode: true } } } } }, orderBy: { student: { displayName: 'asc' } } }),
       this.prisma.attempt.findMany({ where: { examId: id }, select: { studentId: true, status: true, score: true }, orderBy: { startedAt: 'desc' } }),
     ]);
     const latest = new Map<string, (typeof attempts)[number]>();
@@ -210,9 +210,9 @@ export class ExamsController {
     const rows = items.map((item, index) => {
       const attempt = latest.get(item.studentId);
       const score = attempt && attempt.status !== 'IN_PROGRESS' && attempt.score !== null ? Number(attempt.score) : '';
-      return [index + 1, item.student.studentProfile?.studentCode ?? '', item.student.displayName, item.student.email, item.student.studentProfile?.administrativeClass?.code ?? '', item.status === 'ELIGIBLE' ? 'Đủ điều kiện' : 'Đã thu hồi', attempt ? statusLabel[attempt.status] ?? attempt.status : 'Chưa làm', score];
+      return [index + 1, item.student.studentProfile?.studentCode ?? '', item.student.displayName, item.student.email, item.status === 'ELIGIBLE' ? 'Đủ điều kiện' : 'Đã thu hồi', attempt ? statusLabel[attempt.status] ?? attempt.status : 'Chưa làm', score];
     });
-    const file = await renderTable(query.format, { title: `Danh sách thí sinh — ${exam.title}`, subtitle: `${exam.subject.name} · ${items.length} thí sinh · xuất lúc ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`, sheetName: 'Thí sinh', headers: ['STT', 'Mã SV', 'Họ và tên', 'Email', 'Lớp HC', 'Quyền dự thi', 'Bài làm', 'Điểm'], rows, widths: [0.5, 1, 2, 2.4, 1, 1.1, 1, 0.6] });
+    const file = await renderTable(query.format, { title: `Danh sách thí sinh — ${exam.title}`, subtitle: `${exam.subject.name} · ${items.length} thí sinh · xuất lúc ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`, sheetName: 'Thí sinh', headers: ['STT', 'Mã SV', 'Họ và tên', 'Email', 'Quyền dự thi', 'Bài làm', 'Điểm'], rows, widths: [0.5, 1, 2, 2.4, 1.1, 1, 0.6] });
     await this.prisma.auditLog.create({ data: { actorId: user.id, action: 'Xuất danh sách thí sinh', entityType: 'Kỳ thi', entityId: id, diff: { format: query.format, count: items.length } } });
     res.set(downloadHeaders(file, `Thi sinh - ${exam.title}`));
     return new StreamableFile(file.buffer);
@@ -272,7 +272,7 @@ export class ExamsController {
   @Get(':id/candidates')
   async candidates(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     await this.exams.owned(id, user.id);
-    return { items: await this.prisma.examCandidate.findMany({ where: { examId: id }, include: { student: { select: { id: true, displayName: true, email: true, status: true, studentProfile: { include: { administrativeClass: true } } } }, sources: true }, orderBy: { student: { displayName: 'asc' } } }) };
+    return { items: await this.prisma.examCandidate.findMany({ where: { examId: id }, include: { student: { select: { id: true, displayName: true, email: true, status: true, studentProfile: true } }, sources: true }, orderBy: { student: { displayName: 'asc' } } }) };
   }
 
   @Post(':id/candidates/reconcile') @UseGuards(CsrfGuard)

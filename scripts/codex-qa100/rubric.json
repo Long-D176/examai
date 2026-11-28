@@ -32,9 +32,9 @@
     { "id": "A06", "points": 1, "title": "Endpoint ghi thiếu/sai CSRF token bị từ chối" },
     { "id": "A07", "points": 1, "title": "Hồ sơ cá nhân của cả ba vai trò xem/sửa được, đồng bộ đúng" },
 
-    { "id": "D01", "points": 2, "title": "Tạo/sửa/khóa tài khoản giảng viên và sinh viên, hồ sơ SV (mã SV, lớp hành chính)" },
+    { "id": "D01", "points": 2, "title": "Tạo/sửa/khóa tài khoản giảng viên và sinh viên, hồ sơ SV (mã SV)" },
     { "id": "D02", "points": 1, "title": "Môn học và chủ đề: tạo/sửa/xóa, ràng buộc" },
-    { "id": "D03", "points": 1, "title": "Lớp hành chính: tạo/sửa, danh sách sinh viên theo lớp" },
+    { "id": "D03", "points": 1, "title": "Lớp hành chính đã gỡ: API trả 404, trường administrativeClassId bị từ chối, menu và tệp mẫu không còn" },
     { "id": "D04", "points": 1, "title": "Danh mục 33 học kỳ cố định; giao diện không tạo/xóa được; API chặn tạo/xóa" },
     { "id": "D05", "points": 2, "title": "Lớp học phần: phân công giảng viên, đăng ký SV, cảnh báo SV học 2 lớp cùng môn" },
     { "id": "D06", "points": 1, "title": "Tìm kiếm/lọc/phân trang phía server; bộ lọc giữ trong URL sau reload" },

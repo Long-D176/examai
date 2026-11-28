@@ -15,8 +15,6 @@ export type User = {
   canReviewQuestions?: boolean;
   studentProfile?: {
     studentCode: string | null;
-    administrativeClassId?: string | null;
-    administrativeClass: { id?: string; code: string; name: string } | null;
   } | null;
   subjectAssignments?: { subject: Subject }[];
   memberships?: { class: { id: string; name: string } }[];
@@ -41,7 +39,6 @@ export type Classroom = {
   _count: { members: number };
 };
 export type Semester = { id: string; code: string; name: string; academicYear: string; startsAt: string; endsAt: string; mappingVerified?: boolean };
-export type AdministrativeClass = { id: string; code: string; name: string; _count: { students: number } };
 export type ErrorProp = { setError: (value: string) => void };
 export type Pagination = { page: number; pageSize: number; total: number; totalPages: number };
 export const roleLabels: Record<Role, string> = {

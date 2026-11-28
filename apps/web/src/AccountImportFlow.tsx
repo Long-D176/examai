@@ -5,7 +5,7 @@ import { downloadCsv, toCsv } from './csv';
 
 type ImportRole = 'STUDENT' | 'LECTURER';
 type Issue = { field?: string; message: string };
-type Row = { rowNumber: number; studentCode: string; displayName: string; email: string; classCode: string; role: ImportRole | 'TECHNICIAN' | null; action: 'CREATE' | 'EXISTING' | 'SKIP' | 'ERROR'; issues: Issue[]; note?: string; alreadyEnrolled?: boolean };
+type Row = { rowNumber: number; studentCode: string; displayName: string; email: string; role: ImportRole | 'TECHNICIAN' | null; action: 'CREATE' | 'EXISTING' | 'SKIP' | 'ERROR'; issues: Issue[]; note?: string; alreadyEnrolled?: boolean };
 type Preview = { fileName: string; headerFound: boolean; columns: string[]; section: { id: string; code: string; name: string } | null; summary: { total: number; create: number; existing: number; skipped: number; errors: number; missingRole: number; students: number; lecturers: number }; rows: Row[]; conflicts: unknown[] };
 type CommitResult = { created: number; enrolled: number; existing: number; skipped: { rowNumber: number; issues: Issue[] }[]; credentials: { role: ImportRole; studentCode: string; displayName: string; email: string; password: string }[] };
 type Section = { id: string; code?: string; name: string; term?: string };
@@ -23,7 +23,7 @@ const ROLE_LABEL = { STUDENT: 'Sinh viên', LECTURER: 'Giảng viên', TECHNICIA
  */
 export interface AccountImportTransport {
   preview: (body: FormData) => Promise<Preview>;
-  commit: (body: { rows: Pick<Row, 'rowNumber' | 'studentCode' | 'displayName' | 'email' | 'classCode' | 'role'>[]; sectionId?: string; confirmConflicts?: boolean }) => Promise<CommitResult>;
+  commit: (body: { rows: Pick<Row, 'rowNumber' | 'studentCode' | 'displayName' | 'email' | 'role'>[]; sectionId?: string; confirmConflicts?: boolean }) => Promise<CommitResult>;
   template: (format: 'xlsx' | 'csv') => Promise<unknown>;
 }
 export function AccountImportFlow({ sections, onClose, onImported, transport, Modal, Field }: {
@@ -82,7 +82,7 @@ export function AccountImportFlow({ sections, onClose, onImported, transport, Mo
     setBusy(true);
     setError('');
     try {
-      const rows = preview.rows.filter((row) => row.action === 'CREATE' || row.action === 'EXISTING').map(({ rowNumber, studentCode, displayName, email, classCode, role }) => ({ rowNumber, studentCode, displayName, email, classCode, role }));
+      const rows = preview.rows.filter((row) => row.action === 'CREATE' || row.action === 'EXISTING').map(({ rowNumber, studentCode, displayName, email, role }) => ({ rowNumber, studentCode, displayName, email, role }));
       const data = await transport.commit({ rows, ...(preview.section ? { sectionId: preview.section.id } : {}), ...(confirmConflicts ? { confirmConflicts: true } : {}) });
       setResult(data);
       onImported();
@@ -140,7 +140,7 @@ export function AccountImportFlow({ sections, onClose, onImported, transport, Mo
                 <input value={emailDomain} placeholder="vd: sv.truong.edu.vn" onChange={(e) => setEmailDomain(e.target.value)} />
               </Field>
             </div>
-            <p className="transfer-lead">Cần cột <strong>Họ và tên</strong>, <strong>Email</strong>; sinh viên cần thêm <strong>Mã SV</strong>. Cột <strong>Vai trò</strong> (Sinh viên / Giảng viên) không bắt buộc: dòng không có vai trò sẽ chọn ở bước xem trước. <strong>Lớp HC</strong> không bắt buộc. Dòng Kỹ thuật viên / Admin luôn bị bỏ qua. Nhập lại tệp xuất từ "Xuất danh sách" cũng được. Tải tệp mẫu: <button type="button" className="link-button" onClick={() => void transport.template('xlsx').catch((e) => setError((e as Error).message))}>Excel</button> · <button type="button" className="link-button" onClick={() => void transport.template('csv').catch((e) => setError((e as Error).message))}>CSV</button></p>
+            <p className="transfer-lead">Cần cột <strong>Họ và tên</strong>, <strong>Email</strong>; sinh viên cần thêm <strong>Mã SV</strong>. Cột <strong>Vai trò</strong> (Sinh viên / Giảng viên) không bắt buộc: dòng không có vai trò sẽ chọn ở bước xem trước. Dòng Kỹ thuật viên / Admin luôn bị bỏ qua. Nhập lại tệp xuất từ "Xuất danh sách" cũng được. Tải tệp mẫu: <button type="button" className="link-button" onClick={() => void transport.template('xlsx').catch((e) => setError((e as Error).message))}>Excel</button> · <button type="button" className="link-button" onClick={() => void transport.template('csv').catch((e) => setError((e as Error).message))}>CSV</button></p>
             {error && <p className="transfer-error" role="alert">{error}</p>}
             <div className="modal-actions">
               <button type="button" className="button secondary" onClick={onClose} disabled={busy}>Hủy</button>
@@ -179,13 +179,13 @@ export function AccountImportFlow({ sections, onClose, onImported, transport, Mo
             </div>
             <div className="import-table-wrap">
               <table className="import-table">
-                <thead><tr><th>Dòng</th><th>Vai trò</th><th>Mã SV</th><th>Họ và tên</th><th>Email</th><th>Lớp HC</th><th>Kết quả</th></tr></thead>
+                <thead><tr><th>Dòng</th><th>Vai trò</th><th>Mã SV</th><th>Họ và tên</th><th>Email</th><th>Kết quả</th></tr></thead>
                 <tbody>{rows.map((row) => <tr key={row.rowNumber} className={row.action === 'ERROR' ? 'is-error' : row.action === 'SKIP' ? 'is-skip' : undefined}>
                   <td>{row.rowNumber}</td><td>{row.action === 'SKIP' || row.role === 'TECHNICIAN' ? ROLE_LABEL.TECHNICIAN : <select className={`role-select${row.role ? '' : ' is-empty'}`} aria-label={`Vai trò dòng ${row.rowNumber}`} aria-invalid={!row.role} disabled={busy} value={row.role ?? ''} onChange={(e) => { if (e.target.value) chooseRole([row.rowNumber], e.target.value as ImportRole); }}>
                     <option value="" disabled>Chưa chọn</option>
                     <option value="STUDENT">Sinh viên</option>
                     <option value="LECTURER">Giảng viên</option>
-                  </select>}</td><td>{row.studentCode}</td><td>{row.displayName}</td><td>{row.email}</td><td>{row.classCode}</td>
+                  </select>}</td><td>{row.studentCode}</td><td>{row.displayName}</td><td>{row.email}</td>
                   <td><span className={`import-pill ${row.action.toLowerCase()}`}>{ACTION_LABEL[row.action]}{row.action === 'EXISTING' && row.alreadyEnrolled ? ' · đã trong lớp' : ''}</span>{row.note && <span className="note">{row.note}</span>}{row.issues.map((issue, i) => <span key={i} className="issue">{issue.message}</span>)}</td>
                 </tr>)}</tbody>
               </table>

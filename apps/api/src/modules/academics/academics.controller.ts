@@ -9,7 +9,7 @@ import { CsrfGuard } from '../../shared/csrf.guard';
 import { RolesGuard } from '../../shared/roles.guard';
 import { retryOnTransactionConflict } from '../../shared/transaction-conflict';
 import { assertConflictsConfirmed, conflictAuditDiff, findSubjectEnrollmentConflicts } from './enrollment-conflicts';
-import { AddMemberDto, CreateAdministrativeClassDto, CreateClassDto, CreateSemesterDto, CreateSubjectDto, CreateTopicDto, DeleteAcademicDto, QuestionBankMetadataQuery, SetEnrollmentDto, SetMembersDto, SetStudentProfileDto, UpdateClassDto } from './dto';
+import { AddMemberDto, CreateClassDto, CreateSemesterDto, CreateSubjectDto, CreateTopicDto, DeleteAcademicDto, QuestionBankMetadataQuery, SetEnrollmentDto, SetMembersDto, SetStudentProfileDto, UpdateClassDto } from './dto';
 
 @ApiTags('academics')
 @Controller()
@@ -41,16 +41,13 @@ export class AcademicsController {
   @Delete('semesters/:id') @Roles('TECHNICIAN') @UseGuards(CsrfGuard)
   deleteSemester() { throw new ForbiddenException('Danh mục học kỳ cố định, không được thêm hoặc xóa học kỳ'); }
 
-  @Delete('admin/administrative-classes/:id') @Roles('TECHNICIAN') @UseGuards(CsrfGuard)
-  deleteAdministrativeClass(@Param('id', ParseUUIDPipe) id: string, @Body() dto: DeleteAcademicDto, @CurrentUser() actor: AuthUser) { return this.deleteUnused('administrativeClass', id, dto, actor); }
-
   @Delete(['course-sections/:id', 'classes/:id']) @Roles('TECHNICIAN') @UseGuards(CsrfGuard)
   deleteCourseSection(@Param('id', ParseUUIDPipe) id: string, @Body() dto: DeleteAcademicDto, @CurrentUser() actor: AuthUser) { return this.deleteUnused('courseSection', id, dto, actor); }
 
-  private async deleteUnused(kind: 'subject' | 'semester' | 'administrativeClass' | 'courseSection', id: string, dto: DeleteAcademicDto, actor: AuthUser) {
+  private async deleteUnused(kind: 'subject' | 'semester' | 'courseSection', id: string, dto: DeleteAcademicDto, actor: AuthUser) {
     if (dto.reason.trim().length < 3) throw new BadRequestException('Cần nhập lý do ít nhất 3 ký tự');
-    const tables = { subject: 'Subject', semester: 'Semester', administrativeClass: 'AdministrativeClass', courseSection: 'Class' } as const;
-    const labels = { subject: 'Môn học', semester: 'Học kỳ', administrativeClass: 'Lớp hành chính', courseSection: 'Lớp học phần' };
+    const tables = { subject: 'Subject', semester: 'Semester', courseSection: 'Class' } as const;
+    const labels = { subject: 'Môn học', semester: 'Học kỳ', courseSection: 'Lớp học phần' };
     return this.prisma.$transaction(async (tx) => {
       // Whitelisted table names only. Parent row lock also blocks concurrent FK inserts,
       // including relations whose legacy FK otherwise allows cascading deletion.
@@ -62,8 +59,6 @@ export class AcademicsController {
         links.push(['lớp học phần', await tx.courseSection.count({ where: { subjectId: id } })], ['câu hỏi', await tx.question.count({ where: { subjectId: id } })], ['kỳ thi', await tx.exam.count({ where: { subjectId: id } })], ['phân công giảng viên', await tx.lecturerSubject.count({ where: { subjectId: id } })], ['chủ đề', await tx.subjectTopic.count({ where: { subjectId: id } })]);
       } else if (kind === 'semester') {
         links.push(['lớp học phần', await tx.courseSection.count({ where: { semesterId: id } })], ['kỳ thi', await tx.exam.count({ where: { semesterId: id } })]);
-      } else if (kind === 'administrativeClass') {
-        links.push(['hồ sơ sinh viên', await tx.studentProfile.count({ where: { administrativeClassId: id } })]);
       } else {
         links.push(['đăng ký học (kể cả đã rút/hoàn thành)', await tx.enrollment.count({ where: { sectionId: id } })], ['phạm vi kỳ thi', await tx.examScope.count({ where: { sectionId: id } })]);
       }
@@ -71,7 +66,6 @@ export class AcademicsController {
       if (used.length) throw new ConflictException(`Không thể xóa ${labels[kind].toLowerCase()}: còn ${used.map(([label, count]) => `${count} ${label}`).join(', ')}. Dữ liệu liên quan được giữ nguyên.`);
       if (kind === 'subject') await tx.subject.delete({ where: { id } });
       else if (kind === 'semester') await tx.semester.delete({ where: { id } });
-      else if (kind === 'administrativeClass') await tx.administrativeClass.delete({ where: { id } });
       else await tx.courseSection.delete({ where: { id } });
       await tx.auditLog.create({ data: { actorId: actor.id, action: 'Xóa danh mục chưa sử dụng', entityType: labels[kind], entityId: id, diff: { code: item.code, reason: dto.reason.trim() } } });
       return { success: true, id };
@@ -80,7 +74,7 @@ export class AcademicsController {
 
   @Get('my/academic-profile') @Roles('STUDENT')
   async myAcademicProfile(@CurrentUser() user: AuthUser) {
-    const profile = await this.prisma.studentProfile.findUnique({ where: { userId: user.id }, include: { administrativeClass: true } });
+    const profile = await this.prisma.studentProfile.findUnique({ where: { userId: user.id } });
     const enrollments = await this.prisma.enrollment.findMany({ where: { studentId: user.id }, include: { section: { include: { subject: true, semester: true, lecturer: { select: { id: true, displayName: true } } } } }, orderBy: { enrolledAt: 'desc' } });
     return { profile, enrollments };
   }
@@ -182,56 +176,12 @@ export class AcademicsController {
     });
   }
 
-  @Get('admin/administrative-classes') @Roles('TECHNICIAN')
-  async administrativeClasses() { return { items: await this.prisma.administrativeClass.findMany({ include: { _count: { select: { students: true } } }, orderBy: { code: 'asc' } }) }; }
-
-  @Get('admin/administrative-classes/:id/students') @Roles('TECHNICIAN')
-  async administrativeClassStudents(@Param('id', ParseUUIDPipe) id: string, @Query('search') search = '', @Query('page') pageValue = '1', @Query('pageSize') pageSizeValue = '20') {
-    const group = await this.prisma.administrativeClass.findUnique({ where: { id }, select: { id: true, code: true, name: true } });
-    if (!group) throw new NotFoundException('Không tìm thấy lớp hành chính');
-    const page = Math.max(1, Number.parseInt(pageValue, 10) || 1);
-    const pageSize = Math.min(100, Math.max(1, Number.parseInt(pageSizeValue, 10) || 20));
-    const term = search.trim();
-    const where: Prisma.StudentProfileWhereInput = {
-      administrativeClassId: id,
-      ...(term ? { OR: [{ studentCode: { contains: term, mode: 'insensitive' } }, { user: { displayName: { contains: term, mode: 'insensitive' } } }, { user: { email: { contains: term, mode: 'insensitive' } } }] } : {}),
-    };
-    const [profiles, total] = await this.prisma.$transaction([
-      this.prisma.studentProfile.findMany({ where, select: { studentCode: true, user: { select: { id: true, displayName: true, email: true, status: true } } }, orderBy: [{ studentCode: 'asc' }, { userId: 'asc' }], skip: (page - 1) * pageSize, take: pageSize }),
-      this.prisma.studentProfile.count({ where }),
-    ]);
-    return {
-      class: group,
-      items: profiles.map((profile) => ({ ...profile.user, studentCode: profile.studentCode })),
-      pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) },
-    };
-  }
-
-  @Post('admin/administrative-classes') @Roles('TECHNICIAN') @UseGuards(CsrfGuard)
-  async createAdministrativeClass(@Body() dto: CreateAdministrativeClassDto, @CurrentUser() actor: AuthUser) {
-    return this.prisma.$transaction(async (tx) => {
-      const item = await tx.administrativeClass.create({ data: { code: dto.code.trim().toUpperCase(), name: dto.name.trim() } });
-      await tx.auditLog.create({ data: { actorId: actor.id, action: 'Tạo lớp hành chính', entityType: 'Lớp hành chính', entityId: item.id } });
-      return item;
-    });
-  }
-
-  @Patch('admin/administrative-classes/:id') @Roles('TECHNICIAN') @UseGuards(CsrfGuard)
-  async updateAdministrativeClass(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateAdministrativeClassDto, @CurrentUser() actor: AuthUser) {
-    if (!(await this.prisma.administrativeClass.findUnique({ where: { id }, select: { id: true } }))) throw new NotFoundException('Không tìm thấy lớp hành chính');
-    return this.prisma.$transaction(async (tx) => {
-      const item = await tx.administrativeClass.update({ where: { id }, data: { code: dto.code.trim().toUpperCase(), name: dto.name.trim() } });
-      await tx.auditLog.create({ data: { actorId: actor.id, action: 'Cập nhật lớp hành chính', entityType: 'Lớp hành chính', entityId: id } });
-      return item;
-    });
-  }
-
   @Put('admin/students/:id/profile') @Roles('TECHNICIAN') @UseGuards(CsrfGuard)
   async setStudentProfile(@Param('id') userId: string, @Body() dto: SetStudentProfileDto, @CurrentUser() actor: AuthUser) {
     if (!(await this.prisma.user.findFirst({ where: { id: userId, role: 'STUDENT' } }))) throw new NotFoundException('Không tìm thấy sinh viên');
-    if (dto.administrativeClassId && !(await this.prisma.administrativeClass.findUnique({ where: { id: dto.administrativeClassId } }))) throw new NotFoundException('Không tìm thấy lớp hành chính');
     return this.prisma.$transaction(async (tx) => {
-      const profile = await tx.studentProfile.upsert({ where: { userId }, create: { userId, studentCode: dto.studentCode.trim().toUpperCase(), administrativeClassId: dto.administrativeClassId || null }, update: { studentCode: dto.studentCode.trim().toUpperCase(), administrativeClassId: dto.administrativeClassId || null } });
+      const studentCode = dto.studentCode.trim().toUpperCase();
+      const profile = await tx.studentProfile.upsert({ where: { userId }, create: { userId, studentCode }, update: { studentCode } });
       await tx.auditLog.create({ data: { actorId: actor.id, action: 'Cập nhật hồ sơ sinh viên', entityType: 'Sinh viên', entityId: userId } });
       return profile;
     });

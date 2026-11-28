@@ -55,13 +55,13 @@ export class StudentRosterController {
       ...(query.status ? { status: query.status as 'ACTIVE' | 'LOCKED' } : {}),
       ...(query.classId ? { OR: [{ enrollments: { some: { sectionId: query.classId, status: 'ENROLLED' } } }, { lecturedCourseSections: { some: { id: query.classId } } }] } : {}),
     };
-    const users = await this.prisma.user.findMany({ where, select: { email: true, displayName: true, role: true, status: true, createdAt: true, studentProfile: { include: { administrativeClass: true } }, enrollments: { where: { status: 'ENROLLED' }, select: { section: { select: { code: true } } } } }, orderBy: [{ role: 'asc' }, { displayName: 'asc' }], take: 20_000 });
+    const users = await this.prisma.user.findMany({ where, select: { email: true, displayName: true, role: true, status: true, createdAt: true, studentProfile: { select: { studentCode: true } }, enrollments: { where: { status: 'ENROLLED' }, select: { section: { select: { code: true } } } } }, orderBy: [{ role: 'asc' }, { displayName: 'asc' }], take: 20_000 });
     const studentsOnly = query.role === 'STUDENT';
-    const headers = studentsOnly ? ['STT', 'Mã SV', 'Họ và tên', 'Email', 'Lớp HC', 'Lớp học phần', 'Trạng thái'] : ['STT', 'Mã SV', 'Họ và tên', 'Email', 'Vai trò', 'Lớp HC', 'Trạng thái'];
+    const headers = studentsOnly ? ['STT', 'Mã SV', 'Họ và tên', 'Email', 'Lớp học phần', 'Trạng thái'] : ['STT', 'Mã SV', 'Họ và tên', 'Email', 'Vai trò', 'Trạng thái'];
     const rows = users.map((u, i) => studentsOnly
-      ? [i + 1, u.studentProfile?.studentCode ?? '', u.displayName, u.email, u.studentProfile?.administrativeClass?.code ?? '', u.enrollments.map((e) => e.section.code).join(', '), u.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa']
-      : [i + 1, u.studentProfile?.studentCode ?? '', u.displayName, u.email, ROLE_LABEL[u.role] ?? u.role, u.studentProfile?.administrativeClass?.code ?? '', u.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa']);
-    const file = await renderTable(query.format, { title: studentsOnly ? 'Danh sách sinh viên' : 'Danh sách người dùng', subtitle: `${users.length} tài khoản · xuất lúc ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`, sheetName: studentsOnly ? 'Sinh viên' : 'Người dùng', headers, rows, widths: [0.5, 1.1, 2, 2.4, 1.1, 1.4, 0.9] });
+      ? [i + 1, u.studentProfile?.studentCode ?? '', u.displayName, u.email, u.enrollments.map((e) => e.section.code).join(', '), u.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa']
+      : [i + 1, u.studentProfile?.studentCode ?? '', u.displayName, u.email, ROLE_LABEL[u.role] ?? u.role, u.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa']);
+    const file = await renderTable(query.format, { title: studentsOnly ? 'Danh sách sinh viên' : 'Danh sách người dùng', subtitle: `${users.length} tài khoản · xuất lúc ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`, sheetName: studentsOnly ? 'Sinh viên' : 'Người dùng', headers, rows, widths: studentsOnly ? [0.5, 1.1, 2, 2.4, 1.4, 0.9] : [0.5, 1.1, 2, 2.4, 1.1, 0.9] });
     await this.prisma.auditLog.create({ data: { actorId: actor.id, action: 'Xuất danh sách người dùng', entityType: 'Người dùng', entityId: 'export', diff: { format: query.format, count: users.length, role: query.role || null } } });
     res.set(downloadHeaders(file, studentsOnly ? 'Danh sach sinh vien' : 'Danh sach nguoi dung'));
     return new StreamableFile(file.buffer);

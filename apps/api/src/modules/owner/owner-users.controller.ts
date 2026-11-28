@@ -41,7 +41,7 @@ export class OwnerUsersController {
   }
   @Get('lookups')
   async lookups() {
-    return { courseSections: await this.prisma.courseSection.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } }), administrativeClasses: await this.prisma.administrativeClass.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } }), subjects: await this.prisma.subject.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } }) };
+    return { courseSections: await this.prisma.courseSection.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } }), subjects: await this.prisma.subject.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } }) };
   }
   @Get('audit')
   async audit(@Query('search') search = '') {
@@ -50,18 +50,15 @@ export class OwnerUsersController {
   @Post('users')
   async create(@Body() dto: OwnerCreateUserDto, @CurrentUser() actor: AuthUser) {
     if (!['TECHNICIAN', 'LECTURER', 'STUDENT'].includes(dto.role)) throw new ForbiddenException('Không được tạo Admin qua API');
-    if (dto.role !== 'STUDENT' && (dto.studentCode || dto.administrativeClassId)) throw new BadRequestException('Hồ sơ chỉ dành cho thí sinh');
-    if (dto.administrativeClassId && !dto.studentCode?.trim()) throw new BadRequestException('Cần mã sinh viên');
+    if (dto.role !== 'STUDENT' && dto.studentCode) throw new BadRequestException('Hồ sơ chỉ dành cho thí sinh');
     const email = dto.email.trim().toLocaleLowerCase('vi');
     if (await this.prisma.user.findUnique({ where: { email }, select: { id: true } })) throw new ConflictException('Email đã tồn tại');
-    if (dto.administrativeClassId && !(await this.prisma.administrativeClass.findUnique({ where: { id: dto.administrativeClassId }, select: { id: true } })))
-      throw new NotFoundException('Không tìm thấy lớp hành chính');
     const studentCode = dto.studentCode?.trim().toUpperCase();
     if (studentCode && await this.prisma.studentProfile.findUnique({ where: { studentCode }, select: { userId: true } })) throw new ConflictException('Mã sinh viên đã tồn tại');
     const passwordHash = await hash(dto.password);
     return this.prisma.$transaction(async tx => {
       const user = await tx.user.create({ data: { email, displayName: dto.displayName.trim(), role: dto.role, passwordHash, mustChangePassword: true,
-        ...(dto.role === 'STUDENT' && dto.studentCode ? { studentProfile: { create: { studentCode: studentCode!, administrativeClassId: dto.administrativeClassId || null } } } : {}),
+        ...(dto.role === 'STUDENT' && dto.studentCode ? { studentProfile: { create: { studentCode: studentCode! } } } : {}),
       }, select: userSelect });
       await tx.auditLog.create({ data: { actorId: actor.id, action: 'Tạo tài khoản', entityType: 'Người dùng', entityId: user.id } });
       return user;

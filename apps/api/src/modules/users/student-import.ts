@@ -1,9 +1,9 @@
 /** Nhận diện cột và chuẩn hóa dòng cho việc nhập danh sách sinh viên/giảng viên từ CSV/Excel/Word/PDF. Không chạm DB. */
 
-export type StudentField = 'studentCode' | 'displayName' | 'lastName' | 'firstName' | 'email' | 'classCode' | 'role' | 'index';
+export type StudentField = 'studentCode' | 'displayName' | 'lastName' | 'firstName' | 'email' | 'role' | 'index';
 export type ImportRole = 'STUDENT' | 'LECTURER';
 
-export type StudentRow = { rowNumber: number; studentCode: string; displayName: string; email: string; classCode: string; role?: string };
+export type StudentRow = { rowNumber: number; studentCode: string; displayName: string; email: string; role?: string };
 
 const fold = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
@@ -14,7 +14,6 @@ const ALIASES: [StudentField, string[]][] = [
   ['lastName', ['ho', 'ho dem', 'ho va ten dem', 'ho lot', 'last name']],
   ['firstName', ['ten', 'first name', 'given name']],
   ['email', ['email', 'e mail', 'thu dien tu', 'mail', 'email sinh vien']],
-  ['classCode', ['lop', 'lop hanh chinh', 'ma lop', 'lop hc', 'class', 'class code', 'administrative class']],
   ['role', ['vai tro', 'role', 'chuc vu', 'loai tai khoan', 'doi tuong']],
 ];
 
@@ -65,7 +64,7 @@ function guessRow(cells: string[]) {
     else if (/^\d{1,3}\.?$/.test(token) && !rest.length) continue; // số thứ tự đầu dòng
     else rest.push(token);
   }
-  return { email, studentCode, displayName: rest.join(' '), classCode: '' };
+  return { email, studentCode, displayName: rest.join(' ') };
 }
 
 export function extractStudentRows(rows: string[][]): { rows: StudentRow[]; columns: StudentField[]; headerFound: boolean } {
@@ -80,7 +79,7 @@ export function extractStudentRows(rows: string[][]): { rows: StudentRow[]; colu
     // Bỏ dòng lặp lại tiêu đề (bảng PDF/Word nhiều trang) và dòng tổng cộng không có dữ liệu chính.
     if (detectHeader([cells])) return;
     const name = get(cells, 'displayName') || [get(cells, 'lastName'), get(cells, 'firstName')].filter(Boolean).join(' ');
-    const row = { rowNumber: header.index + i + 2, studentCode: get(cells, 'studentCode'), displayName: name, email: get(cells, 'email'), classCode: get(cells, 'classCode'), role: get(cells, 'role') };
+    const row = { rowNumber: header.index + i + 2, studentCode: get(cells, 'studentCode'), displayName: name, email: get(cells, 'email'), role: get(cells, 'role') };
     if (row.studentCode || row.displayName || row.email) out.push(row);
   });
   return { rows: out, columns: Object.keys(columns) as StudentField[], headerFound: true };
@@ -95,7 +94,7 @@ export const MISSING_ROLE = 'Chưa có vai trò';
  * Chuẩn hóa và kiểm tra cục bộ (không cần DB): vai trò (cột Vai trò; trống thì `role = null` và báo "Chưa có vai trò"
  * — không tự gán mặc định, Admin chọn từng dòng ở bước xem trước), định dạng, trùng trong chính tệp, sinh email từ mã
  * cho sinh viên nếu có tên miền. Dòng Quản trị viên có `skip` (không nhập, không tính lỗi).
- * Giảng viên không cần mã sinh viên; mã SV và lớp hành chính của dòng giảng viên bị bỏ qua.
+ * Giảng viên không cần mã sinh viên; mã SV của dòng giảng viên bị bỏ qua. Cột không nhận diện được (vd. Lớp HC ở tệp cũ) bị bỏ qua.
  */
 export function normalizeStudentRows(rows: StudentRow[], options: { emailDomain?: string } = {}) {
   const domain = options.emailDomain?.trim().replace(/^@/, '').toLowerCase();
@@ -108,13 +107,12 @@ export function normalizeStudentRows(rows: StudentRow[], options: { emailDomain?
     if (parsedRole === undefined) issues.push({ field: 'role', message: `Vai trò "${input.role}" không hợp lệ — chọn Sinh viên hoặc Giảng viên` });
     else if (parsedRole === '') issues.push({ field: 'role', message: MISSING_ROLE });
     const isStudent = role === 'STUDENT';
-    // Chưa có vai trò: giữ mã SV/lớp để khi Admin chọn "Sinh viên" thì dùng được ngay.
+    // Chưa có vai trò: giữ mã SV để khi Admin chọn "Sinh viên" thì dùng được ngay.
     const studentCode = role === 'LECTURER' || role === 'TECHNICIAN' ? '' : input.studentCode.replace(/\s+/g, '').toUpperCase();
     const displayName = input.displayName.replace(/\s+/g, ' ').trim().normalize('NFC');
     let email = input.email.trim().toLowerCase();
     if (!email && isStudent && studentCode && domain) email = `${studentCode.toLowerCase()}@${domain}`;
-    const classCode = role === 'LECTURER' || role === 'TECHNICIAN' ? '' : input.classCode.replace(/\s+/g, '').toUpperCase();
-    if (role === 'TECHNICIAN') return { rowNumber: input.rowNumber, studentCode, displayName, email, classCode, role, skip: true, issues: [] as RowIssue[] };
+    if (role === 'TECHNICIAN') return { rowNumber: input.rowNumber, studentCode, displayName, email, role, skip: true, issues: [] as RowIssue[] };
     if (isStudent && !studentCode) issues.push({ field: 'studentCode', message: 'Thiếu mã sinh viên' });
     else if (isStudent && !CODE.test(studentCode)) issues.push({ field: 'studentCode', message: 'Mã sinh viên chỉ gồm chữ, số, dấu chấm, gạch (2–50 ký tự)' });
     if (displayName.length < 2) issues.push({ field: 'displayName', message: 'Thiếu họ tên' });
@@ -126,7 +124,7 @@ export function normalizeStudentRows(rows: StudentRow[], options: { emailDomain?
     if (studentCode && seenCode.has(studentCode)) issues.push({ field: 'studentCode', message: `Trùng mã sinh viên với dòng ${seenCode.get(studentCode)}` });
     if (email && !seenEmail.has(email)) seenEmail.set(email, input.rowNumber);
     if (studentCode && !seenCode.has(studentCode)) seenCode.set(studentCode, input.rowNumber);
-    return { rowNumber: input.rowNumber, studentCode, displayName, email, classCode, role, skip: false, issues };
+    return { rowNumber: input.rowNumber, studentCode, displayName, email, role, skip: false, issues };
   });
 }
 

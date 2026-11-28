@@ -11,7 +11,7 @@ import { assertConflictsConfirmed, conflictAuditDiff, findSubjectEnrollmentConfl
 import { extractStudentRows, initialPassword, normalizeStudentRows, parseRole, type ImportRole, type RowIssue } from './student-import';
 import { CommitImportDto, ImportOptionsDto, TemplateQueryDto, parseRoleOverrides } from './account-import.dto';
 const MAX_ROWS = 2000;
-type CheckedRow = { rowNumber: number; studentCode: string; displayName: string; email: string; classCode: string; role: ImportRole | 'TECHNICIAN' | null; skip?: boolean; action: 'CREATE' | 'EXISTING' | 'SKIP' | 'ERROR'; issues: RowIssue[]; note?: string; userId?: string; alreadyEnrolled?: boolean; administrativeClassId?: string | null };
+type CheckedRow = { rowNumber: number; studentCode: string; displayName: string; email: string; role: ImportRole | 'TECHNICIAN' | null; skip?: boolean; action: 'CREATE' | 'EXISTING' | 'SKIP' | 'ERROR'; issues: RowIssue[]; note?: string; userId?: string; alreadyEnrolled?: boolean };
 
 const ROLE_LABEL: Record<string, string> = { TECHNICIAN: 'Quản trị viên', LECTURER: 'Giảng viên', STUDENT: 'Sinh viên' };
 
@@ -51,7 +51,7 @@ export class AccountImportService {
       section: section ? { id: section.id, code: section.code, name: section.name } : null,
       summary: { total: checked.length, create: checked.filter((r) => r.action === 'CREATE').length, existing: checked.filter((r) => r.action === 'EXISTING').length, skipped: checked.filter((r) => r.action === 'SKIP').length, errors: checked.filter((r) => r.action === 'ERROR').length, missingRole: checked.filter((r) => r.role === null).length, lecturers: checked.filter((r) => r.role === 'LECTURER' && (r.action === 'CREATE' || r.action === 'EXISTING')).length, students: checked.filter((r) => r.role === 'STUDENT' && (r.action === 'CREATE' || r.action === 'EXISTING')).length },
       conflicts,
-      rows: checked.map(({ administrativeClassId: _ignored, skip: _skip, ...row }) => row),
+      rows: checked.map(({ skip: _skip, ...row }) => row),
     };
   }
 
@@ -70,7 +70,7 @@ export class AccountImportService {
       for (const [index, { row }] of credentials.entries()) {
         const user = row.role === 'LECTURER'
           ? await tx.user.create({ data: { email: row.email, displayName: row.displayName, passwordHash: hashes[index], mustChangePassword: true, role: 'LECTURER' }, select: { id: true } })
-          : await tx.user.create({ data: { email: row.email, displayName: row.displayName, passwordHash: hashes[index], mustChangePassword: true, role: 'STUDENT', studentProfile: { create: { studentCode: row.studentCode, administrativeClassId: row.administrativeClassId ?? null } } }, select: { id: true } });
+          : await tx.user.create({ data: { email: row.email, displayName: row.displayName, passwordHash: hashes[index], mustChangePassword: true, role: 'STUDENT', studentProfile: { create: { studentCode: row.studentCode } } }, select: { id: true } });
         createdIds.push(user.id);
         if (row.role === 'STUDENT') createdStudentIds.push(user.id);
       }
@@ -98,7 +98,7 @@ export class AccountImportService {
   }
 
   async template(query: TemplateQueryDto) {
-    const file = await renderTable(query.format, { title: 'Mẫu danh sách tài khoản', subtitle: 'Vai trò: Sinh viên hoặc Giảng viên (trống = theo lựa chọn khi nhập). Sinh viên bắt buộc Mã SV; Lớp HC là mã lớp hành chính đã có. Dòng Quản trị viên bị bỏ qua.', sheetName: 'Tài khoản', headers: ['STT', 'Mã SV', 'Họ và tên', 'Email', 'Vai trò', 'Lớp HC'], rows: [[1, 'SV2026001', 'Nguyễn Văn An', 'sv2026001@truong.edu.vn', 'Sinh viên', ''], [2, 'SV2026002', 'Trần Thị Bình', 'sv2026002@truong.edu.vn', 'Sinh viên', ''], [3, '', 'Lê Minh Châu', 'chau.le@truong.edu.vn', 'Giảng viên', '']] });
+    const file = await renderTable(query.format, { title: 'Mẫu danh sách tài khoản', subtitle: 'Vai trò: Sinh viên hoặc Giảng viên (trống = theo lựa chọn khi nhập). Sinh viên bắt buộc Mã SV. Dòng Quản trị viên bị bỏ qua.', sheetName: 'Tài khoản', headers: ['STT', 'Mã SV', 'Họ và tên', 'Email', 'Vai trò'], rows: [[1, 'SV2026001', 'Nguyễn Văn An', 'sv2026001@truong.edu.vn', 'Sinh viên'], [2, 'SV2026002', 'Trần Thị Bình', 'sv2026002@truong.edu.vn', 'Sinh viên'], [3, '', 'Lê Minh Châu', 'chau.le@truong.edu.vn', 'Giảng viên']] });
     return file;
   }
   private async section(id: string) {
@@ -107,29 +107,23 @@ export class AccountImportService {
     return section;
   }
 
-  /** Đối chiếu DB: email/mã đã có, vai trò, lớp hành chính, đã học lớp học phần chưa. */
+  /** Đối chiếu DB: email/mã đã có, vai trò, đã học lớp học phần chưa. */
   private async check(rows: ReturnType<typeof normalizeStudentRows>, sectionId?: string): Promise<CheckedRow[]> {
     const emails = rows.map((r) => r.email).filter(Boolean);
     const codes = rows.map((r) => r.studentCode).filter(Boolean);
-    const hasClassCode = rows.some((r) => r.classCode);
-    const [byEmail, byCode, classes] = await Promise.all([
+    const [byEmail, byCode] = await Promise.all([
       this.prisma.user.findMany({ where: { email: { in: emails } }, select: { id: true, email: true, role: true, status: true, studentProfile: { select: { studentCode: true } }, enrollments: sectionId ? { where: { sectionId, status: 'ENROLLED' }, select: { sectionId: true } } : false } }),
       this.prisma.studentProfile.findMany({ where: { studentCode: { in: codes } }, select: { studentCode: true, user: { select: { email: true } } } }),
-      // Mã lớp có thể chứa dấu cách ("KTPM K27"); so khớp sau khi bỏ khoảng trắng và viết hoa ở cả hai phía.
-      hasClassCode ? this.prisma.administrativeClass.findMany({ select: { id: true, code: true } }) : Promise.resolve([] as { id: string; code: string }[]),
     ]);
     const userByEmail = new Map(byEmail.map((u) => [u.email, u]));
     const emailByCode = new Map(byCode.map((p) => [p.studentCode!, p.user.email]));
-    const classByCode = new Map(classes.map((c) => [c.code.replace(/\s+/g, '').toUpperCase(), c.id]));
     return rows.map((row) => {
       const existing = row.email ? userByEmail.get(row.email) : undefined;
       // Tài khoản quản trị không bao giờ nhập/sửa qua tệp: dòng vai trò Quản trị viên hoặc email của một Admin đều bỏ qua.
-      if (row.skip || existing?.role === 'TECHNICIAN' || existing?.role === 'OWNER') return { ...row, issues: [], administrativeClassId: null, action: 'SKIP' as const, note: 'Tài khoản quản trị — không nhập qua tệp' };
+      if (row.skip || existing?.role === 'TECHNICIAN' || existing?.role === 'OWNER') return { ...row, issues: [], action: 'SKIP' as const, note: 'Tài khoản quản trị — không nhập qua tệp' };
       const issues = [...row.issues];
       const isStudent = row.role === 'STUDENT';
       const codeOwner = row.studentCode ? emailByCode.get(row.studentCode) : undefined;
-      const administrativeClassId = row.classCode ? classByCode.get(row.classCode) ?? null : null;
-      if (row.classCode && !administrativeClassId) issues.push({ field: 'classCode', message: `Không có lớp hành chính ${row.classCode}` });
       if (existing && existing.role !== row.role) issues.push({ field: 'email', message: `Email đã là tài khoản ${(ROLE_LABEL[existing.role] ?? existing.role).toLocaleLowerCase('vi')}` });
       else if (existing && existing.status !== 'ACTIVE') issues.push({ field: 'email', message: 'Tài khoản đang bị khóa' });
       if (isStudent && existing?.role === 'STUDENT') {
@@ -138,7 +132,7 @@ export class AccountImportService {
       }
       if (codeOwner && codeOwner !== row.email) issues.push({ field: 'studentCode', message: `Mã sinh viên đã thuộc ${codeOwner}` });
       const alreadyEnrolled = Boolean(isStudent && existing && Array.isArray(existing.enrollments) && existing.enrollments.length);
-      return { ...row, issues, administrativeClassId, action: issues.length ? 'ERROR' as const : existing ? 'EXISTING' as const : 'CREATE' as const, userId: existing?.id, alreadyEnrolled };
+      return { ...row, issues, action: issues.length ? 'ERROR' as const : existing ? 'EXISTING' as const : 'CREATE' as const, userId: existing?.id, alreadyEnrolled };
     });
   }
 }

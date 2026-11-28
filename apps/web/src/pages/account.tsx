@@ -90,7 +90,7 @@ export function Profile({ user, onChanged }: { user: User; onChanged: () => void
   const baseRoute = user.role === 'LECTURER' ? '/lecturer' : '/student';
   const tab = new URLSearchParams(location.search).get('tab') === 'security' ? 'security' : 'info';
   const [academic, setAcademic] = useState<{
-    profile: { studentCode: string; administrativeClass?: { code: string; name: string } | null } | null;
+    profile: { studentCode: string } | null;
   } | null>(null);
   const [loading, setLoading] = useState(user.role === 'STUDENT');
   const [error, setError] = useState('');
@@ -112,7 +112,7 @@ export function Profile({ user, onChanged }: { user: User; onChanged: () => void
   const fields = [
     ['Họ và tên', user.displayName],
     ['Email', user.email],
-    ...(user.role === 'STUDENT' ? [['Mã sinh viên', academic?.profile?.studentCode], ['Lớp hành chính', academic?.profile?.administrativeClass?.code]] : []),
+    ...(user.role === 'STUDENT' ? [['Mã sinh viên', academic?.profile?.studentCode]] : []),
   ];
   return (
     <div className="account-profile-page">

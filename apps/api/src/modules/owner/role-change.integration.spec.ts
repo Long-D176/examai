@@ -32,7 +32,6 @@ const subjects: string[] = [];
 const semesters: string[] = [];
 const sections: string[] = [];
 const exams: string[] = [];
-const adminClasses: string[] = [];
 
 const http = () => request(app.getHttpServer());
 const owner = (method: 'post' | 'get', path: string) => http()[method](path).set('Cookie', ownerCookie).set('x-csrf-token', csrf);
@@ -108,7 +107,6 @@ afterAll(async () => {
   await db.aiGenerationJob.deleteMany({ where: { ownerId: { in: users } } });
   await db.lecturerSubject.deleteMany({ where: { lecturerId: { in: users } } });
   await db.studentProfile.deleteMany({ where: { userId: { in: users } } });
-  await db.administrativeClass.deleteMany({ where: { id: { in: adminClasses } } });
   await db.subject.deleteMany({ where: { id: { in: subjects } } });
   await db.semester.deleteMany({ where: { id: { in: semesters } } });
   await db.auditLog.deleteMany({ where: { OR: [{ actorId: { in: users } }, { entityId: { in: users } }] } });
@@ -219,13 +217,12 @@ describe('xác nhận', () => {
     const lecturer = await makeUser('LECTURER', { canReviewQuestions: true });
     const subject = await makeSubject();
     await db.lecturerSubject.create({ data: { lecturerId: lecturer.id, subjectId: subject.id } });
-    const adminClass = await db.administrativeClass.create({ data: { code: `${tag}K${++seq}`.toUpperCase(), name: 'Lớp kiểm thử' } });
-    adminClasses.push(adminClass.id);
-    const first = await commit(lecturer.id, { targetRole: 'STUDENT', studentCode: `${tag}R${++seq}`, administrativeClassId: adminClass.id });
+    const studentCode = `${tag}R${++seq}`.toUpperCase();
+    const first = await commit(lecturer.id, { targetRole: 'STUDENT', studentCode });
     expect(first.status).toBe(201);
     expect(await db.lecturerSubject.count({ where: { lecturerId: lecturer.id } })).toBe(0);
     const profile = await db.studentProfile.findUniqueOrThrow({ where: { userId: lecturer.id } });
-    expect(profile.administrativeClassId).toBe(adminClass.id);
+    expect(profile.studentCode).toBe(studentCode);
     const back = await commit(lecturer.id, { targetRole: 'LECTURER' });
     expect(back.status).toBe(201);
     const user = await db.user.findUniqueOrThrow({ where: { id: lecturer.id } });

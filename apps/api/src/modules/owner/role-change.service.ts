@@ -11,7 +11,6 @@ export const MANAGED_ROLES: ManagedRole[] = ['TECHNICIAN', 'LECTURER', 'STUDENT'
 export type RoleChangeInput = {
   targetRole: ManagedRole;
   studentCode?: string;
-  administrativeClassId?: string;
   subjectIds?: string[];
 };
 type Item = { id: string; label: string };
@@ -71,13 +70,10 @@ export class RoleChangeService {
         const profile = await tx.studentProfile.findUnique({ where: { userId: id } });
         const studentCode = input.studentCode?.trim().toUpperCase();
         if (!profile) {
-          await tx.studentProfile.create({ data: { userId: id, studentCode: studentCode!, administrativeClassId: input.administrativeClassId || null } });
+          await tx.studentProfile.create({ data: { userId: id, studentCode: studentCode! } });
           diff.createdStudentProfile = true;
-        } else if (input.administrativeClassId !== undefined || (studentCode && studentCode !== profile.studentCode)) {
-          await tx.studentProfile.update({ where: { userId: id }, data: {
-            ...(studentCode ? { studentCode } : {}),
-            ...(input.administrativeClassId !== undefined ? { administrativeClassId: input.administrativeClassId || null } : {}),
-          } });
+        } else if (studentCode && studentCode !== profile.studentCode) {
+          await tx.studentProfile.update({ where: { userId: id }, data: { studentCode } });
         }
       }
       if (input.targetRole === 'LECTURER' && input.subjectIds?.length) {
@@ -105,8 +101,8 @@ export class RoleChangeService {
     if (!user) throw new NotFoundException('Không tìm thấy tài khoản');
     if (user.role === 'OWNER') throw new ForbiddenException('Không được đổi vai trò của Admin');
     if (user.role === input.targetRole) throw new BadRequestException(`Tài khoản đã là ${label(user.role)}`);
-    if (input.targetRole !== 'STUDENT' && (input.studentCode || input.administrativeClassId))
-      throw new BadRequestException('Mã sinh viên và lớp hành chính chỉ dành cho vai trò Thí sinh');
+    if (input.targetRole !== 'STUDENT' && input.studentCode)
+      throw new BadRequestException('Mã sinh viên chỉ dành cho vai trò Thí sinh');
     if (input.targetRole !== 'LECTURER' && input.subjectIds?.length)
       throw new BadRequestException('Phân công môn chỉ dành cho vai trò Giảng viên');
 
@@ -155,8 +151,6 @@ export class RoleChangeService {
         const taken = await tx.studentProfile.findFirst({ where: { studentCode: code, userId: { not: id } }, select: { userId: true } });
         if (taken) blockers.push({ code: 'STUDENT_CODE_TAKEN', message: `Mã sinh viên ${code} đã thuộc tài khoản khác.` });
       }
-      if (input.administrativeClassId && !(await tx.administrativeClass.findUnique({ where: { id: input.administrativeClassId }, select: { id: true } })))
-        throw new NotFoundException('Không tìm thấy lớp hành chính');
       effects.push({ code: user.studentProfile ? 'REUSE_STUDENT_PROFILE' : 'CREATE_STUDENT_PROFILE', message: user.studentProfile ? `Dùng lại hồ sơ sinh viên cũ (mã ${user.studentProfile.studentCode ?? 'trống'})` : `Tạo hồ sơ sinh viên mã ${code}` });
     }
     if (input.targetRole === 'LECTURER' && input.subjectIds?.length) {

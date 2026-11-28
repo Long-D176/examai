@@ -33,9 +33,7 @@ test('academic lifecycle through authenticated HTTP and three role screens', asy
     // CI chạy test này trước db:seed; học kỳ cố định do seed tạo nên tự bảo đảm có sẵn.
     await prisma.semester.createMany({ data: fixedSemesters(), skipDuplicates: true });
     const semester = await prisma.semester.findUniqueOrThrow({ where: { code: 'HK1-2026-2027' } });
-    const groupResponse = await a.context.post('admin/administrative-classes', { headers: a.headers, data: { code: `CNTT-${suffix}`, name: 'CNTT K18' } });
-    expect(groupResponse.status()).toBe(201); const group = await groupResponse.json();
-    expect((await a.context.put(`admin/students/${student.id}/profile`, { headers: a.headers, data: { studentCode: `SV-${suffix}`, administrativeClassId: group.id } })).status()).toBe(200);
+    expect((await a.context.put(`admin/students/${student.id}/profile`, { headers: a.headers, data: { studentCode: `SV-${suffix}` } })).status()).toBe(200);
     await prisma.lecturerSubject.createMany({ data: [lecturer, colleague].map((user) => ({ lecturerId: user.id, subjectId: subject.id })) });
     const sectionData = { subjectId: subject.id, semesterId: semester.id, lecturerId: lecturer.id, code: `DB01-${suffix}`, name: 'CSDL-01' };
     expect((await l.context.post('course-sections', { headers: l.headers, data: sectionData })).status()).toBe(403);
@@ -163,7 +161,7 @@ test('academic lifecycle through authenticated HTTP and three role screens', asy
     expect((await s.context.get(`attempts/${attempt.attempt_id}/result`)).status()).toBe(404);
     const deletionData = (code: string) => ({ confirmation: code, reason: 'Kiểm thử xóa danh mục' });
     // Used records must be rejected without cascading into profiles, history or assignments.
-    for (const [path, code] of [[`subjects/${subject.id}`, subject.code], [`semesters/${semester.id}`, semester.code], [`admin/administrative-classes/${group.id}`, group.code], [`course-sections/${section.id}`, section.code]] as const) {
+    for (const [path, code] of [[`subjects/${subject.id}`, subject.code], [`semesters/${semester.id}`, semester.code], [`course-sections/${section.id}`, section.code]] as const) {
       expect((await l.context.delete(path, { headers: l.headers, data: deletionData(code) })).status()).toBe(403);
       expect((await s.context.delete(path, { headers: s.headers, data: deletionData(code) })).status()).toBe(403);
       expect((await a.context.delete(path, { data: deletionData(code) })).status()).toBe(403);
@@ -172,13 +170,13 @@ test('academic lifecycle through authenticated HTTP and three role screens', asy
       expect((await rejected.json()).message).toContain(path.startsWith('semesters/') ? 'Danh mục học kỳ cố định' : 'Không thể xóa');
     }
     expect(await prisma.enrollment.count({ where: { sectionId: section.id } })).toBe(1);
-    expect(await prisma.studentProfile.count({ where: { administrativeClassId: group.id } })).toBe(1);
+    expect(await prisma.studentProfile.findUnique({ where: { userId: student.id } })).toMatchObject({ studentCode: `SV-${suffix}`.toUpperCase() });
     const unusedSubject = await (await a.context.post('subjects', { headers: a.headers, data: { code: `UNUSED-${suffix}`, name: 'Môn chưa sử dụng' } })).json();
     const emptyBank = await (await a.context.get(`admin/subjects/${unusedSubject.id}/question-bank`)).json();
     expect(emptyBank.summary.total).toBe(0); expect(emptyBank.items).toEqual([]);
     expect((await a.context.post('semesters', { headers: a.headers, data: { ...semesterData, code: `UNUSED-${suffix}` } })).status()).toBe(403);
     const unusedSemester = await prisma.semester.findUniqueOrThrow({ where: { code: 'HK1-2036-2037' } });
-    const unusedGroup = await (await a.context.post('admin/administrative-classes', { headers: a.headers, data: { code: `UNUSED-${suffix}`, name: 'Lớp chưa sử dụng' } })).json();
+    const unusedUiSubject = await (await a.context.post('subjects', { headers: a.headers, data: { code: `UNUSED-UI-${suffix}`, name: 'Môn chưa sử dụng (giao diện)' } })).json();
     const unusedSection = await (await a.context.post('course-sections', { headers: a.headers, data: { ...sectionData, code: `UNUSED-${suffix}`, name: 'Nhóm chưa sử dụng' } })).json();
     for (const [path, code] of [[`subjects/${unusedSubject.id}`, unusedSubject.code], [`semesters/${unusedSemester.id}`, unusedSemester.code], [`course-sections/${unusedSection.id}`, unusedSection.code]] as const) {
       const fixed = path.startsWith('semesters/');
@@ -217,9 +215,8 @@ test('academic lifecycle through authenticated HTTP and three role screens', asy
         // Học kỳ là danh mục cố định: không có nút tạo/xóa, chỉ sửa lịch.
         await expect(page.getByRole('button', { name: 'Tạo học kỳ', exact: true })).toHaveCount(0);
         await expect(page.getByRole('button', { name: 'Xóa học kỳ', exact: true })).toHaveCount(0);
-        for (const [heading, button] of [['Lớp hành chính', 'Tạo lớp hành chính'], ['Môn học', 'Thêm môn học']] as const) {
-          if (heading === 'Lớp hành chính') await page.goto('/admin/administrative-classes');
-          if (heading === 'Môn học') await page.goto('/admin/subjects');
+        for (const [heading, button] of [['Môn học', 'Thêm môn học']] as const) {
+          await page.goto('/admin/subjects');
           const sectionCard = page.locator('section.admin-surface').filter({ has: page.getByRole('heading', { name: heading, exact: true }) });
           await sectionCard.getByRole('button', { name: button, exact: true }).click();
           await expect(page.getByRole('dialog')).toBeVisible();
@@ -267,22 +264,22 @@ test('academic lifecycle through authenticated HTTP and three role screens', asy
         await page.setViewportSize({ width: 1280, height: 800 });
         await page.goto('/admin/academics');
         await expect(page).toHaveURL(/\/admin\/semesters$/);
-        await page.goto('/admin/administrative-classes');
+        await page.goto('/admin/subjects');
         await page.locator('.admin-academics-page').screenshot({ path: 'test-results/screenshots/academic-create-buttons.png' });
-        await page.getByRole('button', { name: 'Xóa lớp hành chính', exact: true }).click();
-        const deleteGroupDialog = page.getByRole('dialog');
-        await deleteGroupDialog.getByRole('combobox', { name: 'Chọn lớp hành chính', exact: true }).selectOption(group.id);
-        await deleteGroupDialog.getByLabel(`Nhập mã để xác nhận: ${group.code}`).fill(group.code);
-        await deleteGroupDialog.getByLabel('Lý do xóa').fill('Kiểm thử chặn dữ liệu đang dùng');
-        await deleteGroupDialog.getByRole('button', { name: 'Xác nhận xóa' }).click();
-        await expect(deleteGroupDialog.getByRole('alert')).toContainText('hồ sơ sinh viên');
-        await deleteGroupDialog.getByRole('combobox', { name: 'Chọn lớp hành chính', exact: true }).selectOption(unusedGroup.id);
-        await expect(deleteGroupDialog.getByRole('button', { name: 'Xác nhận xóa' })).toBeDisabled();
-        await deleteGroupDialog.getByLabel(`Nhập mã để xác nhận: ${unusedGroup.code}`).fill(unusedGroup.code);
-        await deleteGroupDialog.screenshot({ path: 'test-results/screenshots/academic-delete-confirmation.png' });
-        await deleteGroupDialog.getByRole('button', { name: 'Xác nhận xóa' }).click();
+        await page.getByRole('button', { name: 'Xóa môn học', exact: true }).click();
+        const deleteSubjectDialog = page.getByRole('dialog');
+        await deleteSubjectDialog.getByRole('combobox', { name: 'Chọn môn học', exact: true }).selectOption(subject.id);
+        await deleteSubjectDialog.getByLabel(`Nhập mã để xác nhận: ${subject.code}`).fill(subject.code);
+        await deleteSubjectDialog.getByLabel('Lý do xóa').fill('Kiểm thử chặn dữ liệu đang dùng');
+        await deleteSubjectDialog.getByRole('button', { name: 'Xác nhận xóa' }).click();
+        await expect(deleteSubjectDialog.getByRole('alert')).toContainText('lớp học phần');
+        await deleteSubjectDialog.getByRole('combobox', { name: 'Chọn môn học', exact: true }).selectOption(unusedUiSubject.id);
+        await expect(deleteSubjectDialog.getByRole('button', { name: 'Xác nhận xóa' })).toBeDisabled();
+        await deleteSubjectDialog.getByLabel(`Nhập mã để xác nhận: ${unusedUiSubject.code}`).fill(unusedUiSubject.code);
+        await deleteSubjectDialog.screenshot({ path: 'test-results/screenshots/academic-delete-confirmation.png' });
+        await deleteSubjectDialog.getByRole('button', { name: 'Xác nhận xóa' }).click();
         await expect(page.getByRole('dialog')).toHaveCount(0);
-        expect(await prisma.administrativeClass.findUnique({ where: { id: unusedGroup.id } })).toBeNull();
+        expect(await prisma.subject.findUnique({ where: { id: unusedUiSubject.id } })).toBeNull();
         const title = `Xóa qua giao diện ${suffix}`;
         const draftResponse = await a.context.post('exams', { headers: a.headers, data: { ...schedule, title, type: 'CENTRALIZED' } });
         expect(draftResponse.status()).toBe(201); const draft = await draftResponse.json();

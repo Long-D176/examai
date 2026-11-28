@@ -10,7 +10,6 @@ export function RoleChangeDialog({ user, lookups, onClose, onDone }: { user: Own
   const [step, setStep] = useState<Step>('choose');
   const [targetRole, setTarget] = useState<ManagedRole>(choices[0]);
   const [studentCode, setStudentCode] = useState(user.studentProfile?.studentCode ?? '');
-  const [administrativeClassId, setClass] = useState(user.studentProfile?.administrativeClassId ?? '');
   const [subjectIds, setSubjects] = useState<string[]>([]);
   const [preview, setPreview] = useState<RoleChangePreview | null>(null);
   const [reason, setReason] = useState('');
@@ -21,7 +20,6 @@ export function RoleChangeDialog({ user, lookups, onClose, onDone }: { user: Own
   const payload = () => ({
     targetRole,
     ...(targetRole === 'STUDENT' && studentCode.trim() ? { studentCode: studentCode.trim() } : {}),
-    ...(targetRole === 'STUDENT' && administrativeClassId ? { administrativeClassId } : {}),
     ...(targetRole === 'LECTURER' && subjectIds.length ? { subjectIds } : {}),
   });
 
@@ -60,10 +58,6 @@ export function RoleChangeDialog({ user, lookups, onClose, onDone }: { user: Own
           {targetRole === 'STUDENT' && <>
             <label>Mã sinh viên<input required={!user.studentProfile} maxLength={50} value={studentCode} onChange={(e) => setStudentCode(e.target.value)} />
               {user.studentProfile && <span className="hint">Tài khoản đã có hồ sơ sinh viên cũ; để nguyên để dùng lại.</span>}</label>
-            <label>Lớp hành chính<select value={administrativeClassId} onChange={(e) => setClass(e.target.value)}>
-              <option value="">Chưa gán</option>
-              {lookups.administrativeClasses.map((c) => <option key={c.id} value={c.id}>{c.code} — {c.name}</option>)}
-            </select></label>
           </>}
           {targetRole === 'LECTURER' && (
             <fieldset className="checklist"><legend>Phân công môn (tùy chọn)</legend>

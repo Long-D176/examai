@@ -110,7 +110,7 @@ Skip Owner,skip-owner-${suffix}@test.local,OWNER,`);
   const preview = await agent.post(path + '/preview').set('x-csrf-token', csrf).attach('file', file, 'users.csv').expect(201);
   expect(preview.body.summary).toMatchObject({ create: 2, skipped: 2 });
   expect(JSON.stringify(preview.body)).not.toContain('password');
-  const rows = preview.body.rows.filter((r: { action: string }) => r.action === 'CREATE').map((r: Record<string, unknown>) => ({ rowNumber: r.rowNumber, displayName: r.displayName, email: r.email, role: r.role, studentCode: r.studentCode, classCode: r.classCode }));
+  const rows = preview.body.rows.filter((r: { action: string }) => r.action === 'CREATE').map((r: Record<string, unknown>) => ({ rowNumber: r.rowNumber, displayName: r.displayName, email: r.email, role: r.role, studentCode: r.studentCode }));
   await agent.post(path + '/commit').send({ rows }).expect(403);
   await agent.post(path + '/commit').set('x-csrf-token', csrf).send({ rows: [{ ...rows[0], role: 'OWNER' }] }).expect(400);
   // Express rejects this oversized JSON before DTO validation; preview also enforces 2,000 rows.

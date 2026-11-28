@@ -17,7 +17,7 @@ export function Accounts() {
   const [importing, setImporting] = useState(false);
   const [creating, setCreating] = useState(false);
   const [action, setAction] = useState<Action>(null);
-  const [lookups, setLookups] = useState<Lookups>({ administrativeClasses: [], subjects: [], courseSections: [] });
+  const [lookups, setLookups] = useState<Lookups>({ subjects: [], courseSections: [] });
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -73,7 +73,7 @@ export function Accounts() {
         </table>
       </div>
       {importing && <AccountImport sections={lookups.courseSections} onClose={() => setImporting(false)} onImported={() => { void load(); }} />}
-      {creating && <CreateDialog lookups={lookups} onClose={() => setCreating(false)} onDone={(u) => done(`Đã tạo ${ROLE_LABEL[u.role]} ${u.email}. Người dùng phải đổi mật khẩu ở lần đăng nhập đầu.`)} />}
+      {creating && <CreateDialog onClose={() => setCreating(false)} onDone={(u) => done(`Đã tạo ${ROLE_LABEL[u.role]} ${u.email}. Người dùng phải đổi mật khẩu ở lần đăng nhập đầu.`)} />}
       {action?.kind === 'role' && <RoleChangeDialog user={action.user} lookups={lookups} onClose={() => setAction(null)} onDone={(r) => done(`Đã đổi ${action.user.email} thành ${ROLE_LABEL[r]}. Tài khoản đã bị đăng xuất khỏi mọi thiết bị.`)} />}
       {(action?.kind === 'lock' || action?.kind === 'unlock') && <StatusDialog user={action.user} lock={action.kind === 'lock'} onClose={() => setAction(null)} onDone={done} />}
       {action?.kind === 'reset' && <ResetDialog user={action.user} onClose={() => setAction(null)} onDone={done} />}
@@ -81,9 +81,9 @@ export function Accounts() {
   );
 }
 
-function CreateDialog({ lookups, onClose, onDone }: { lookups: Lookups; onClose: () => void; onDone: (user: OwnerUser) => void }) {
+function CreateDialog({ onClose, onDone }: { onClose: () => void; onDone: (user: OwnerUser) => void }) {
   const [role, setRole] = useState<ManagedRole>('STUDENT');
-  const [form, setForm] = useState({ email: '', displayName: '', password: '', studentCode: '', administrativeClassId: '' });
+  const [form, setForm] = useState({ email: '', displayName: '', password: '', studentCode: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
@@ -91,8 +91,7 @@ function CreateDialog({ lookups, onClose, onDone }: { lookups: Lookups; onClose:
     event.preventDefault();
     setBusy(true); setError('');
     const body = { email: form.email, displayName: form.displayName, password: form.password, role,
-      ...(role === 'STUDENT' && form.studentCode.trim() ? { studentCode: form.studentCode.trim() } : {}),
-      ...(role === 'STUDENT' && form.administrativeClassId ? { administrativeClassId: form.administrativeClassId } : {}) };
+      ...(role === 'STUDENT' && form.studentCode.trim() ? { studentCode: form.studentCode.trim() } : {}) };
     try { onDone(await api<OwnerUser>('/users', { method: 'POST', body })); } catch (err) { setError(errorText(err)); } finally { setBusy(false); }
   }
   return (
@@ -106,10 +105,6 @@ function CreateDialog({ lookups, onClose, onDone }: { lookups: Lookups; onClose:
         <label>Mật khẩu tạm<input type="text" required minLength={8} autoComplete="off" value={form.password} onChange={(e) => set('password')(e.target.value)} /><span className="hint">Người dùng phải đổi ở lần đăng nhập đầu.</span></label>
         {role === 'STUDENT' && <>
           <label>Mã sinh viên<input maxLength={50} value={form.studentCode} onChange={(e) => set('studentCode')(e.target.value)} /></label>
-          <label>Lớp hành chính<select value={form.administrativeClassId} onChange={(e) => set('administrativeClassId')(e.target.value)}>
-            <option value="">Chưa gán</option>
-            {lookups.administrativeClasses.map((c) => <option key={c.id} value={c.id}>{c.code} — {c.name}</option>)}
-          </select></label>
         </>}
         {error && <p className="alert error" role="alert">{error}</p>}
         <div className="row end"><button type="button" className="btn ghost" onClick={onClose}>Hủy</button><button className="btn primary" disabled={busy}>{busy ? 'Đang tạo…' : `Tạo ${ROLE_LABEL[role]}`}</button></div>

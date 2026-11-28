@@ -30,7 +30,7 @@ type Student = {
   email: string;
   displayName: string;
   enrollmentStatus: 'ENROLLED' | 'WITHDRAWN' | 'COMPLETED';
-  studentProfile?: { studentCode?: string; administrativeClass?: { name: string } };
+  studentProfile?: { studentCode?: string };
 };
 type Filters = { search: string; subjectId: string; semesterId: string; lecturerId: string };
 const listPath = (query: URLSearchParams) =>
@@ -691,7 +691,6 @@ export function AdminCourseSectionDetail() {
                           <th>Mã SV</th>
                           <th>Họ tên</th>
                           <th>Email</th>
-                          <th>Lớp hành chính</th>
                           <th>Trạng thái</th>
                         </tr>
                       </thead>
@@ -701,7 +700,6 @@ export function AdminCourseSectionDetail() {
                             <td>{student.studentProfile?.studentCode ?? '—'}</td>
                             <td>{student.displayName}</td>
                             <td>{student.email}</td>
-                            <td>{student.studentProfile?.administrativeClass?.name ?? '—'}</td>
                             <td>
                               <select
                                 aria-label={`Trạng thái ${student.displayName}`}

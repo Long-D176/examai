@@ -33,7 +33,6 @@ import {
   Surface,
   formatDate,
   roleLabels,
-  type AdministrativeClass,
   type Classroom,
   type ErrorProp,
   type Pagination,
@@ -280,7 +279,6 @@ export function AdminUsers({ currentUser, setError }: { currentUser: User } & Er
   const [users, setUsers] = useState<User[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [classes, setClasses] = useState<Classroom[]>([]);
-  const [administrativeClasses, setAdministrativeClasses] = useState<AdministrativeClass[]>([]);
   const [pagination, setPagination] = useState<Pagination>({ page: 1, pageSize: 10, total: 0, totalPages: 1 });
   const { filters, update: setFilters, active, clear, query: urlQuery, page, setPage, setQuery } = useUrlFilters({ search: '', role: '', status: '', classId: '' });
   const pageSize = [10, 25, 50].includes(Number(urlQuery.get('pageSize'))) ? Number(urlQuery.get('pageSize')) : 10;
@@ -304,12 +302,10 @@ export function AdminUsers({ currentUser, setError }: { currentUser: User } & Er
     return Promise.all([
       api<{ items: Classroom[] }>('/classes'),
       api<{ items: Subject[] }>('/subjects'),
-      api<{ items: AdministrativeClass[] }>('/admin/administrative-classes'),
     ])
-      .then(([c, s, a]) => {
+      .then(([c, s]) => {
         setClasses(c.items);
         setSubjects(s.items);
-        setAdministrativeClasses(a.items);
       })
       .catch((error) => setCatalogError(error.message));
   }, []);
@@ -566,16 +562,6 @@ export function AdminUsers({ currentUser, setError }: { currentUser: User } & Er
                 <Field label="Mã sinh viên (không bắt buộc)">
                   <input name="studentCode" minLength={2} placeholder="SV26AI001" />
                 </Field>
-                <Field label="Lớp hành chính (không bắt buộc)">
-                  <select name="administrativeClassId" defaultValue="">
-                    <option value="">Chưa gán</option>
-                    {administrativeClasses.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.code} · {item.name}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
                 <p className="admin-form-note">Xếp sinh viên vào lớp học phần tại trang Lớp học phần.</p>
               </>
             )}
@@ -592,27 +578,13 @@ export function AdminUsers({ currentUser, setError }: { currentUser: User } & Er
               const form = new FormData(event.currentTarget);
               void save(`/admin/students/${modalUser.id}/profile`, {
                 method: 'PUT',
-                body: JSON.stringify({ studentCode: form.get('studentCode'), administrativeClassId: form.get('administrativeClassId') || null }),
+                body: JSON.stringify({ studentCode: form.get('studentCode') }),
               });
             }}
           >
             <Field label="Mã sinh viên chính thức">
               <input name="studentCode" defaultValue={modalUser.studentProfile?.studentCode ?? ''} minLength={2} required />
             </Field>
-            <Field label="Lớp hành chính">
-              <select
-                name="administrativeClassId"
-                defaultValue={modalUser.studentProfile?.administrativeClassId ?? modalUser.studentProfile?.administrativeClass?.id ?? ''}
-              >
-                <option value="">Chưa gán</option>
-                {administrativeClasses.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.code} · {item.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <p className="admin-form-note">Thay đổi lớp hành chính không ảnh hưởng danh sách dự thi và điểm đã có.</p>
             <DialogActions onCancel={() => setModal(null)} submit="Lưu hồ sơ" disabled={busy} />
           </form>
         </Dialog>

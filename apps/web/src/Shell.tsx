@@ -32,7 +32,6 @@ export const AdminSemesters = lazy(() => import('./AdminCatalogPages').then((m) 
 
 export const AdminSubjects = lazy(() => import('./AdminCatalogPages').then((m) => ({ default: m.AdminSubjects })));
 
-export const AdminAdministrativeClasses = lazy(() => import('./AdminCatalogPages').then((m) => ({ default: m.AdminAdministrativeClasses })));
 
 export const AdminAuditLogs = lazy(() => import('./AdminPages').then((m) => ({ default: m.AdminAuditLogs })));
 
@@ -64,7 +63,6 @@ export const adminTrainingNav = [
   ['/admin/semesters', 'Học kỳ'],
   ['/admin/subjects', 'Môn học'],
   ['/admin/course-sections', 'Lớp học phần'],
-  ['/admin/administrative-classes', 'Lớp hành chính'],
 ] as const;
 
 export const adminWorkspaceNav = [
@@ -249,7 +247,6 @@ export function Shell({ user, onLogout, onPasswordChanged }: { user: User; onLog
                 <Route path="/admin/academics" element={<Navigate to="/admin/semesters" replace />} />
                 <Route path="/admin/semesters" element={<AdminSemesters setError={setError} />} />
                 <Route path="/admin/subjects" element={<AdminSubjects setError={setError} />} />
-                <Route path="/admin/administrative-classes" element={<AdminAdministrativeClasses setError={setError} />} />
                 <Route path="/admin/course-sections" element={<AdminCourseSectionsPage />} />
                 <Route path="/admin/course-sections/:id" element={<AdminCourseSectionDetail />} />
                 <Route path="/admin/exams" element={<Exams user={user} setError={setError} />} />

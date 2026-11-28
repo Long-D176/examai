@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { adminStory } from './admin-story';
 import { authenticate, login, password, prefix } from './helpers';
 
-test('D01 admin tạo GV và bốn SV thuộc hai lớp, sửa hồ sơ và khóa mở tài khoản', async ({ page, request }) => {
+test('D01 admin tạo GV và bốn SV, sửa hồ sơ và khóa mở tài khoản', async ({ page, request }) => {
   const s = await adminStory(request, 'D01');
   await login(page, 'admin@examai.local');
   await page.goto('/admin/users');
@@ -23,11 +23,9 @@ test('D01 admin tạo GV và bốn SV thuộc hai lớp, sửa hồ sơ và khó
       expect(await result.json()).toMatchObject({ status, displayName: `${user.displayName} sửa` });
     }
   }
-  const profile = await request.put(`${prefix}/admin/students/${s.students[0].id}/profile`, { headers: s.headers, data: { studentCode: `${s.stamp}-UPDATED`, administrativeClassId: s.groups[1].id } });
+  const profile = await request.put(`${prefix}/admin/students/${s.students[0].id}/profile`, { headers: s.headers, data: { studentCode: `${s.stamp}-UPDATED` } });
   expect(profile.status()).toBe(200);
-  const members = await (await request.get(`${prefix}/admin/administrative-classes/${s.groups[1].id}/students`)).json();
-  expect(members.items).toHaveLength(3);
-  expect(members.items.find((u: { id: string }) => u.id === s.students[0].id).studentCode).toBe(`${s.stamp}-UPDATED`);
+  expect((await profile.json()).studentCode).toBe(`${s.stamp}-UPDATED`.toUpperCase());
   await page.getByLabel('Tìm theo họ tên hoặc email').fill(`${s.stamp}-ui`);
   await page.getByLabel('Tìm theo họ tên hoặc email').press('Enter');
   await expect(page.locator('.account-list')).toContainText('Giảng viên tạo bằng giao diện');
@@ -51,16 +49,16 @@ test('D02 môn và chủ đề tạo sửa xóa có kiểm tra dữ liệu phụ
   expect((await (await request.get(`${prefix}/subjects`)).json()).items.some((x: { id: string }) => x.id === s.subject.id)).toBe(false);
 });
 
-test('D03 lớp hành chính sửa tên và danh sách phân trang chỉ chứa sinh viên thuộc lớp', async ({ page, request }) => {
+test('D03 lớp hành chính đã gỡ: API, menu và tệp mẫu không còn, trường cũ bị từ chối', async ({ page, request }) => {
   const s = await adminStory(request, 'D03');
-  expect((await request.patch(`${prefix}/admin/administrative-classes/${s.groups[0].id}`, { headers: s.headers, data: { code: s.groups[0].code, name: 'Lớp hành chính đã sửa QA' } })).status()).toBe(200);
-  const first = await (await request.get(`${prefix}/admin/administrative-classes/${s.groups[0].id}/students?pageSize=1&page=1`)).json();
-  const second = await (await request.get(`${prefix}/admin/administrative-classes/${s.groups[0].id}/students?pageSize=1&page=2`)).json();
-  expect(first.pagination.total).toBe(2);
-  expect([first.items[0].id, second.items[0].id].sort()).toEqual([s.students[0].id, s.students[2].id].sort());
+  expect((await request.get(`${prefix}/admin/administrative-classes`)).status()).toBe(404);
+  expect((await request.put(`${prefix}/admin/students/${s.students[0].id}/profile`, { headers: s.headers, data: { studentCode: `${s.stamp}-X`, administrativeClassId: s.students[0].id } })).status()).toBe(400);
+  const template = await request.get(`${prefix}/admin/students/import/template?format=csv`);
+  expect(template.status()).toBe(200);
+  expect(await template.text()).not.toContain('Lớp HC');
   await login(page, 'admin@examai.local');
-  await page.goto('/admin/administrative-classes');
-  await expect(page.getByRole('button').filter({ hasText: s.groups[0].code })).toContainText('Lớp hành chính đã sửa QA');
+  await page.goto('/admin/users');
+  await expect(page.getByRole('link', { name: 'Lớp hành chính' })).toHaveCount(0);
 });
 
 test('D05 phân công môn lớp học phần và đăng ký bốn SV, trùng môn yêu cầu xác nhận', async ({ page, request }) => {
@@ -111,31 +109,33 @@ test('D06 tìm kiếm lọc phân trang server và giữ bộ lọc URL sau tả
   await authenticate(request);
 });
 
-test('D07 hộp xóa yêu cầu mã và lý do, chặn lớp còn sinh viên và xóa được lớp rỗng', async ({ page, request }) => {
+test('D07 hộp xóa yêu cầu mã và lý do, chặn môn còn dữ liệu và xóa được môn rỗng', async ({ page, request }) => {
   const s = await adminStory(request, 'D07');
+  await s.post(`subjects/${s.subject.id}/topics`, { name: 'Chủ đề giữ môn' });
   await login(page, 'admin@examai.local');
-  await page.goto('/admin/administrative-classes');
-  await page.getByRole('button', { name: 'Xóa lớp hành chính', exact: true }).click();
+  await page.goto('/admin/subjects');
+  await page.getByRole('button', { name: 'Xóa môn học', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Chọn lớp hành chính').selectOption(s.groups[0].id);
+  await dialog.getByLabel('Chọn môn học').selectOption(s.subject.id);
   await expect(dialog.getByRole('button', { name: 'Xác nhận xóa' })).toBeDisabled();
-  await dialog.getByLabel('Nhập mã để xác nhận:', { exact: false }).fill(s.groups[0].code);
-  await dialog.getByLabel('Lý do xóa').fill('Kiểm thử ràng buộc lớp có sinh viên');
+  await dialog.getByLabel('Nhập mã để xác nhận:', { exact: false }).fill(s.subject.code.toUpperCase());
+  await dialog.getByLabel('Lý do xóa').fill('Kiểm thử ràng buộc môn có chủ đề');
   await dialog.getByRole('button', { name: 'Xác nhận xóa' }).click();
-  await expect(dialog.getByRole('alert')).toContainText('hồ sơ sinh viên');
+  await expect(dialog.getByRole('alert')).toContainText('chủ đề');
   await expect(dialog.getByRole('alert')).toContainText('Dữ liệu liên quan được giữ nguyên');
   await dialog.getByRole('button', { name: 'Hủy', exact: true }).click();
-  const empty = await s.post('admin/administrative-classes', { code: `${s.stamp}-EMPTY`, name: 'Lớp rỗng để xóa' });
-  expect((await request.delete(`${prefix}/admin/administrative-classes/${empty.id}`, { headers: s.headers, data: { confirmation: 'sai', reason: 'Kiểm thử xác nhận' } })).status()).toBe(400);
+  const empty = await s.post('subjects', { code: `${s.stamp}-EMPTY`, name: 'Môn rỗng để xóa' });
+  expect((await request.delete(`${prefix}/subjects/${empty.id}`, { headers: s.headers, data: { confirmation: 'sai', reason: 'Kiểm thử xác nhận' } })).status()).toBe(400);
   await page.reload();
-  await page.getByRole('button', { name: 'Xóa lớp hành chính', exact: true }).click();
-  await dialog.getByLabel('Chọn lớp hành chính').selectOption(empty.id);
+  await page.getByRole('button', { name: 'Xóa môn học', exact: true }).click();
+  await dialog.getByLabel('Chọn môn học').selectOption(empty.id);
   await dialog.getByLabel('Nhập mã để xác nhận:', { exact: false }).fill(empty.code);
-  await dialog.getByLabel('Lý do xóa').fill('Xóa lớp thử rỗng');
+  await dialog.getByLabel('Lý do xóa').fill('Xóa môn thử rỗng');
   await dialog.getByRole('button', { name: 'Xác nhận xóa' }).click();
   await expect(dialog).toHaveCount(0);
-  expect((await request.get(`${prefix}/admin/administrative-classes/${empty.id}/students`)).status()).toBe(404);
-  expect((await (await request.get(`${prefix}/admin/administrative-classes/${s.groups[0].id}/students`)).json()).pagination.total).toBe(2);
+  const subjects = (await (await request.get(`${prefix}/subjects`)).json()).items as { id: string }[];
+  expect(subjects.some((x) => x.id === empty.id)).toBe(false);
+  expect(subjects.some((x) => x.id === s.subject.id)).toBe(true);
 });
 
 test('D08 audit ghi thao tác đào tạo, lọc ngày và xem chi tiết bằng bàn phím', async ({ page, request }) => {
@@ -145,11 +145,10 @@ test('D08 audit ghi thao tác đào tạo, lọc ngày và xem chi tiết bằng
     [`users/${s.lecturer.id}`, { displayName: 'Giảng viên audit đã sửa' }],
     [`subjects/${s.subject.id}`, { code: s.subject.code, name: 'Môn audit đã sửa' }],
     [`subjects/${s.subject.id}/topics/${topic.id}`, { name: 'Chủ đề audit đã sửa' }],
-    [`admin/administrative-classes/${s.groups[0].id}`, { code: s.groups[0].code, name: 'Lớp audit đã sửa' }],
     [`semesters/${s.semester.id}`, { code: s.semester.code, name: s.semester.name, academicYear: s.semester.academicYear, startsAt: s.semester.startsAt, endsAt: s.semester.endsAt }],
   ] as const;
   for (const [path, data] of changes) expect((await request.patch(`${prefix}/${path}`, { headers: s.headers, data })).status()).toBe(200);
-  expect((await request.put(`${prefix}/admin/students/${s.students[0].id}/profile`, { headers: s.headers, data: { studentCode: `${s.stamp}-EDIT`, administrativeClassId: s.groups[1].id } })).status()).toBe(200);
+  expect((await request.put(`${prefix}/admin/students/${s.students[0].id}/profile`, { headers: s.headers, data: { studentCode: `${s.stamp}-EDIT` } })).status()).toBe(200);
   expect((await request.put(`${prefix}/users/${s.lecturer.id}/subjects`, { headers: s.headers, data: { subjectIds: [s.subject.id] } })).status()).toBe(200);
   const section = await s.post('course-sections', { code: `${s.stamp}-SEC`, name: 'Lớp audit', subjectId: s.subject.id, semesterId: s.semester.id, lecturerId: s.lecturer.id });
   expect((await request.put(`${prefix}/course-sections/${section.id}/enrollments`, { headers: s.headers, data: { studentId: s.students[0].id, status: 'ENROLLED' } })).status()).toBe(200);
@@ -159,10 +158,10 @@ test('D08 audit ghi thao tác đào tạo, lọc ngày và xem chi tiết bằng
   expect((await request.delete(`${prefix}/subjects/${s.subject.id}/topics/${topic.id}`, { headers: s.headers })).status()).toBe(200);
   const date = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
   const logs = await (await request.get(`${prefix}/audit?from=${date}&to=${date}&pageSize=200`)).json();
-  for (const [id, action] of [[s.lecturer.id, 'Tạo tài khoản'], [s.lecturer.id, 'Khóa tài khoản'], [s.lecturer.id, 'Mở khóa tài khoản'], [s.subject.id, 'Tạo môn học'], [topic.id, 'Tạo chủ đề'], [topic.id, 'Xóa chủ đề'], ...s.groups.map(g => [g.id, 'Tạo lớp hành chính']), ...s.students.map(u => [u.id, 'Tạo tài khoản'])]) {
+  for (const [id, action] of [[s.lecturer.id, 'Tạo tài khoản'], [s.lecturer.id, 'Khóa tài khoản'], [s.lecturer.id, 'Mở khóa tài khoản'], [s.subject.id, 'Tạo môn học'], [topic.id, 'Tạo chủ đề'], [topic.id, 'Xóa chủ đề'], ...s.students.map(u => [u.id, 'Tạo tài khoản'])]) {
     expect(logs.items.some((l: { entityId: string; action: string }) => l.entityId === id && l.action === action), action).toBe(true);
   }
-  for (const [id, action] of [[s.lecturer.id, 'Cập nhật tài khoản'], [s.lecturer.id, 'Phân công môn học'], [s.subject.id, 'Cập nhật môn học'], [topic.id, 'Cập nhật chủ đề'], [s.groups[0].id, 'Cập nhật lớp hành chính'], [s.students[0].id, 'Cập nhật hồ sơ sinh viên'], [s.semester.id, 'Xác nhận và cập nhật học kỳ'], [section.id, 'Tạo lớp học phần'], [`${section.id}:${s.students[0].id}`, 'Cập nhật đăng ký học'], [empty.id, 'Xóa danh mục chưa sử dụng']]) {
+  for (const [id, action] of [[s.lecturer.id, 'Cập nhật tài khoản'], [s.lecturer.id, 'Phân công môn học'], [s.subject.id, 'Cập nhật môn học'], [topic.id, 'Cập nhật chủ đề'], [s.students[0].id, 'Cập nhật hồ sơ sinh viên'], [s.semester.id, 'Xác nhận và cập nhật học kỳ'], [section.id, 'Tạo lớp học phần'], [`${section.id}:${s.students[0].id}`, 'Cập nhật đăng ký học'], [empty.id, 'Xóa danh mục chưa sử dụng']]) {
     expect(logs.items.some((l: { entityId: string; action: string }) => l.entityId === id && l.action === action), action).toBe(true);
   }
   expect(logs.items.find((l: { entityId: string; action: string }) => l.entityId === topic.id && l.action === 'Xóa chủ đề').diff).toEqual({ name: 'Chủ đề audit đã sửa' });

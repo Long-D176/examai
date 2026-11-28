@@ -39,7 +39,7 @@ const coverage = e => {
   if (/auth\//.test(p)) return 'a-auth.spec.ts: A01/A02/A04/A05/A06; A03/A07 chưa kiểm';
   if (/^\/api\/v1\/users/.test(p)) return /classes|course-sections|reset-password/.test(p) ? 'A06 CSRF; chưa đủ kịch bản riêng' : 'd-training.spec.ts: D01/D05/D06/D08; A04';
   if (/audit$/.test(p)) return 'd-training.spec.ts: D08 ngày/chi tiết/audit thao tác';
-  if (/administrative-classes|admin\/students/.test(p)) return 'd-training.spec.ts: D01/D03/D07/D08';
+  if (/admin\/students/.test(p)) return 'd-training.spec.ts: D01/D03/D07/D08';
   if (/semesters/.test(p)) return 'd-admin.spec.ts D04; d-training.spec.ts D08 PATCH';
   if (/subjects/.test(p) && !/question-bank/.test(p)) return 'd-training.spec.ts: D02/D05/D08; chưa mọi quyền';
   if (/course-sections/.test(p) && !/my\//.test(p)) return 'd-training.spec.ts: D05; e-exams.spec.ts E05';

@@ -7,7 +7,6 @@ const pages = [
   ['users', '/admin/users', 'Quản lý tài khoản'],
   ['semesters', '/admin/semesters', 'Học kỳ'],
   ['subjects', '/admin/subjects', 'Môn học'],
-  ['administrative-classes', '/admin/administrative-classes', 'Lớp hành chính'],
   ['exams', '/admin/exams', 'Quản lý tất cả kỳ thi'],
   ['exams-live', '/admin/exams?view=live', 'Quản lý tất cả kỳ thi'],
   ['audit', '/admin/audit-logs', 'Nhật ký hệ thống'],

@@ -111,7 +111,6 @@ test('admin: restructured catalog, account profile, exam paging and audit filter
   const prisma = new PrismaClient();
   const stamp = Date.now().toString();
   let subjectId = '';
-  let groupId = '';
   let studentId = '';
   let topicId = '';
   try {
@@ -126,19 +125,14 @@ test('admin: restructured catalog, account profile, exam paging and audit filter
     expect(await prisma.subjectTopic.count({ where: { subjectId } })).toBe(0);
     expect((await request.delete(`/api/v1/subjects/${subjectId}/topics/${topic.id}`, { headers })).status()).toBe(404);
 
-    // Tạo sinh viên kèm hồ sơ; danh sách sinh viên theo lớp hành chính.
-    groupId = (await (await request.post('/api/v1/admin/administrative-classes', { headers, data: { code: `RSG-${stamp}`, name: 'Lớp kiểm thử' } })).json()).id;
-    const renamedGroup = await request.patch(`/api/v1/admin/administrative-classes/${groupId}`, { headers, data: { code: `RSG-${stamp}`, name: 'Lớp kiểm thử đã sửa' } });
-    expect(renamedGroup.ok()).toBeTruthy();
+    // Tạo sinh viên kèm hồ sơ (chỉ mã SV; lớp hành chính đã gỡ).
+    expect((await request.get('/api/v1/admin/administrative-classes')).status()).toBe(404);
     const lecturerWithCode = await request.post('/api/v1/users', { headers, data: { email: `rs-lecturer-${stamp}@examai.test`, displayName: 'Không hợp lệ', role: 'LECTURER', password: 'Fixture123!', studentCode: `X${stamp}` } });
     expect(lecturerWithCode.status()).toBe(400);
-    const created = await request.post('/api/v1/users', { headers, data: { email: `rs-student-${stamp}@examai.test`, displayName: 'SV tái cấu trúc', role: 'STUDENT', password: 'Fixture123!', studentCode: `rs${stamp}`, administrativeClassId: groupId } });
+    const created = await request.post('/api/v1/users', { headers, data: { email: `rs-student-${stamp}@examai.test`, displayName: 'SV tái cấu trúc', role: 'STUDENT', password: 'Fixture123!', studentCode: `rs${stamp}` } });
     expect(created.ok()).toBeTruthy();
     studentId = (await created.json()).id;
-    const roster = await (await request.get(`/api/v1/admin/administrative-classes/${groupId}/students?search=rs-student`)).json();
-    expect(roster.class.name).toBe('Lớp kiểm thử đã sửa');
-    expect(roster.items).toEqual([expect.objectContaining({ id: studentId, studentCode: `RS${stamp}` })]);
-    expect(JSON.stringify(roster)).not.toMatch(/passwordHash/);
+    expect(await prisma.studentProfile.findUnique({ where: { userId: studentId } })).toMatchObject({ studentCode: `RS${stamp}` });
 
     // Kỳ thi: phân trang và lọc trạng thái phía server.
     const examPage = await (await request.get('/api/v1/admin/exam-management?pageSize=2&status=DRAFT')).json();
@@ -160,10 +154,6 @@ test('admin: restructured catalog, account profile, exam paging and audit filter
       await prisma.auditLog.deleteMany({ where: { entityId: studentId } });
       await prisma.studentProfile.deleteMany({ where: { userId: studentId } });
       await prisma.user.delete({ where: { id: studentId } });
-    }
-    if (groupId) {
-      await prisma.auditLog.deleteMany({ where: { entityId: groupId } });
-      await prisma.administrativeClass.delete({ where: { id: groupId } });
     }
     if (subjectId) {
       await prisma.auditLog.deleteMany({ where: { entityId: { in: [subjectId, topicId].filter(Boolean) } } });

@@ -162,7 +162,7 @@ diagram("usecase-01-quan-tri-vien", "Use case – Quản trị viên", SYS, [
     ("Quản lý tài khoản người dùng", [AD], [("extend", "Khóa / mở khóa tài khoản"), ("extend", "Cấp quyền duyệt câu hỏi")]),
     ("Quản lý môn học & chủ đề", [AD], []),
     ("Quản lý học kỳ", [AD], []),
-    ("Quản lý lớp hành chính", [AD], [("extend", "Gán mã SV & lớp hành chính")]),
+    ("Cập nhật hồ sơ sinh viên", [AD], [("extend", "Gán mã SV")]),
     ("Quản lý lớp học phần", [AD], [("extend", "Cập nhật đăng ký học")]),
     ("Phân công giảng viên – môn học", [AD], []),
     ("Tổ chức kỳ thi tập trung", [AD], [("include", "Chốt phạm vi & danh sách thí sinh")]),

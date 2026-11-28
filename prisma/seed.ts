@@ -63,8 +63,7 @@ async function main() {
   // Danh mục học kỳ cố định; giữ nguyên ngày Admin đã sửa khi chạy seed lại.
   await prisma.semester.createMany({ data: fixedSemesters(), skipDuplicates: true });
   const semester = await prisma.semester.findUniqueOrThrow({ where: { code: 'HK1-2026-2027' } });
-  const administrativeClass = await prisma.administrativeClass.upsert({ where: { code: 'CNTT-K18' }, update: {}, create: { code: 'CNTT-K18', name: 'Công nghệ thông tin K18' } });
-  await prisma.studentProfile.upsert({ where: { userId: student.id }, update: { administrativeClassId: administrativeClass.id }, create: { userId: student.id, studentCode: 'DEMO-0001', administrativeClassId: administrativeClass.id } });
+  await prisma.studentProfile.upsert({ where: { userId: student.id }, update: {}, create: { userId: student.id, studentCode: 'DEMO-0001' } });
   const demoClass = await prisma.courseSection.upsert({
     where: { code: 'DEMO-CS-01' },
     update: { lecturerId: lecturer.id, semesterId: semester.id },

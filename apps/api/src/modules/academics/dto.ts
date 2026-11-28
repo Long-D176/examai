@@ -61,14 +61,8 @@ export class CreateSemesterDto {
   @IsDateString() endsAt!: string;
 }
 
-export class CreateAdministrativeClassDto {
-  @IsString() @MinLength(2) @MaxLength(50) code!: string;
-  @IsString() @MinLength(2) @MaxLength(200) name!: string;
-}
-
 export class SetStudentProfileDto {
   @IsString() @MinLength(2) studentCode!: string;
-  @IsOptional() @IsUUID() administrativeClassId?: string | null;
 }
 
 export class SetEnrollmentDto {

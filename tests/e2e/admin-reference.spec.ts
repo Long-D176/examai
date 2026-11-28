@@ -17,7 +17,6 @@ test('admin navigation and dashboard follow the ExamAI reference structure', asy
   for (const [label, heading] of [
     ['Học kỳ', 'Học kỳ'],
     ['Môn học', 'Môn học'],
-    ['Lớp hành chính', 'Lớp hành chính'],
     ['Lớp học phần', 'Lớp học phần'],
   ]) {
     await page.getByRole('link', { name: label, exact: true }).click();

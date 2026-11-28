@@ -30,7 +30,6 @@ class ImportRowDto {
   @IsString() @MaxLength(60) studentCode!: string;
   @IsString() @MaxLength(200) displayName!: string;
   @IsString() @MaxLength(260) email!: string;
-  @IsString() @MaxLength(60) classCode!: string;
   /** Bắt buộc: dòng chưa có vai trò không được gửi lên để nhập. */
   @IsIn(['STUDENT', 'LECTURER']) role!: ImportRole;
 }

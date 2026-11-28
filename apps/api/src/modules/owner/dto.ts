@@ -20,7 +20,6 @@ export class OwnerResetPasswordDto {
 export class OwnerRoleChangePreviewDto {
   @IsIn(['TECHNICIAN', 'LECTURER', 'STUDENT']) targetRole!: 'TECHNICIAN' | 'LECTURER' | 'STUDENT';
   @IsOptional() @IsString() @MinLength(2) @MaxLength(50) studentCode?: string;
-  @IsOptional() @IsUUID() administrativeClassId?: string;
   @IsOptional() @IsArray() @ArrayMaxSize(100) @IsUUID('all', { each: true }) subjectIds?: string[];
 }
 export class OwnerRoleChangeDto extends OwnerRoleChangePreviewDto {

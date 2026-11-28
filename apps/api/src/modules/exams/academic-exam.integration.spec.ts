@@ -23,8 +23,7 @@ describe('academic exam roster', () => {
       prisma.user.create({ data: { email: `chi-${suffix}@test.local`, displayName: 'Chi', passwordHash: 'test', role: 'STUDENT' } }),
       prisma.user.create({ data: { email: `dung-${suffix}@test.local`, displayName: 'Dũng', passwordHash: 'test', role: 'STUDENT' } }),
     ]);
-    const administrativeClass = await prisma.administrativeClass.create({ data: { code: `CNTT-K18-${suffix}`, name: 'CNTT K18' } });
-    await prisma.studentProfile.createMany({ data: [an, binh, chi, dung].map((student, index) => ({ userId: student.id, studentCode: `SV-${suffix}-${index}`, administrativeClassId: administrativeClass.id })) });
+    await prisma.studentProfile.createMany({ data: [an, binh, chi, dung].map((student, index) => ({ userId: student.id, studentCode: `SV-${suffix}-${index}` })) });
     const [current, other] = await Promise.all([
       prisma.semester.create({ data: { code: `CURRENT-${suffix}`, name: 'Học kỳ hiện tại', academicYear: '2026-2027', startsAt: new Date('2026-08-01'), endsAt: new Date('2026-12-31') } }),
       prisma.semester.create({ data: { code: `OTHER-${suffix}`, name: 'Học kỳ khác', academicYear: '2025-2026', startsAt: new Date('2025-08-01'), endsAt: new Date('2025-12-31') } }),
@@ -239,7 +238,7 @@ describe('academic exam roster', () => {
     await service.publish(exam.id, { id: ids.lan, email: 'lan@test', displayName: 'Lan', role: 'LECTURER', canReviewQuestions: false });
     await prisma.exam.update({ where: { id: exam.id }, data: { opensAt: new Date(Date.now() - 1000), closesAt: new Date(Date.now() + 3600000) } });
     await prisma.enrollment.updateMany({ where: { studentId: ids.an }, data: { status: 'WITHDRAWN' } });
-    await prisma.studentProfile.update({ where: { userId: ids.an }, data: { administrativeClassId: null } });
+    await prisma.studentProfile.update({ where: { userId: ids.an }, data: { studentCode: `SV-${suffix}-0-NEW` } });
     const attempts = new AttemptsService(prisma as PrismaService);
     const first = await attempts.start(exam.id, ids.an);
     const resumed = await attempts.start(exam.id, ids.an);

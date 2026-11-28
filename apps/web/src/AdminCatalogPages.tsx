@@ -1,11 +1,10 @@
-import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, ChevronRight, Pencil, Plus, School, Search, Trash2, UserRoundCog, Users } from 'lucide-react';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { BookOpen, ChevronRight, Pencil, Plus, Search, Trash2, UserRoundCog, Users } from 'lucide-react';
 import { NavLink, useSearchParams } from 'react-router-dom';
 import { api } from './api';
 import { AcademicDelete } from './AcademicDelete';
 import { SubjectQuestionBank } from './SubjectQuestionBank';
 import { formatDay } from './format';
-import { useLatest } from './hooks';
 import {
   AdminLoading,
   Dialog,
@@ -16,10 +15,8 @@ import {
   PageHeading,
   Surface,
   loadLecturers,
-  type AdministrativeClass,
   type Classroom,
   type ErrorProp,
-  type Pagination,
   type Semester,
   type Subject,
   type User,
@@ -443,204 +440,5 @@ export function AdminSubjects({ setError }: ErrorProp) {
         </Dialog>
       )}
     </div>
-  );
-}
-
-/* ───────────── Lớp hành chính ───────────── */
-
-type ClassStudent = { id: string; displayName: string; email: string; status: string; studentCode: string | null };
-
-export function AdminAdministrativeClasses({ setError }: ErrorProp) {
-  const [items, setItems] = useState<AdministrativeClass[]>([]);
-  const [selectedId, setSelectedId] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-  const [modal, setModal] = useState<'create' | AdministrativeClass | null>(null);
-  const [search, setSearch] = useState('');
-  const load = useCallback(async () => {
-    setLoadError('');
-    try {
-      const result = await api<{ items: AdministrativeClass[] }>('/admin/administrative-classes');
-      setItems(result.items);
-      setSelectedId((current) => (result.items.some((item) => item.id === current) ? current : result.items[0]?.id ?? ''));
-    } catch (error) {
-      setLoadError((error as Error).message);
-      setError((error as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  }, [setError]);
-  useEffect(() => {
-    void load();
-  }, [load]);
-  const { busy, formError, setFormError, submit } = useCatalogForm(load);
-  if (loading) return <AdminLoading />;
-  if (loadError) return <LoadError message={loadError} retry={() => void load()} />;
-  const normalized = search.trim().toLocaleLowerCase('vi');
-  const filtered = items.filter((item) => `${item.code} ${item.name}`.toLocaleLowerCase('vi').includes(normalized));
-  const selected = filtered.find((item) => item.id === selectedId) ?? filtered[0];
-  const editing = modal && modal !== 'create' ? modal : null;
-  return (
-    <div className="admin-academics-page view-administrative-classes">
-      <PageHeading title="Lớp hành chính" description="Danh mục lớp hành chính và danh sách sinh viên thuộc lớp. Gán sinh viên vào lớp tại trang Tài khoản." />
-      <div className="academics-layout">
-        <Surface
-          title="Lớp hành chính"
-          className="subject-master"
-          action={
-            <div className="button-group">
-              <button className="button secondary small" onClick={() => { setFormError(''); setModal('create'); }}>
-                <Plus size={16} /> Tạo lớp hành chính
-              </button>
-              <AcademicDelete label="lớp hành chính" path="/admin/administrative-classes" items={items} preferredId={selected?.id} onDeleted={() => void load()} />
-            </div>
-          }
-        >
-          <label className="admin-search">
-            <Search size={16} />
-            <input aria-label="Tìm lớp hành chính" placeholder="Tìm theo mã hoặc tên lớp" value={search} onChange={(event) => setSearch(event.target.value)} />
-          </label>
-          <div className="subject-list">
-            {!filtered.length && <p className="admin-form-note">{items.length ? 'Không tìm thấy lớp phù hợp.' : 'Chưa có lớp hành chính.'}</p>}
-            {filtered.map((item) => (
-              <button key={item.id} className={selected?.id === item.id ? 'active' : ''} onClick={() => setSelectedId(item.id)}>
-                <span className="subject-code">{item.code}</span>
-                <span>
-                  <strong>{item.name}</strong>
-                  <small>{item._count.students} sinh viên</small>
-                </span>
-                <ChevronRight size={16} />
-              </button>
-            ))}
-          </div>
-        </Surface>
-        <Surface className="subject-detail">
-          {selected ? (
-            <>
-              <div className="subject-detail-head">
-                <div>
-                  <span className="subject-code">{selected.code}</span>
-                  <h3>{selected.name}</h3>
-                  <p>{selected._count.students} sinh viên</p>
-                </div>
-                <button className="button secondary small" onClick={() => { setFormError(''); setModal(selected); }}>
-                  <Pencil size={16} /> Chỉnh sửa
-                </button>
-              </div>
-              <AdministrativeClassStudents key={selected.id} classId={selected.id} />
-            </>
-          ) : (
-            <Empty icon={School} title="Chưa chọn lớp hành chính" description="Tạo hoặc chọn một lớp trong danh sách bên cạnh." />
-          )}
-        </Surface>
-      </div>
-      {modal && (
-        <Dialog title={editing ? `Chỉnh sửa ${editing.code}` : 'Tạo lớp hành chính'} onClose={() => setModal(null)}>
-          <form
-            className="admin-form"
-            key={editing?.id ?? 'create'}
-            onSubmit={(event) => {
-              event.preventDefault();
-              const body = formData(event);
-              void submit(editing ? `/admin/administrative-classes/${editing.id}` : '/admin/administrative-classes', editing ? 'PATCH' : 'POST', body).then((ok) => ok && setModal(null));
-            }}
-          >
-            <Field label="Mã lớp"><input name="code" defaultValue={editing?.code} placeholder="CNTT-K18" minLength={2} required /></Field>
-            <Field label="Tên lớp hành chính"><input name="name" defaultValue={editing?.name} placeholder="Công nghệ thông tin K18" minLength={2} required /></Field>
-            <FormError message={formError} />
-            <DialogActions onCancel={() => setModal(null)} submit={busy ? 'Đang lưu…' : editing ? 'Lưu thay đổi' : 'Tạo lớp hành chính'} disabled={busy} />
-          </form>
-        </Dialog>
-      )}
-    </div>
-  );
-}
-
-function AdministrativeClassStudents({ classId }: { classId: string }) {
-  const [students, setStudents] = useState<ClassStudent[]>([]);
-  const [pagination, setPagination] = useState<Pagination>({ page: 1, pageSize: 20, total: 0, totalPages: 1 });
-  const [page, setPage] = useState(1);
-  const [draft, setDraft] = useState('');
-  const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const request = useRef(0);
-  const load = async () => {
-    const current = ++request.current;
-    setLoading(true);
-    setError('');
-    try {
-      const query = new URLSearchParams({ page: String(page), pageSize: '20', ...(search ? { search } : {}) });
-      const result = await api<{ items: ClassStudent[]; pagination: Pagination }>(`/admin/administrative-classes/${classId}/students?${query}`);
-      if (current !== request.current) return;
-      setStudents(result.items);
-      setPagination(result.pagination);
-    } catch (cause) {
-      if (current === request.current) setError((cause as Error).message);
-    } finally {
-      if (current === request.current) setLoading(false);
-    }
-  };
-  const loadRef = useLatest(load);
-  useEffect(() => {
-    void loadRef.current();
-  }, [page, search, loadRef]);
-  return (
-    <section aria-label="Sinh viên của lớp hành chính" className="administrative-class-students">
-      <form
-        className="section-filters"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setPage(1);
-          setSearch(draft.trim());
-        }}
-      >
-        <label className="admin-search">
-          <Search size={16} />
-          <input aria-label="Tìm sinh viên trong lớp" placeholder="Tên, email hoặc mã SV" value={draft} onChange={(event) => setDraft(event.target.value)} />
-        </label>
-        <button className="button secondary small">Tìm</button>
-      </form>
-      {error && <p role="alert">{error}</p>}
-      {loading && !students.length ? (
-        <p role="status">Đang tải sinh viên…</p>
-      ) : students.length ? (
-        <div className="admin-table-wrap" aria-busy={loading}>
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Mã sinh viên</th>
-                <th>Họ tên</th>
-                <th>Email</th>
-                <th>Trạng thái</th>
-              </tr>
-            </thead>
-            <tbody>
-              {students.map((student) => (
-                <tr key={student.id}>
-                  <td>{student.studentCode ?? '—'}</td>
-                  <td>
-                    <NavLink to={`/admin/users?${new URLSearchParams({ role: 'STUDENT', search: student.email })}`}>{student.displayName}</NavLink>
-                  </td>
-                  <td>{student.email}</td>
-                  <td>
-                    <span className={`admin-status ${student.status === 'LOCKED' ? 'danger' : 'success'}`}>{student.status === 'LOCKED' ? 'Đã khóa' : 'Hoạt động'}</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <Empty icon={Users} title={search ? 'Không tìm thấy sinh viên' : 'Lớp chưa có sinh viên'} description="Gán lớp hành chính cho sinh viên tại Tài khoản → Sửa hồ sơ sinh viên." />
-      )}
-      {pagination.totalPages > 1 && (
-        <div className="section-pagination">
-          <button className="button secondary small" disabled={page <= 1} onClick={() => setPage(page - 1)}>Trước</button>
-          <span>Trang {pagination.page}/{pagination.totalPages} · {pagination.total} sinh viên</span>
-          <button className="button secondary small" disabled={page >= pagination.totalPages} onClick={() => setPage(page + 1)}>Sau</button>
-        </div>
-      )}
-    </section>
   );
 }

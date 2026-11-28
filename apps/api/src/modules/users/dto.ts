@@ -21,7 +21,6 @@ export class CreateUserDto {
   @IsEnum(Role) role!: Role;
   /** Chỉ áp dụng cho STUDENT: tạo hồ sơ sinh viên cùng lúc với tài khoản. */
   @IsOptional() @IsString() @MinLength(2) @MaxLength(50) studentCode?: string;
-  @IsOptional() @IsUUID() administrativeClassId?: string;
 }
 
 export class TechnicianCreateUserDto extends CreateUserDto {

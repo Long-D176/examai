@@ -69,7 +69,7 @@ test('O02 backup/restore DB _test khớp số dòng và quan hệ bài thi/đi�
 // Ã là chữ Việt hợp lệ trong MÃ, ĐÃ; chỉ bắt cặp byte UTF-8 giải mã sai.
 const MOJIBAKE = /Ã[\u0080-\u00bfŒœŠšŸŽžƒˆ˜–—‘’‚“”„†‡•…‰‹›€™]|Æ°|á»|áº|Ä‘|â€|�/;
 const SCREENS: Record<string, string[]> = {
-  'admin@examai.local': ['/admin/dashboard', '/admin/users', '/admin/subjects', '/admin/semesters', '/admin/administrative-classes', '/admin/course-sections', '/admin/exams', '/admin/reports', '/admin/audit-logs'],
+  'admin@examai.local': ['/admin/dashboard', '/admin/users', '/admin/subjects', '/admin/semesters', '/admin/course-sections', '/admin/exams', '/admin/reports', '/admin/audit-logs'],
   'lecturer@examai.local': ['/lecturer/dashboard', '/lecturer/questions', '/lecturer/exams', '/lecturer/ai-questions', '/lecturer/reports', '/lecturer/classes', '/lecturer/profile?tab=info'],
   'student@examai.local': ['/student/exams', '/student/classes', '/student/history', '/student/profile?tab=info'],
 };

@@ -2,6 +2,21 @@ import { useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { api } from '../../api';
 
+/**
+ * Đưa khối cảnh báo ra khỏi phía sau thanh nút sinh câu (thanh dính đáy cột). Không dùng riêng scrollIntoView: khi khối
+ * còn nằm trong cột nhưng bị thanh đè, một số bản Chromium coi là đã thấy và không cuộn (CI 2026-11-29).
+ */
+function reveal(element: HTMLElement) {
+  const panel = element.closest<HTMLElement>('.panel');
+  const bar = panel?.querySelector<HTMLElement>('.ai-submit-bar');
+  // Màn hẹp: cột không cuộn riêng, cuộn cả trang.
+  if (!panel || !bar || getComputedStyle(panel).overflowY !== 'auto') return element.scrollIntoView({ block: 'nearest' });
+  const box = element.getBoundingClientRect();
+  const covered = box.bottom + 8 - bar.getBoundingClientRect().top;
+  // Không cuộn quá mức làm mất dòng tiêu đề của cảnh báo.
+  if (covered > 0) panel.scrollTop += Math.min(covered, box.top - panel.getBoundingClientRect().top - 8);
+}
+
 type Result = { status: 'MATCH' | 'MISMATCH' | 'UNKNOWN'; suggested: { id: string; name: string } | null; reason: string; isMock: boolean };
 export function SubjectCheck({ documentId, subjectId, disabled, onSwitch }: {
   documentId: string; subjectId: string; disabled: boolean; onSwitch: (id: string) => void;
@@ -33,11 +48,11 @@ export function SubjectCheck({ documentId, subjectId, disabled, onSwitch }: {
   useEffect(() => {
     const element = warning.current;
     if (!show || !element) return;
-    const reveal = () => element.scrollIntoView({ block: 'nearest' });
-    reveal();
+    const update = () => reveal(element);
+    update();
     // Ngay sau đó cột còn đổi chiều cao (useFitPanel, phông chữ, dải thông báo) nên cuộn lại trong giây đầu;
     // sau đó để yên cho người dùng tự cuộn.
-    const observer = new ResizeObserver(reveal);
+    const observer = new ResizeObserver(update);
     for (const target of [element, element.closest('form'), element.closest('.panel')]) if (target) observer.observe(target);
     const timer = window.setTimeout(() => observer.disconnect(), 1000);
     return () => { window.clearTimeout(timer); observer.disconnect(); };

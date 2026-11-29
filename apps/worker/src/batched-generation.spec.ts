@@ -48,11 +48,11 @@ it('requires complete unique letters and real quotes', () => {
   expect(parseBatchedDistractorCheck(JSON.stringify([rows[0], rows[0], rows[2]]), window.text, ['A', 'C', 'D'])).toBeNull();
   expect(parseBatchedDistractorCheck('[]', window.text, ['A', 'C', 'D'])).toBeNull();
 });
-it('fast mode stops after a matching self-check (2 provider calls instead of 5)', async () => {
-  const p = provider(); const result = await generateForWindow(p, window, { maxAttempts: 1, existing: [], skipDistractorCheck: true });
-  expect(result.validationErrors).toEqual([]); expect(result.modelCalls).toBe(2); expect(result.selfCheck?.agrees).toBe(true);
+it('always checks distractors after a matching self-check', async () => {
+  const p = provider(); const result = await generateForWindow(p, window, { maxAttempts: 1, existing: [] });
+  expect(result.validationErrors).toEqual([]); expect(result.modelCalls).toBe(5); expect(result.selfCheck?.agrees).toBe(true);
 });
-it('fast mode still rejects a self-check mismatch', async () => {
-  const p = provider(true); const result = await generateForWindow(p, window, { maxAttempts: 1, existing: [], skipDistractorCheck: true });
+it('still rejects a self-check mismatch without checking distractors', async () => {
+  const p = provider(true); const result = await generateForWindow(p, window, { maxAttempts: 1, existing: [] });
   expect(result.validationErrors).toEqual(['self_check_mismatch:A']);
 });

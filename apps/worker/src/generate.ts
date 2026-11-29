@@ -60,8 +60,6 @@ export type GenerateOptions = {
   temperature?: number;
   /** [thân câu, đáp án đúng] của các câu đã sinh trong cùng job, để tránh câu trùng/gần trùng */
   existing: [string, string][];
-  /** Bỏ bước kiểm từng phương án sai (chế độ nhanh). */
-  skipDistractorCheck?: boolean;
   signal?: AbortSignal;
 };
 
@@ -166,15 +164,6 @@ export async function generateForWindow(provider: ChatProvider, window: ContextW
       // Ứng viên trượt tự kiểm được ưu tiên giữ hơn ứng viên trượt cấu trúc: nó vẫn có thể sửa và dùng.
       fallback = { payload, errors: [`self_check_mismatch:${verdict.answer}`], selfCheck, mode: outcome.mode };
       continue;
-    }
-    // Chế độ nhanh (job quality=FAST): dừng sau khi tự kiểm khớp đáp án, bỏ bước kiểm từng phương án sai (3 lần gọi).
-    // Câu vẫn chờ giảng viên duyệt; giao diện ghi rõ câu chưa qua bước kiểm phương án sai.
-    if (options.skipDistractorCheck) {
-      outcome.payload = payload;
-      outcome.selfCheck = selfCheck;
-      outcome.validationErrors = [];
-      reservation = undefined;
-      return outcome;
     }
     // Kiểm từng phương án sai: model khẳng định đúng kèm câu trích có thật → câu có nhiều đáp án đúng.
     const wrong = payload.options.map((option, i) => ({ option, letter: spec.answer_letters[i], i })).filter(row => row.i !== payload.answer);

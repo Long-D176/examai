@@ -20,8 +20,13 @@ export class CreateAiJobDto {
   @IsEnum(Difficulty) difficulty!: Difficulty;
   @IsInt() @Min(1) @Max(20) count!: number;
   @IsOptional() @IsArray() @ArrayUnique() @IsUUID('4', { each: true }) documentIds?: string[];
-  /** FAST: bỏ bước kiểm từng phương án sai (đo 2026-11-19: 5,1 so với 8,7 s/câu); THOROUGH (mặc định): kiểm đủ. */
+  /** @deprecated Chấp nhận tab cũ; server bỏ qua và luôn dùng THOROUGH. */
   @IsOptional() @IsIn(['FAST', 'THOROUGH']) quality?: 'FAST' | 'THOROUGH';
+}
+
+export class SubjectCheckDto {
+  @IsUUID() documentId!: string;
+  @IsUUID() subjectId!: string;
 }
 
 export class UpdateAiCandidateDto {

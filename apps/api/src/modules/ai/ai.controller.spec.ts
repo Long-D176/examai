@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AiController } from './ai.controller';
 import { validate } from 'class-validator';
-import { UpdateAiCandidateDto } from './dto';
+import { CreateAiJobDto, SubjectCheckDto, UpdateAiCandidateDto } from './dto';
 
 describe('Sửa câu AI có định dạng', () => {
   const plain = { question: 'Đề bài', options: ['Một', 'Hai', 'Ba', 'Bốn'], answer: 0, explanation: 'Lời giải' };
@@ -62,6 +62,16 @@ const user = { id: 'u1' } as never;
 const dto = (documentIds?: string[]) => ({ subjectId: 's1', difficulty: 'EASY' as const, count: 2, documentIds });
 
 describe('AI job creation', () => {
+  it('accepts legacy FAST DTO but creates THOROUGH jobs', async () => {
+    process.env.AI_PROVIDER = 'mock';
+    const body = Object.assign(new CreateAiJobDto(), { ...dto(), subjectId: '11111111-1111-4111-8111-111111111111', quality: 'FAST' });
+    expect(await validate(body, { whitelist: true, forbidNonWhitelisted: true })).toEqual([]);
+    const { ctrl, prisma } = controller();
+    await ctrl.create(body, user);
+    expect(prisma.aiGenerationJob.create.mock.calls[0][0].data.quality).toBe('THOROUGH');
+    expect(await validate(Object.assign(new SubjectCheckDto(), { documentId: body.subjectId, subjectId: body.subjectId }))).toEqual([]);
+    expect((await validate(Object.assign(new SubjectCheckDto(), { documentId: 'bad', subjectId: 'bad' }))).length).toBe(2);
+  });
   const original = { provider: process.env.AI_PROVIDER, model: process.env.AI_MODEL };
   afterEach(() => {
     process.env.AI_PROVIDER = original.provider;

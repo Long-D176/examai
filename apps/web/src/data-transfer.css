@@ -206,18 +206,11 @@
 .import-done .import-done-icon { color: var(--tone-teal); animation: paper-pin var(--dur-medium) var(--ease-bounce); }
 .toolbar-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 
-/* AI: chọn chế độ sinh */
-.ai-quality { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.5rem; }
-.ai-quality .format-card { justify-items: stretch; }
-.ai-quality .format-card strong { display: flex; gap: 0.4rem; align-items: center; }
-
 @media (prefers-reduced-motion: reduce) {
   .paper-row, .paper-editor-dirty, .import-summary, .import-done, .import-done .import-done-icon, .paper-row.is-pinned::before { animation: none; }
   .format-card, .format-card svg, .dropzone { transition: none; }
 }
 .link-button { background: none; border: 0; padding: 0; color: var(--primary); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-.ai-quality-field { border: 0; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
-.ai-quality-field legend { font-size: 0.82rem; font-weight: 600; margin-bottom: 0.4rem; padding: 0; }
 .transfer-toggle input[type='checkbox'] { width: 1rem; height: 1rem; min-height: 0; flex: none; padding: 0; margin: 0.15rem 0 0; }
 .transfer-toggle span { flex: 1; text-align: left; }
 .import-table td:nth-child(1), .import-table td:nth-child(2), .import-table td:nth-child(5) { white-space: nowrap; overflow-wrap: normal; }

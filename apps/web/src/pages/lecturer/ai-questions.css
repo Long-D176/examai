@@ -7,6 +7,16 @@
   .ai-layout.ai-layout > .panel .ai-submit-bar { position: sticky; bottom: 0; z-index: 2; padding: 8px 0 18px; background: var(--surface); }
 }
 .ai-run-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.6rem; }
+.subject-check { min-width: 0; font-size: 0.85rem; overflow-wrap: anywhere; }
+.subject-check-note { margin: 0; color: var(--muted); }
+.subject-check-note svg { vertical-align: middle; }
+.subject-check-warning { scroll-margin: 12px 0 84px; padding: 0.75rem; border: 1px solid var(--warning-border); border-radius: var(--radius); background: var(--warning-bg); color: var(--warning-ink); }
+.subject-check-warning p { margin: 0.45rem 0; }
+.subject-check-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+.subject-check-actions .button { max-width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; height: auto; }
+.subject-check-actions .button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+@media (max-width: 560px) { .subject-check-actions .button { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .subject-check * { animation: none !important; transition: none !important; } }
 
 .ai-loading { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); padding: 1.1rem 1.25rem; }
 .ai-loading h3 { margin: 0; font-size: 1.05rem; }

@@ -154,7 +154,7 @@ export function createWorker({ prisma, env = process.env, log = (e) => console.i
       const p = c.payload as { question?: string; options?: string[]; answer?: number };
       return [p.question ?? '', p.options?.[p.answer ?? -1] ?? ''];
     });
-    const stats = { requested: job.requestedCount, quality: job.quality, resumedSlots: doneSlots.size, calls: 0, generationCalls: 0, modelCalls: 0, failures: {} as Record<string, number>, failedSlots: [] as number[], usedSchema: false, startedAt: new Date().toISOString() };
+    const stats = { requested: job.requestedCount, quality: 'THOROUGH', resumedSlots: doneSlots.size, calls: 0, generationCalls: 0, modelCalls: 0, failures: {} as Record<string, number>, failedSlots: [] as number[], usedSchema: false, startedAt: new Date().toISOString() };
     const progress = new JobProgress(job.requestedCount, doneSlots, started + jobBudget(env.AI_JOB_BUDGET_MS));
     let progressWrite = Promise.resolve();
     const saveProgress = (promptTokens = 0, completionTokens = 0) => {
@@ -184,7 +184,6 @@ export function createWorker({ prisma, env = process.env, log = (e) => console.i
       },
     };
 
-    const fast = job.quality === 'FAST';
     const slots = Array.from({ length: job.requestedCount }, (_, i) => i).filter(slot => !doneSlots.has(slot));
     // Lỗi tạm thời của provider (treo, 5xx, 429 đã hết lượt chờ) chỉ làm thiếu câu đó; các câu khác vẫn chạy.
     // Các slot lỗi được thử lại một lượt cuối job. Ngắt mạch: 3 slot lỗi liên tiếp khi chưa có câu nào thì dừng job,
@@ -213,8 +212,7 @@ export function createWorker({ prisma, env = process.env, log = (e) => console.i
         initialGeneration,
         subject: subject?.name,
         difficulty: job.requestedDifficulty,
-        maxAttempts: fast ? Math.min(2, maxAttemptsPerQuestion) : maxAttemptsPerQuestion,
-        skipDistractorCheck: fast,
+        maxAttempts: maxAttemptsPerQuestion,
         distractorCheck: env.AI_DISTRACTOR_CHECK,
         existing,
         signal,
@@ -269,7 +267,7 @@ export function createWorker({ prisma, env = process.env, log = (e) => console.i
             selfCheck: outcome.selfCheck ?? null,
             optionsShuffled: balanced.shuffled,
             jobAttempt: token,
-            quality: fast ? 'FAST' : 'THOROUGH',
+            quality: 'THOROUGH',
           },
         }]);
       if (created === null) throw new ProviderError('LEASE_LOST');

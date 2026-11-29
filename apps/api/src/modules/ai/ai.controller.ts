@@ -23,7 +23,9 @@ import type { AuthUser } from '../../shared/auth.types';
 import { CsrfGuard } from '../../shared/csrf.guard';
 import { RolesGuard } from '../../shared/roles.guard';
 import { QuestionsService } from '../questions/questions.service';
-import { CreateAiJobDto, UpdateAiCandidateDto } from './dto';
+import { CreateAiJobDto, SubjectCheckDto, UpdateAiCandidateDto } from './dto';
+import { Throttle } from '@nestjs/throttler';
+import { checkSubject } from './subject-check';
 import { normalizeRichField } from '../../shared/rich-text';
 import { publicCandidate, publicJob } from './public-job';
 
@@ -100,13 +102,42 @@ export class AiController {
         requestedSubjectId: dto.subjectId,
         requestedDifficulty: dto.difficulty,
         requestedCount: dto.count,
-        quality: dto.quality ?? 'THOROUGH',
+        quality: 'THOROUGH',
         documents: { create: (dto.documentIds ?? []).map((documentId) => ({ documentId })) },
       },
       select: { id: true, status: true, provider: true, createdAt: true },
     });
     return { ...publicJob(job), httpStatus: 202, warnings, ...(warnings.length ? { suggestedCount } : {}) };
   }
+  @Post('subject-check')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(CsrfGuard)
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  @ApiOperation({ summary: 'Đối chiếu tài liệu với môn được phân công, không lưu kết quả' })
+  async subjectCheck(@Body() dto: SubjectCheckDto, @CurrentUser() user: AuthUser) {
+    const provider = aiProvider();
+    if (provider === 'disabled') throw new ConflictException({ code: 'AI_DISABLED', message: 'Chức năng AI đang tắt trên máy chủ này' });
+    await this.questions.ensureSubjectAccess(user.id, dto.subjectId);
+    const document = await this.prisma.knowledgeDocument.findFirst({
+      where: { id: dto.documentId, ownerId: user.id, status: 'READY' },
+      select: { chunks: { select: { page: true, ordinal: true, text: true }, orderBy: [{ page: 'asc' }, { ordinal: 'asc' }] } },
+    });
+    if (!document) throw new NotFoundException('Không tìm thấy tài liệu');
+    const subjects = await this.prisma.subject.findMany({
+      where: { lecturerAssignments: { some: { lecturerId: user.id } } },
+      orderBy: { id: 'asc' },
+      select: {
+        id: true, code: true, name: true,
+        topics: { select: { name: true }, orderBy: { name: 'asc' }, take: 15 },
+        ...(provider === 'mock' ? { questions: {
+          where: { status: { not: 'ARCHIVED' as const }, OR: [{ ownerId: user.id }, { status: 'APPROVED' as const }, ...(user.canReviewQuestions ? [{ status: 'PENDING' as const }] : [])] },
+          select: { content: true },
+        } } : {}),
+      },
+    });
+    return checkSubject(document.chunks, dto.subjectId, subjects, provider === 'mock');
+  }
+
   @Get('jobs/:id')
   async get(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     const job = await this.prisma.aiGenerationJob.findFirst({

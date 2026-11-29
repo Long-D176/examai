@@ -56,6 +56,23 @@ async function createJob(count: number, opts: { provider?: string; withDocument?
 }
 
 describe('AI worker with an OpenAI-compatible provider', () => {
+  it('legacy FAST jobs retain full checks and all configured attempts', async () => {
+    let calls = 0;
+    const s = await server(body => {
+      if (isDistractorCheck(body)) return { body: NOT_SUPPORTED };
+      if (isSelfCheck(body)) return { body: CHECK('B') };
+      calls++;
+      return { body: completion(calls < 3 ? 'broken' : JSON.stringify(GOOD(1))) };
+    });
+    const job = await createJob(1);
+    await prisma.aiGenerationJob.update({ where: { id: job.id }, data: { quality: 'FAST' } });
+    await workerFor(s.baseUrl, { AI_MAX_ATTEMPTS_PER_QUESTION: '3', AI_GENERATION_MODE: 'single' }).aiTick(job.id);
+    const done = await prisma.aiGenerationJob.findUniqueOrThrow({ where: { id: job.id }, include: { candidates: true } });
+    expect(done).toMatchObject({ status: 'SUCCEEDED', stats: { quality: 'THOROUGH' } });
+    expect(calls).toBe(3);
+    expect(s.requests.filter(isDistractorCheck)).toHaveLength(3);
+    expect(done.candidates[0]).toMatchObject({ validationErrors: null, generationMeta: { quality: 'THOROUGH', attempts: 3 } });
+  });
   it.each(['single', 'batch'])('quota ngày dừng job %s sau một request mỗi model, không backoff', async mode => {
     const message = 'You exceeded your current quota. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemini-3.1-flash-lite, description: Generate content requests per day limit exceeded on Free Tier.\nPlease retry in 13h52m24.84s.';
     const s = await server(() => ({ status: 429, body: { error: { code: 429, status: 'RESOURCE_EXHAUSTED', message } } }));

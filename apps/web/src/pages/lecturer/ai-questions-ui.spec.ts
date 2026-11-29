@@ -22,6 +22,153 @@ beforeAll(async () => {
 }, 30000);
 afterAll(async () => { await browser?.close(); });
 
+type SubjectVerdict = { status: string; suggested: { id: string; name: string } | null; reason: string; isMock: boolean };
+const subjectMismatch: SubjectVerdict = { status: 'MISMATCH', suggested: { id: 'b', name: 'Sinh học phân tử và di truyền ứng dụng trong công nghệ sinh học' }, reason: 'Tài liệu nói về di truyền.', isMock: true };
+async function subjectPage(respond: (subject: string) => Promise<SubjectVerdict>, disabled = false, ready = true) {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 650 } });
+  const calls: string[] = [];
+  let uploaded = 0;
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (!url.pathname.startsWith('/api/')) return route.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' });
+    let data: unknown = { items: [] };
+    if (url.pathname.endsWith('/ai/config')) data = { disabled, isMock: true, requiresDocument: false };
+    if (url.pathname.endsWith('/subjects')) data = { items: [{ id: 'a', name: 'Mạng' }, { id: 'b', name: subjectMismatch.suggested!.name }] };
+    if (url.pathname.endsWith('/knowledge/documents')) data = { id: `doc${++uploaded}`, status: ready ? 'READY' : 'PENDING' };
+    if (/\/knowledge\/documents\/doc/.test(url.pathname)) data = { status: 'PENDING' };
+    if (url.pathname.endsWith('/ai/subject-check')) {
+      const body = route.request().postDataJSON(); calls.push(`${body.documentId}:${body.subjectId}`);
+      try { data = await respond(body.subjectId); } catch { return route.abort(); }
+    }
+    await route.fulfill({ contentType: 'application/json', body: JSON.stringify(data) });
+  });
+  await page.goto('http://ai-ui.test/');
+  await addAppStyles(page);
+  await page.addScriptTag({ content: code });
+  await page.getByRole('combobox', { name: 'Môn học' }).waitFor();
+  const upload = () => page.locator('input[type=file]').setInputFiles({ name: 'synthetic.txt', mimeType: 'text/plain', buffer: Buffer.from('Synthetic fixture') });
+  return { page, calls, upload };
+}
+
+it('subject mismatch switches only on click, caches pairs, returns focus and keeps generation in viewport', async () => {
+  const { page, calls, upload } = await subjectPage(async subject => subject === 'a' ? subjectMismatch : { status: 'MATCH', suggested: null, reason: '', isMock: true });
+  try {
+    expect(await page.getByText('Chế độ sinh', { exact: true }).count()).toBe(0);
+    expect(await page.locator('.subject-check[role=status]').count()).toBe(1);
+    expect(await page.locator('.subject-check').evaluate(el => getComputedStyle(el).display)).not.toBe('none');
+    expect(calls).toEqual([]);
+    await upload();
+    await page.getByRole('button', { name: 'Chuyển sang', exact: false }).waitFor();
+    const select = page.getByRole('combobox', { name: 'Môn học' });
+    expect(await select.inputValue()).toBe('a');
+    expect(await page.locator('.ai-submit').isEnabled()).toBe(true);
+    const box = (await page.locator('.ai-submit').boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0); expect(box.y + box.height).toBeLessThanOrEqual(650);
+    // Hai nút chọn phải bấm được ngay, không nằm khuất sau thanh nút sinh câu hay ngoài cột.
+    for (const button of await page.locator('.subject-check-actions button').all()) {
+      await expect.poll(() => button.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.bottom - 3));
+      })).toBe(true);
+    }
+    await page.getByRole('button', { name: 'Chuyển sang', exact: false }).click();
+    await page.getByText('Tài liệu phù hợp với môn đã chọn.', { exact: false }).waitFor();
+    expect(await select.inputValue()).toBe('b');
+    expect(await select.evaluate(el => el === document.activeElement)).toBe(true);
+    await select.selectOption('a');
+    await page.getByRole('button', { name: 'Giữ môn đã chọn' }).click();
+    expect(await page.locator('.subject-check-warning').count()).toBe(0);
+    await select.selectOption('b'); await select.selectOption('a');
+    expect(await page.locator('.subject-check-warning').count()).toBe(0);
+    expect(calls).toEqual(['doc1:a', 'doc1:b']);
+    await upload();
+    await page.getByRole('button', { name: 'Giữ môn đã chọn' }).waitFor();
+    expect(calls).toContain('doc2:a');
+    await page.getByRole('button', { name: 'Bỏ tài liệu, tiếp tục không dùng nguồn', exact: true }).click();
+    expect(await page.locator('.subject-check').innerText()).toBe('');
+  } finally { await page.close(); }
+});
+
+it('subject warning supports no suggestion, mobile long buttons and both themes without overflow', async () => {
+  let suggestion = true;
+  const { page, upload } = await subjectPage(async () => ({ ...subjectMismatch, suggested: suggestion ? subjectMismatch.suggested : null }));
+  try {
+    await upload(); await page.locator('.subject-check-warning').waitFor();
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(value => document.documentElement.setAttribute('data-theme', value), theme);
+      const buttons = page.locator('.subject-check-actions button');
+      for (const button of await buttons.all()) {
+        const box = (await button.boundingBox())!;
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(360);
+        expect(await button.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+        await button.focus();
+        expect(await button.evaluate(el => getComputedStyle(el).outlineStyle)).not.toBe('none');
+      }
+      expect(await page.locator('.subject-check-warning').evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+    }
+    suggestion = false; await upload();
+    await page.getByText('Không có môn nào bạn phụ trách khớp hơn. Hãy kiểm tra lại tài liệu.').waitFor();
+    expect(await page.getByRole('button', { name: 'Chuyển sang', exact: false }).count()).toBe(0);
+    expect(await page.locator('.ai-submit').isEnabled()).toBe(true);
+    await page.getByRole('button', { name: 'Vẫn dùng môn này' }).click();
+    expect(await page.locator('.subject-check-warning').count()).toBe(0);
+  } finally { await page.close(); }
+});
+
+it.each(['UNKNOWN', 'error'])('subject %s stays quiet and is not cached', async mode => {
+  const { page, calls, upload } = await subjectPage(async () => {
+    if (mode === 'error') throw new Error('fake network error');
+    return { status: 'UNKNOWN', suggested: null, reason: '', isMock: true };
+  });
+  try {
+    await upload();
+    await expect.poll(() => calls.length).toBe(1);
+    await expect.poll(() => page.locator('.subject-check').innerText()).toBe('');
+    await page.getByRole('combobox', { name: 'Môn học' }).selectOption('b');
+    await expect.poll(() => calls.length).toBe(2);
+    await expect.poll(() => page.locator('.subject-check').innerText()).toBe('');
+    await page.getByRole('combobox', { name: 'Môn học' }).selectOption('a');
+    await expect.poll(() => calls.length).toBe(3);
+    await expect.poll(() => page.locator('.subject-check').innerText()).toBe('');
+    expect(await page.evaluate(() => ((window as unknown as { errors?: string[] }).errors ?? []).filter(Boolean))).toEqual([]);
+    expect(await page.locator('.ai-submit').isEnabled()).toBe(true);
+  } finally { await page.close(); }
+});
+
+it('late subject response cannot replace the current selection or result', async () => {
+  let release!: (result: SubjectVerdict) => void;
+  const delayed = new Promise<SubjectVerdict>(resolve => { release = resolve; });
+  const { page, calls, upload } = await subjectPage(async subject => subject === 'a' ? delayed : { status: 'MATCH', suggested: null, reason: '', isMock: true });
+  try {
+    await upload();
+    await page.getByText('Đang đối chiếu tài liệu với môn đã chọn…').waitFor();
+    expect(await page.locator('.ai-submit').isEnabled()).toBe(true);
+    await page.getByRole('combobox', { name: 'Môn học' }).selectOption('b');
+    await page.getByText('Tài liệu phù hợp với môn đã chọn.', { exact: false }).waitFor();
+    const response = page.waitForResponse(r => r.url().endsWith('/ai/subject-check'));
+    release(subjectMismatch); await response;
+    expect(await page.getByRole('combobox', { name: 'Môn học' }).inputValue()).toBe('b');
+    expect(await page.locator('.subject-check-warning').count()).toBe(0);
+    await page.getByRole('combobox', { name: 'Môn học' }).selectOption('a');
+    await page.locator('.subject-check-warning').waitFor();
+    expect(calls).toEqual(['doc1:a', 'doc1:b']);
+  } finally { release(subjectMismatch); await page.close(); }
+});
+
+it.each([[true, true], [false, false]])('does not check when disabled=%s or document ready=%s', async (disabled, ready) => {
+  const { page, calls, upload } = await subjectPage(async () => subjectMismatch, disabled, ready);
+  try {
+    await upload();
+    await page.getByText(`Trạng thái tài liệu: ${ready ? 'READY' : 'PENDING'}. Tài liệu phải sẵn sàng trước khi chọn làm nguồn.`).waitFor();
+    await page.getByRole('combobox', { name: 'Môn học' }).selectOption('b');
+    expect(calls).toEqual([]);
+    expect(await page.locator('.subject-check').innerText()).toBe('');
+  } finally { await page.close(); }
+});
+
 it('sửa rich text giữ trường chưa đụng tới, giữ bản soạn khi lỗi và không tràn thanh công cụ', async () => {
   const page = await browser.newPage();
   const payload = { question: 'Câu hỏi  giữ  khoảng trắng\n    thụt dòng', options: ['Một  đáp án', 'Hai', 'Ba', 'Bốn'], answer: 0, explanation: 'Giải  thích\n    giữ nguyên', context: 'Nguồn riêng' };

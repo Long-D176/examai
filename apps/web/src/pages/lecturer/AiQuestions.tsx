@@ -4,7 +4,8 @@ import { PageFileDrop } from '../../PageFileDrop';
 import { SimilarQuestions, similarityLabel, type SimilarResult } from '../../SimilarQuestions';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { isPdfFile, KNOWLEDGE_ACCEPT, PDF_FILE_ERROR, SINGLE_FILE_ERROR } from '../../pdf-upload';
-import { Bot, Check, Pencil, Plus, Save, Send, ShieldCheck, Sparkles, Upload, X, Zap } from 'lucide-react';
+import { Bot, Check, Pencil, Plus, Save, Send, Sparkles, Upload, X } from 'lucide-react';
+import { SubjectCheck } from './SubjectCheck';
 import { NavLink } from 'react-router-dom';
 import { api } from '../../api';
 import type { AiCandidate, AiConfig, AiJob, ErrorProp, Subject } from '../../types';
@@ -107,7 +108,7 @@ export function AiQuestions({ setError }: ErrorProp) {
   const [warning, setWarning] = useState('');
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [subjectId, setSubjectId] = useState('');
-  const [quality, setQuality] = useState<'FAST' | 'THOROUGH'>('THOROUGH');
+  const subjectSelect = useRef<HTMLSelectElement>(null);
   const [job, setJob] = useState<AiJob | null>(null);
   const [jobId, setJobId] = useState(() => new URLSearchParams(window.location.search).get('job') ?? rememberedJobId());
   const [doc, setDoc] = useState('');
@@ -221,11 +222,10 @@ export function AiQuestions({ setError }: ErrorProp) {
           subjectId,
           difficulty: d.get('difficulty'),
           count: Number(d.get('count')),
-          quality,
           documentIds: doc && documentStatus === 'READY' ? [doc] : [],
         }),
       });
-      setJob({ ...j, quality, requestedCount: Number(d.get('count')), candidates: [] } as typeof job & object);
+      setJob({ ...j, requestedCount: Number(d.get('count')), candidates: [] } as typeof job & object);
       setEditingCandidate(null);
       setWarning(shortDocumentWarning(j, Number(d.get('count'))));
       setJobId(j.id);
@@ -237,7 +237,7 @@ export function AiQuestions({ setError }: ErrorProp) {
       setBusy(false);
     }
   }
-  /** Đóng tác vụ đang xem để sinh lượt khác. Giữ môn, độ khó, số câu, chế độ và tài liệu đã chọn. */
+  /** Đóng tác vụ đang xem để sinh lượt khác. Giữ môn, độ khó, số câu và tài liệu đã chọn. */
   function startNewRun() {
     const unhandled = job?.candidates.filter((c) => c.status === 'DRAFT').length ?? 0;
     if (unhandled && !window.confirm(`Còn ${unhandled} câu chưa đưa vào ngân hàng. Tạo lượt mới sẽ đóng danh sách này. Tiếp tục?`)) return;
@@ -335,7 +335,7 @@ export function AiQuestions({ setError }: ErrorProp) {
               {docName && <small className="field-help">Trạng thái tài liệu: {documentStatus}. Tài liệu phải sẵn sàng trước khi chọn làm nguồn.</small>}
             </Field>
             <Field label="Môn học">
-              <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
+              <select ref={subjectSelect} value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
                 {subjects.map((s) => (
                   <option value={s.id} key={s.id}>
                     {s.name}
@@ -343,6 +343,8 @@ export function AiQuestions({ setError }: ErrorProp) {
                 ))}
               </select>
             </Field>
+            <SubjectCheck documentId={documentStatus === 'READY' ? doc : ''} subjectId={subjectId} disabled={!aiConfig || aiConfig.disabled}
+              onSwitch={(id) => { setSubjectId(id); subjectSelect.current?.focus(); }} />
             <div className="field-row">
               <Field label="Độ khó">
                 <select name="difficulty">
@@ -355,21 +357,6 @@ export function AiQuestions({ setError }: ErrorProp) {
                 <input name="count" type="number" min="1" max="20" defaultValue="5" />
               </Field>
             </div>
-            <fieldset className="ai-quality-field">
-              <legend>Chế độ sinh</legend>
-              <div className="ai-quality" role="radiogroup" aria-label="Chế độ sinh câu">
-                <label className={`format-card${quality === 'THOROUGH' ? ' is-selected' : ''}`}>
-                  <input type="radio" name="quality" value="THOROUGH" checked={quality === 'THOROUGH'} onChange={() => setQuality('THOROUGH')} />
-                  <strong><ShieldCheck size={16} aria-hidden="true" /> Kỹ</strong>
-                  <small>Tự kiểm đáp án và kiểm từng phương án sai. Ít câu lỗi hơn.</small>
-                </label>
-                <label className={`format-card${quality === 'FAST' ? ' is-selected' : ''}`}>
-                  <input type="radio" name="quality" value="FAST" checked={quality === 'FAST'} onChange={() => setQuality('FAST')} />
-                  <strong><Zap size={16} aria-hidden="true" /> Nhanh</strong>
-                  <small>Chỉ tự kiểm đáp án, ít lượt thử: nhanh hơn khoảng 1,7 lần. Soát kỹ phương án sai khi duyệt.</small>
-                </label>
-              </div>
-            </fieldset>
             <div className="ai-submit-bar">
               <button ref={submitButton} className="button primary wide ai-submit" disabled={!aiConfig || aiConfig.disabled || busy || locked || !selected || (Boolean(doc) && documentStatus !== 'READY') || (documentRequired && !(doc && documentStatus === 'READY'))}>
                 <Sparkles size={18} /> {busy ? 'Đang xử lý...' : locked ? 'Đang tạo…' : 'Tạo câu hỏi bằng AI'}
@@ -383,7 +370,7 @@ export function AiQuestions({ setError }: ErrorProp) {
           <div className="section-heading">
             <div>
               <h2>Kết quả sinh câu hỏi</h2>
-              <p>Câu AI luôn cần giảng viên kiểm duyệt.{(job as { quality?: string } | null)?.quality === 'FAST' ? ' Tác vụ này chạy chế độ Nhanh: phương án sai chưa được AI kiểm, hãy đọc kỹ từng phương án.' : ''}</p>
+              <p>Câu AI luôn cần giảng viên kiểm duyệt.</p>
             </div>
             {job && <div className="ai-run-actions">
               <Badge value={job.status} />

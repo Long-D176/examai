@@ -3,7 +3,7 @@ import { ArrowLeft, BookOpen, Check, CheckCircle2, ChevronRight, Eye, Lock, Lock
 import { NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../../api';
 import { difficultyLabel } from '../../format';
-import { RichContent } from '../../rich-text';
+import { RichContent, textToHtml } from '../../rich-text';
 import { RichEditor, type RichValue } from '../../rich-editor';
 import type { ErrorProp, Question, Subject } from '../../types';
 import { Empty, Notice, PageIntro, PageLoading } from '../../ui';
@@ -29,13 +29,6 @@ const emptyDraft = (difficulty = 'MEDIUM'): Draft => ({
   correct: -1,
   difficulty,
 });
-
-/** Câu cũ chỉ có chữ thuần: dựng HTML đoạn văn để nạp vào trình soạn thảo. */
-function textToHtml(text?: string | null) {
-  if (!text) return '';
-  const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return text.split(/\n/).map((line) => `<p>${escape(line)}</p>`).join('');
-}
 
 function draftFromQuestion(question: Question): Draft {
   const options = [...(question.options ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));

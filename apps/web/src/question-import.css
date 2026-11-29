@@ -569,9 +569,11 @@
 .qi-row-actions .qi-icon-button:hover:not(:disabled) {
   color: var(--text);
 }
+.qi-options .rich-content p {
+  margin: 0;
+}
 .qi-stem {
   font-weight: 600;
-  white-space: pre-wrap;
   max-width: 80ch;
 }
 .qi-options {
@@ -647,9 +649,26 @@
   gap: 12px;
   padding: 12px 0 4px;
 }
-.qi-edit textarea {
+.qi-edit .field > span {
+  font-size: 13px;
+  font-weight: 600;
+}
+.qi-edit .rich-editor:not(.compact) .rich-editor-surface {
   min-height: 72px;
-  width: 100%;
+}
+/* .t-acc-panel-inner cắt phần tràn: chừa chỗ cho thanh công cụ nổi của phương án hàng trên. */
+.qi-edit fieldset .qi-option-edit {
+  padding-top: 8px;
+}
+/* Màn rộng: thanh công cụ phương án nằm một hàng; cột phải canh theo mép phải để không bị cắt. */
+@media (min-width: 900px) {
+  .qi-edit .rich-editor.compact .rich-toolbar {
+    width: max-content;
+  }
+  .qi-edit .qi-option-edit:nth-of-type(even) .rich-toolbar {
+    left: auto;
+    right: 0;
+  }
 }
 .qi-edit fieldset {
   display: grid;
@@ -672,7 +691,7 @@
   gap: 8px;
   align-items: center;
 }
-.qi-option-edit label {
+.qi-option-edit > label {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -680,11 +699,10 @@
   font-size: 13px;
   cursor: pointer;
 }
-.qi-option-edit.correct input:not([type='radio']) {
+.qi-option-edit.correct .rich-editor {
   border-color: var(--success);
 }
-.qi-option-edit input:not([type='radio']) {
-  width: 100%;
+.qi-option-edit .rich-editor {
   min-width: 0;
 }
 .qi-edit-meta {

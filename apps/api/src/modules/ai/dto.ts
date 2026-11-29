@@ -11,6 +11,7 @@ import {
   IsString,
   IsUUID,
   Max,
+  MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
@@ -25,10 +26,13 @@ export class CreateAiJobDto {
 
 export class UpdateAiCandidateDto {
   @IsString() @MinLength(2) question!: string;
+  @IsOptional() @IsString() @MaxLength(20000) questionHtml?: string;
+  @IsOptional() @IsArray() @ArrayMinSize(4) @ArrayMaxSize(4)
+  @IsString({ each: true }) @MaxLength(8000, { each: true }) optionsHtml?: string[];
+  @IsOptional() @IsString() @MaxLength(20000) explanationHtml?: string;
   @IsArray()
   @ArrayMinSize(4)
   @ArrayMaxSize(4)
-  @ArrayUnique()
   @IsString({ each: true })
   options!: string[];
   @IsInt() @Min(0) @Max(3) answer!: number;

@@ -9,8 +9,7 @@ import {
   mockDifficulty,
   normalize,
   parseRowUpdate,
-  reviewRow,
-} from './import-analysis';
+  reviewRow, applyRowUpdate } from './import-analysis';
 const raw = {
   question: 'Khái niệm học máy là gì?',
   options: ['Học từ dữ liệu', 'Luôn lập trình tay', 'Không dùng dữ liệu', 'Chỉ lưu văn bản'],
@@ -154,5 +153,37 @@ describe('question import analysis', () => {
       '\n',
     );
     expect(api.slice(api.indexOf('\n') + 1)).toBe(worker);
+  });
+});
+
+describe('rich text khi rà soát', () => {
+  const raw = { question: 'Công thức của nước?', option_A: 'H2O', option_B: 'CO2', option_C: 'O2', option_D: 'N2', correct_answer: 0 };
+  const options = (html?: string) =>
+    ['H2O', 'CO2', 'O2', 'N2'].map((content, i) => ({ content, isCorrect: i === 0, ...(i === 0 && html ? { contentHtml: html } : {}) }));
+
+  it('giữ định dạng, lọc HTML nguy hiểm và giữ qua lần chuẩn hoá lúc commit', () => {
+    const row = applyRowUpdate(reviewRow(raw, 1), {
+      content: 'bỏ qua',
+      contentHtml: '<p>Công thức của <strong onclick="x()">nước</strong>?</p><script>alert(1)</script>',
+      options: options('<p>H<sub>2</sub>O</p>'),
+      difficulty: 'EASY',
+    });
+    expect(row.status).toBe('VALID');
+    const data = normalize(row.data);
+    expect(data.content).toBe('Công thức của nước?');
+    expect(data.contentHtml).toBe('<p>Công thức của <strong>nước</strong>?</p>');
+    expect(data.options[0]).toEqual({ content: 'H2O', contentHtml: '<p>H<sub>2</sub>O</p>', isCorrect: true });
+  });
+
+  it('bỏ định dạng thì HTML cũ không đè lên chữ mới', () => {
+    const formatted = applyRowUpdate(reviewRow(raw, 1), {
+      content: 'Cũ',
+      contentHtml: '<p><em>Cũ</em></p>',
+      options: options(),
+      difficulty: 'EASY',
+    });
+    const plain = applyRowUpdate(formatted, { content: 'Câu mới', options: options(), difficulty: 'EASY' });
+    expect(plain.data.content).toBe('Câu mới');
+    expect(plain.data.contentHtml).toBeUndefined();
   });
 });

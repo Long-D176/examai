@@ -84,6 +84,19 @@ test('lecturer generates questions from a PDF with a real provider and accepts o
     if (!realBaseUrl) expect(job).toMatchObject({ status: 'SUCCEEDED', errorCode: null });
     test.skip(Boolean(realBaseUrl) && (await acceptable.count()) === 0, 'Model thật không tạo được câu hợp lệ nào lần này; xem ảnh ứng viên');
     const questionText = (await acceptable.locator('.candidate-question').textContent())?.trim() ?? '';
+    // Khi đang sửa, thẻ không còn nút nhận câu: giữ thẻ theo tiêu đề "Câu N".
+    const heading = (await acceptable.locator('.candidate-head h3').textContent())!.trim();
+    const card = page.locator('.candidate-card').filter({ has: page.getByRole('heading', { name: heading, exact: true }) });
+    await card.getByRole('button', { name: 'Chỉnh sửa' }).click();
+    const stem = card.getByRole('textbox', { name: 'Nội dung', exact: true });
+    await stem.focus();
+    await stem.press('ControlOrMeta+a');
+    await card.getByRole('toolbar', { name: 'Định dạng: Nội dung', exact: true }).getByRole('button', { name: 'In đậm (Ctrl+B)', exact: true }).click();
+    await card.getByRole('textbox', { name: 'Phương án B', exact: true }).click();
+    await card.screenshot({ path: 'test-results/ai-rich-text/editor.png', animations: 'disabled' });
+    await card.getByRole('button', { name: 'Lưu câu AI' }).click();
+    await expect(card.locator('.candidate-question strong')).toHaveText(questionText);
+    await card.screenshot({ path: 'test-results/ai-rich-text/preview.png', animations: 'disabled' });
     // Câu giả giống nhau ở mọi lần chạy: từ lần thứ hai giao diện hỏi xác nhận vì gần trùng câu đã có trong ngân hàng.
     page.once('dialog', (dialog) => void dialog.accept());
     await acceptable.getByRole('button', { name: 'Đưa vào ngân hàng chờ duyệt' }).click();
@@ -93,6 +106,7 @@ test('lecturer generates questions from a PDF with a real provider and accepts o
     const accepted = await prisma.aiGeneratedCandidate.findFirstOrThrow({ where: { jobId: jobId!, status: 'ACCEPTED' }, include: { acceptedQuestion: { include: { options: true } } } });
     expect(accepted.acceptedQuestion).toMatchObject({ status: 'PENDING', content: questionText, sourceType: 'ai-generated', source: 'ai:openai_compatible' });
     expect(accepted.acceptedQuestion!.options.filter((o) => o.isCorrect)).toHaveLength(1);
+    expect(accepted.acceptedQuestion!.contentHtml).toContain('<strong>');
   } finally {
     await worker.shutdown(1000);
     await fake?.close();

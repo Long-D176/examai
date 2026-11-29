@@ -94,12 +94,23 @@ for (const variant of ['light', 'dark-mobile'] as const)
         .getByLabel(`Phương án ${String.fromCharCode(65 + i)}`, { exact: true })
         .fill(['Một', 'Hai', 'Ba', 'Bốn'][i]);
     await row.getByRole('radio', { name: 'A', exact: true }).check();
+    // Rich text ở bước rà soát: in đậm đề bài và một phương án.
+    for (const label of ['Câu hỏi', 'Phương án A']) {
+      await row.getByLabel(label, { exact: true }).selectText();
+      await page.keyboard.press('Control+B');
+    }
+    mkdirSync('test-results/question-import', { recursive: true });
+    await row.getByLabel('Phương án B', { exact: true }).click();
+    await row.screenshot({ path: `test-results/question-import/${variant}-editor.png`, animations: 'disabled' });
     await row.getByRole('button', { name: 'Lưu dòng', exact: true }).click();
     await expect(row).toHaveCount(0);
     await panel.getByRole('button', { name: 'Tất cả', exact: true }).click();
     await expect(panel.locator('.qi-rows')).not.toHaveAttribute('aria-busy', 'true');
+    const edited = panel.getByRole('article', { name: `Dòng ${broken.rowNumber}`, exact: true });
+    await expect(edited.locator('.qi-stem strong')).toBeVisible();
+    await expect(edited.locator('.qi-options strong')).toHaveText('Một');
     const first = panel.getByRole('article', { name: 'Dòng 1', exact: true });
-    await first.getByRole('button', { name: 'Bỏ dòng', exact: true }).click();
+    await first.getByRole('button', { name: 'Bỏ câu hỏi', exact: true }).click();
     await expect(first).toContainText('Đã bỏ');
     await first.getByRole('button', { name: 'Lấy lại', exact: true }).click();
     if (variant === 'dark-mobile') {
@@ -126,6 +137,12 @@ for (const variant of ['light', 'dark-mobile'] as const)
     createdIds.push(...result.createdIds);
     await expect(panel.getByRole('heading', { name: 'Nhập câu hỏi hoàn tất' })).toBeVisible();
     expect(result.imported).toBeGreaterThan(0);
+    // Định dạng phải theo câu vào ngân hàng.
+    expect(
+      await prisma.question.count({
+        where: { id: { in: result.createdIds }, contentHtml: { contains: '<strong>' } },
+      }),
+    ).toBe(1);
     if (variant === 'dark-mobile')
       expect(
         await prisma.question.count({

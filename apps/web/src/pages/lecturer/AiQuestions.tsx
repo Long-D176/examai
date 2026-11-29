@@ -1,3 +1,5 @@
+import { RichEditor } from '../../rich-editor';
+import { RichContent, textToHtml } from '../../rich-text';
 import { PageFileDrop } from '../../PageFileDrop';
 import { SimilarQuestions, similarityLabel, type SimilarResult } from '../../SimilarQuestions';
 import { FormEvent, useEffect, useRef, useState } from 'react';
@@ -58,6 +60,43 @@ export function aiCandidateErrorText(item: unknown) {
   if (code === 'self_check_mismatch' && detail) return `${text} AI chọn ${detail}.`;
   if (code === 'multiple_correct' && detail) return `${text} Phương án bị nghi cũng đúng: ${detail}.`;
   return text;
+}
+
+type CandidateDraft = Pick<AiCandidate['payload'], 'question' | 'questionHtml' | 'options' | 'optionsHtml' | 'answer' | 'explanation' | 'explanationHtml'>;
+
+function CandidateEditor({ candidate, busy, onCancel, onSave }: {
+  candidate: AiCandidate; busy: boolean; onCancel: () => void; onSave: (body: CandidateDraft) => Promise<void>;
+}) {
+  // Chỉ trường đã sửa mới thay chữ gốc; mở trình soạn không chuẩn hóa các trường còn lại.
+  const [draft, setDraft] = useState<CandidateDraft>(() => {
+    const { question, questionHtml, options, optionsHtml, answer, explanation, explanationHtml } = candidate.payload;
+    return { question, questionHtml, options, optionsHtml, answer, explanation, explanationHtml };
+  });
+  const fieldId = (name: string) => `candidate-${candidate.id}-${name}`;
+  return <form className="form-grid candidate-editor" onSubmit={(event) => { event.preventDefault(); void onSave(draft); }}>
+    <div className="field"><span>Nội dung</span>
+      <RichEditor id={fieldId('question')} label="Nội dung" resetKey={candidate.id} initialHtml={candidate.payload.questionHtml || textToHtml(candidate.payload.question)}
+        onChange={(value) => setDraft((d) => ({ ...d, question: value.text, questionHtml: value.html }))} />
+    </div>
+    {candidate.payload.options.map((option, index) => {
+      const label = `Phương án ${String.fromCharCode(65 + index)}`;
+      return <div className="field" key={index}><span>{label}</span>
+        <RichEditor compact id={fieldId(`option${index}`)} label={label} resetKey={candidate.id} initialHtml={candidate.payload.optionsHtml?.[index] || textToHtml(option)}
+          onChange={(value) => setDraft((d) => ({ ...d, options: d.options.map((text, i) => i === index ? value.text : text), optionsHtml: d.options.map((_, i) => i === index ? value.html : d.optionsHtml?.[i] ?? '') }))} />
+      </div>;
+    })}
+    <Field label="Đáp án đúng"><select name="answer" value={draft.answer} onChange={(event) => setDraft((d) => ({ ...d, answer: Number(event.target.value) }))}>
+      {[0, 1, 2, 3].map((index) => <option key={index} value={index}>{String.fromCharCode(65 + index)}</option>)}
+    </select></Field>
+    <div className="field"><span>Lời giải</span>
+      <RichEditor id={fieldId('explanation')} label="Lời giải" resetKey={candidate.id} initialHtml={candidate.payload.explanationHtml || textToHtml(candidate.payload.explanation)}
+        onChange={(value) => setDraft((d) => ({ ...d, explanation: value.text, explanationHtml: value.html }))} />
+    </div>
+    <div className="form-actions">
+      <button type="button" className="button secondary" disabled={busy} onClick={onCancel}>Hủy</button>
+      <button className="button primary" disabled={busy}><Save size={16} /> Lưu câu AI</button>
+    </div>
+  </form>;
 }
 
 export function AiQuestions({ setError }: ErrorProp) {
@@ -225,19 +264,12 @@ export function AiQuestions({ setError }: ErrorProp) {
       setBusy(false);
     }
   }
-  async function saveCandidate(event: FormEvent<HTMLFormElement>, candidate: AiCandidate) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
+  async function saveCandidate(candidate: AiCandidate, body: CandidateDraft) {
     setBusy(true);
     try {
       await api(`/ai/candidates/${candidate.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({
-          question: data.get('question'),
-          options: [0, 1, 2, 3].map((index) => data.get(`option${index}`)),
-          answer: Number(data.get('answer')),
-          explanation: data.get('explanation'),
-        }),
+        body: JSON.stringify(body),
       });
       if (job) setJob(await api<AiJob>(`/ai/jobs/${job.id}`));
       setEditingCandidate(null);
@@ -371,63 +403,27 @@ export function AiQuestions({ setError }: ErrorProp) {
                     <Badge value={c.status} />
                   </div>
                   {editingCandidate === c.id ? (
-                    <form className="form-grid" onSubmit={(event) => saveCandidate(event, c)}>
-                      <Field label="Nội dung">
-                        <textarea name="question" defaultValue={c.payload.question} required />
-                      </Field>
-                      {c.payload.options.map((option, optionIndex) => (
-                        <Field
-                          label={`Phương án ${String.fromCharCode(65 + optionIndex)}`}
-                          key={optionIndex}
-                        >
-                          <input name={`option${optionIndex}`} defaultValue={option} required />
-                        </Field>
-                      ))}
-                      <Field label="Đáp án đúng">
-                        <select name="answer" defaultValue={c.payload.answer}>
-                          {[0, 1, 2, 3].map((optionIndex) => (
-                            <option key={optionIndex} value={optionIndex}>
-                              {String.fromCharCode(65 + optionIndex)}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
-                      <Field label="Lời giải">
-                        <textarea name="explanation" defaultValue={c.payload.explanation} />
-                      </Field>
-                      <div className="form-actions">
-                        <button
-                          type="button"
-                          className="button secondary"
-                          onClick={() => setEditingCandidate(null)}
-                        >
-                          Hủy
-                        </button>
-                        <button className="button primary" disabled={busy}>
-                          <Save size={16} /> Lưu câu AI
-                        </button>
-                      </div>
-                    </form>
+                    <CandidateEditor candidate={c} busy={busy} onCancel={() => setEditingCandidate(null)} onSave={(body) => saveCandidate(c, body)} />
                   ) : (
                     <>
-                      <p className="candidate-question">{c.payload.question}</p>
+                      <RichContent className="candidate-question" text={c.payload.question} html={c.payload.questionHtml} />
                       {c.generationMeta?.similar?.[0] && <span className={`status-badge ${c.generationMeta.similar[0].level === 'NEAR_DUPLICATE' ? 'warning' : 'neutral'}`}>{similarityLabel(c.generationMeta.similar[0])}</span>}
                       <SimilarQuestions key={JSON.stringify(c.payload)} endpoint={`/ai/candidates/${c.id}/similar`} />
                       <div className="candidate-options">
                         {c.payload.options.map((o, oi) => (
-                          <span
-                            className={c.payload.answer === oi ? 'correct' : ''}
+                          <div
+                            className={`candidate-option${c.payload.answer === oi ? ' correct' : ''}`}
                             key={`${oi}-${o}`}
                           >
-                            {String.fromCharCode(65 + oi)}. {o}
-                            {c.payload.answer === oi && <Check size={15} />}
-                          </span>
+                            <b>{String.fromCharCode(65 + oi)}.</b><RichContent text={o} html={c.payload.optionsHtml?.[oi]} />
+                            {c.payload.answer === oi && <Check size={15} aria-label="Đáp án đúng" />}
+                          </div>
                         ))}
                       </div>
                       {c.payload.explanation && (
-                        <p className="explanation">
-                          <strong>Lời giải:</strong> {c.payload.explanation}
-                        </p>
+                        <div className="explanation candidate-explanation">
+                          <strong>Lời giải:</strong><RichContent text={c.payload.explanation} html={c.payload.explanationHtml} />
+                        </div>
                       )}
                       {c.payload.sources?.length ? <p className="muted"><strong>Nguồn:</strong> {Array.from(c.payload.sources.reduce((byDoc, s) => byDoc.set(s.sourceName, [...new Set([...(byDoc.get(s.sourceName) ?? []), s.page])]), new Map<string, number[]>())).map(([name, pages]) => `${name}, trang ${pages.join(', ')}`).join('; ')}</p> : null}
                       {c.payload.context && <details className="muted"><summary>Trích đoạn nguồn</summary><p>{c.payload.context}</p></details>}

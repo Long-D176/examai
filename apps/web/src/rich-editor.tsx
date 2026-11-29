@@ -95,7 +95,7 @@ export function RichEditor({
     <div className={`rich-editor${compact ? ' compact' : ''}${invalid ? ' invalid' : ''}${editor?.isEmpty ? ' is-empty' : ''}`}>
       {editor && (
         <div className="rich-toolbar" role="toolbar" aria-label={`Định dạng: ${label}`}>
-          {TOOLS.filter((tool) => tool === '|' || !(compact && tool.full)).map((tool, index) =>
+          {TOOLS.filter((tool) => tool === '|' || !(compact && tool.full)).filter((tool, i, list) => tool !== '|' || list[i - 1] !== '|').map((tool, index) =>
             tool === '|' ? <span key={index} className="rich-toolbar-sep" aria-hidden="true" /> : (
               <button
                 key={tool.label}

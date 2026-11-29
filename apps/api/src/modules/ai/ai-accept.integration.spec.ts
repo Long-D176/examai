@@ -77,4 +77,18 @@ describe('AI candidate accept', () => {
     expect((await prisma.aiGeneratedCandidate.findUniqueOrThrow({ where: { id: c.id } })).status).toBe('DRAFT');
     expect(await prisma.question.count({ where: { externalId: c.id } })).toBe(0);
   });
+
+  it('giữ định dạng đã lọc từ bản sửa AI vào ngân hàng chờ duyệt', async () => {
+    const c = await candidate(4);
+    await controller.updateCandidate(c.id, { ...payload(4),
+      questionHtml: `<p><strong>${payload(4).question}</strong><script>evil()</script></p>`,
+      optionsHtml: ['<em onclick="evil()">Một mới</em>', '', '', ''],
+      explanationHtml: '<p><u>Giải thích mới</u></p>',
+    }, lecturer);
+    const question = await controller.accept(c.id, lecturer);
+    expect(question).toMatchObject({ status: 'PENDING', content: payload(4).question,
+      contentHtml: `<p><strong>${payload(4).question}</strong></p>`, explanation: 'Giải thích mới', explanationHtml: '<p><u>Giải thích mới</u></p>' });
+    expect(question.options[0]).toMatchObject({ content: 'Một mới', contentHtml: '<em>Một mới</em>' });
+    expect(question.options[1].contentHtml).toBeNull();
+  });
 });

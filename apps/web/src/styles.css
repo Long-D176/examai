@@ -1068,7 +1068,7 @@ a {
   gap: 0.38rem 0.7rem;
 }
 .option-preview span,
-.candidate-options span {
+.candidate-options > .candidate-option {
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -2394,7 +2394,7 @@ a {
     .data-row.heading,
     .submit-summary,
     .option-preview span,
-    .candidate-options span,
+    .candidate-options > .candidate-option,
     .empty-state
   ) {
   background: #1d1d1d;
@@ -4138,3 +4138,11 @@ a.admin-metric:hover, a.admin-metric:focus-visible { border-color: var(--primary
 .subject-list > .admin-form-note { padding: 0.5rem 0.3rem 0.75rem; }
 .subject-list > .admin-form-note > p { margin: 0 0 0.5rem; }
 .subject-list > .admin-form-note > p:last-child { margin-bottom: 0; }
+
+/* Câu AI: nội dung dài tự xuống dòng, thanh công cụ nằm trong chiều rộng thẻ. */
+.candidate-card, .candidate-editor, .candidate-editor > .field { min-width: 0; }
+.candidate-question { margin: 0 0 .8rem; }
+.candidate-option > .rich-content { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.candidate-option > svg, .candidate-option > b { flex-shrink: 0; }
+.candidate-explanation { margin-top: .8rem; color: var(--muted); }
+.candidate-editor .rich-editor.compact .rich-toolbar { max-width: 100%; width: max-content; flex-wrap: wrap; box-sizing: border-box; }

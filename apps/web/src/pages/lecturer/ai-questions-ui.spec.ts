@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { chromium, type Browser } from '@playwright/test';
 import { build } from 'vite';
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { readFileSync } from 'node:fs';
 
 let browser: Browser;
 let code: string;
@@ -21,6 +21,58 @@ beforeAll(async () => {
   browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL ?? (process.platform === 'win32' ? 'chrome' : undefined) });
 }, 30000);
 afterAll(async () => { await browser?.close(); });
+
+it('sửa rich text giữ trường chưa đụng tới, giữ bản soạn khi lỗi và không tràn thanh công cụ', async () => {
+  const page = await browser.newPage();
+  const payload = { question: 'Câu hỏi  giữ  khoảng trắng\n    thụt dòng', options: ['Một  đáp án', 'Hai', 'Ba', 'Bốn'], answer: 0, explanation: 'Giải  thích\n    giữ nguyên', context: 'Nguồn riêng' };
+  const bodies: Record<string, unknown>[] = [];
+  let fail = true;
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (!url.pathname.startsWith('/api/')) return route.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' });
+    let data: unknown = { items: [] };
+    if (url.pathname.endsWith('/ai/config')) data = { provider: 'mock', isMock: true, requiresDocument: false };
+    if (url.pathname.endsWith('/ai/jobs/job')) data = { id: 'job', status: 'SUCCEEDED', provider: 'mock', candidates: [{ id: 'candidate', status: 'DRAFT', payload }] };
+    if (route.request().method() === 'PATCH') {
+      bodies.push(route.request().postDataJSON());
+      if (fail) return route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: 'Lỗi lưu thử nghiệm' }) });
+      Object.assign(payload, bodies.at(-1));
+    }
+    await route.fulfill({ contentType: 'application/json', body: JSON.stringify(data) });
+  });
+  try {
+    await page.goto('http://ai-ui.test/?job=job');
+    await page.addStyleTag({ content: readFileSync('src/styles.css', 'utf8') + readFileSync('src/question-composer.css', 'utf8') });
+    await page.addScriptTag({ content: code });
+    await page.getByRole('button', { name: 'Chỉnh sửa' }).click();
+    const stem = page.getByRole('textbox', { name: 'Nội dung', exact: true });
+    await stem.fill('Đề đã sửa');
+    await stem.press('ControlOrMeta+a');
+    await page.getByRole('toolbar', { name: 'Định dạng: Nội dung', exact: true }).getByRole('button', { name: 'In đậm (Ctrl+B)', exact: true }).click();
+    await page.getByRole('button', { name: 'Lưu câu AI' }).click();
+    await expect.poll(() => bodies.length).toBe(1);
+    expect(bodies[0]).toMatchObject({ questionHtml: '<p><strong>Đề đã sửa</strong></p>', options: payload.options, explanation: payload.explanation });
+    expect(bodies[0]).not.toHaveProperty('context');
+    expect(await stem.innerHTML()).toContain('<strong>');
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1000 });
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate(theme => document.documentElement.setAttribute('data-theme', theme), theme);
+        await page.getByRole('textbox', { name: 'Phương án D', exact: true }).focus();
+        const toolbar = page.getByRole('toolbar', { name: 'Định dạng: Phương án D', exact: true });
+        const box = await toolbar.boundingBox();
+        expect(box).not.toBeNull();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      }
+    }
+    fail = false;
+    await page.getByRole('button', { name: 'Lưu câu AI' }).click();
+    await expect.poll(() => page.locator('.candidate-question strong').count()).toBe(1);
+    expect(bodies[1]).toEqual(bodies[0]);
+  } finally { await page.close(); }
+});
 
 it.each(['FAILED', 'SUCCEEDED'])('hiện quota ngày ở job %s, kể cả kết quả một phần', async status => {
   const page = await browser.newPage();

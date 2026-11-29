@@ -17,15 +17,19 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { api, apiDownload } from '../../api';
 import { difficultyLabel } from '../../format';
+import { RichContent, textToHtml } from '../../rich-text';
+import { RichEditor } from '../../rich-editor';
 import { Close, Field, Notice, Panel } from '../../ui';
 import type { Subject } from '../../types';
 
 type Hint = { code: string; message: string; rowNumbers?: number[] };
 type Data = {
   content: string;
-  options: { content: string; isCorrect: boolean }[];
+  contentHtml?: string;
+  options: { content: string; contentHtml?: string; isCorrect: boolean }[];
   difficulty: string;
   explanation?: string;
+  explanationHtml?: string;
   source: string;
   externalId?: string;
 };
@@ -123,6 +127,13 @@ function RowEditor({
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(row.data);
+  // Trình soạn chỉ dựng từ lần mở đầu (25 dòng × 6 trường); đổi `resetKey` để nạp lại nội dung đã lưu.
+  const [resetKey, setResetKey] = useState(0);
+  function reset(data: Data) {
+    setDraft(data);
+    setResetKey((n) => n + 1);
+  }
+  const id = `qi-${row.rowNumber}`;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [shake, setShake] = useState(0);
@@ -131,7 +142,8 @@ function RowEditor({
     setError('');
     try {
       const result = await save(row, body);
-      setDraft(result.data);
+      // Bỏ/lấy lại câu không đụng tới nội dung đang soạn dở.
+      if (!('excluded' in (body as object))) reset(result.data);
       if (result.status === 'ERROR' && !('excluded' in (body as object))) {
         setError(result.errors.map((e) => plain(e.message)).join('; '));
         setShake((n) => n + 1);
@@ -180,7 +192,8 @@ function RowEditor({
             aria-expanded={open}
             aria-controls={`edit-row-${row.rowNumber}`}
             onClick={() => {
-              setDraft(row.data);
+              reset(row.data);
+              setError('');
               setOpen(!open);
             }}
           >
@@ -197,22 +210,30 @@ function RowEditor({
             ) : (
               <Ban size={14} aria-hidden="true" />
             )}
-            {row.excluded ? 'Lấy lại' : 'Bỏ dòng'}
+            {row.excluded ? 'Lấy lại' : 'Bỏ câu hỏi'}
           </button>
         </span>
       </header>
-      <p className="qi-stem">{row.data.content || 'Nội dung đang trống'}</p>
+      <RichContent
+        className="qi-stem"
+        html={row.data.contentHtml}
+        text={row.data.content || 'Nội dung đang trống'}
+      />
       <ol className="qi-options">
         {row.data.options.map((o, i) => (
           <li key={i} className={o.isCorrect ? 'correct' : ''}>
             <span className="qi-letter" aria-hidden="true">
               {o.isCorrect ? <Check size={12} /> : String.fromCharCode(65 + i)}
             </span>
-            <span>
+            <div>
               <span className="qi-sr">{String.fromCharCode(65 + i)}. </span>
-              {o.content || <em>Phương án đang trống</em>}
-              {o.isCorrect && <span className="qi-sr"> — Đáp án đúng</span>}
-            </span>
+              {o.content ? (
+                <RichContent html={o.contentHtml} text={o.content} />
+              ) : (
+                <em>Phương án đang trống</em>
+              )}
+              {o.isCorrect && <span className="qi-sr">, đáp án đúng</span>}
+            </div>
           </li>
         ))}
       </ol>
@@ -234,6 +255,7 @@ function RowEditor({
       )}
       <div className="t-acc-panel" id={`edit-row-${row.rowNumber}`} inert={!open}>
         <div className="t-acc-panel-inner">
+          {resetKey > 0 && (
           <form
             className="qi-edit"
             onSubmit={(e) => {
@@ -241,14 +263,19 @@ function RowEditor({
               void update(draft);
             }}
           >
-            <Field label="Câu hỏi">
-              <textarea
-                aria-label="Câu hỏi"
-                value={draft.content}
-                maxLength={20000}
-                onChange={(e) => setDraft({ ...draft, content: e.target.value })}
+            <div className="field">
+              <span>Câu hỏi</span>
+              <RichEditor
+                id={`${id}-stem`}
+                label="Câu hỏi"
+                initialHtml={draft.contentHtml ?? textToHtml(draft.content)}
+                resetKey={resetKey}
+                onChange={({ html, text }) =>
+                  setDraft((d) => ({ ...d, content: text, contentHtml: html || undefined }))
+                }
+                onSubmitShortcut={() => void update(draft)}
               />
-            </Field>
+            </div>
             <fieldset>
               <legend>Phương án · chọn đáp án đúng</legend>
               {draft.options.map((o, i) => (
@@ -267,18 +294,21 @@ function RowEditor({
                     />
                     {String.fromCharCode(65 + i)}
                   </label>
-                  <input
-                    aria-label={`Phương án ${String.fromCharCode(65 + i)}`}
-                    value={o.content}
-                    maxLength={10000}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        options: draft.options.map((x, j) =>
-                          i === j ? { ...x, content: e.target.value } : x,
+                  <RichEditor
+                    id={`${id}-option-${i}`}
+                    compact
+                    label={`Phương án ${String.fromCharCode(65 + i)}`}
+                    initialHtml={o.contentHtml ?? textToHtml(o.content)}
+                    resetKey={resetKey}
+                    onChange={({ html, text }) =>
+                      setDraft((d) => ({
+                        ...d,
+                        options: d.options.map((x, j) =>
+                          i === j ? { ...x, content: text, contentHtml: html || undefined } : x,
                         ),
-                      })
+                      }))
                     }
+                    onSubmitShortcut={() => void update(draft)}
                   />
                 </div>
               ))}
@@ -297,14 +327,19 @@ function RowEditor({
                   ))}
                 </select>
               </Field>
-              <Field label="Lời giải">
-                <textarea
-                  aria-label="Lời giải"
-                  value={draft.explanation ?? ''}
-                  maxLength={10000}
-                  onChange={(e) => setDraft({ ...draft, explanation: e.target.value })}
+              <div className="field">
+                <span>Lời giải</span>
+                <RichEditor
+                  id={`${id}-explanation`}
+                  label="Lời giải"
+                  initialHtml={draft.explanationHtml ?? textToHtml(draft.explanation)}
+                  resetKey={resetKey}
+                  onChange={({ html, text }) =>
+                    setDraft((d) => ({ ...d, explanation: text, explanationHtml: html || undefined }))
+                  }
+                  onSubmitShortcut={() => void update(draft)}
                 />
-              </Field>
+              </div>
             </div>
             {error && (
               <p key={shake} role="alert" className="qi-error qi-shake">
@@ -317,7 +352,7 @@ function RowEditor({
                 className="button ghost"
                 disabled={busy}
                 onClick={() => {
-                  setDraft(row.data);
+                  reset(row.data);
                   setError('');
                   setOpen(false);
                 }}
@@ -329,6 +364,7 @@ function RowEditor({
               </button>
             </div>
           </form>
+          )}
         </div>
       </div>
     </article>

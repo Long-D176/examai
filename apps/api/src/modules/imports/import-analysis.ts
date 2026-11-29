@@ -1,4 +1,5 @@
 import { Difficulty } from '@prisma/client';
+import { normalizeRichField } from '../../shared/rich-text';
 import { assessQuestionQuality, nearDuplicatePairs } from '../questions/question-quality';
 import { questionRuleErrors } from '../questions/question-rules';
 import {
@@ -10,8 +11,11 @@ import {
 export type RawQuestion = Record<string, unknown>;
 export type NormalizedQuestion = {
   content: string;
-  options: { content: string; isCorrect: boolean }[];
+  /** HTML đã lọc; chỉ có khi trường thật sự có định dạng, `content` luôn là bản chữ thuần của nó. */
+  contentHtml?: string;
+  options: { content: string; isCorrect: boolean; contentHtml?: string }[];
   explanation?: string;
+  explanationHtml?: string;
   context?: string;
   difficulty: Difficulty;
   bloomLevel?: string;
@@ -21,27 +25,35 @@ export type NormalizedQuestion = {
   externalId?: string;
 };
 
+/** Trường có thể kèm HTML: lọc HTML và suy chữ thuần từ nó. Không có HTML thì sửa khoảng cách chữ như trước. */
+function richField(text: unknown, html: unknown, repair: (text: string) => string = (value) => value) {
+  if (typeof html === 'string' && html) {
+    const field = normalizeRichField(String(text ?? ''), html);
+    return { text: field.text, html: field.html ?? undefined };
+  }
+  return { text: repair(String(text ?? '')).trim(), html: undefined };
+}
+const optionParts = (value: unknown): { content?: unknown; contentHtml?: unknown } =>
+  value && typeof value === 'object' ? value : { content: value };
+
 export function normalize(
   row: RawQuestion,
   repair: (text: string) => string = (text) => text,
 ): NormalizedQuestion {
   if (!row || typeof row !== 'object' || Array.isArray(row))
     throw new Error('invalid_row: Dòng phải là đối tượng');
-  const content = repair(String(row.question ?? row.content ?? '')).trim();
+  const stem = richField(row.question ?? row.content, row.contentHtml, repair);
+  const content = stem.text;
   if (content.length > 20000) throw new Error('too_long: Nội dung quá dài');
   if (!content) throw new Error('empty_question: Nội dung câu hỏi trống');
   const rawOptions = Array.isArray(row.options)
     ? row.options
     : [row.option_A, row.option_B, row.option_C, row.option_D];
-  const options = rawOptions.map((value) =>
-    repair(
-      String(
-        value && typeof value === 'object'
-          ? ((value as { content?: unknown }).content ?? '')
-          : (value ?? ''),
-      ),
-    ).trim(),
-  );
+  const fields = rawOptions.map((value) => {
+    const part = optionParts(value);
+    return richField(part.content, part.contentHtml, repair);
+  });
+  const options = fields.map((field) => field.text);
   if (options.length !== 4 || options.some((value) => !value))
     throw new Error('empty_option: Phải có đủ 4 phương án');
   const unique = new Set(options.map((value) => value.normalize('NFC').toLocaleLowerCase('vi')));
@@ -67,10 +79,17 @@ export function normalize(
   const difficulty = Object.values(Difficulty).includes(difficultyKey as Difficulty)
     ? (difficultyKey as Difficulty)
     : Difficulty.UNKNOWN;
+  const explanation = richField(row.explanation, row.explanationHtml, repair);
   return {
     content,
-    options: options.map((value, index) => ({ content: value, isCorrect: index === answer })),
-    explanation: repair(String(row.explanation ?? '')).trim() || undefined,
+    ...(stem.html ? { contentHtml: stem.html } : {}),
+    options: fields.map((field, index) => ({
+      content: field.text,
+      isCorrect: index === answer,
+      ...(field.html ? { contentHtml: field.html } : {}),
+    })),
+    explanation: explanation.text || undefined,
+    ...(explanation.html ? { explanationHtml: explanation.html } : {}),
     context: repair(String(row.context ?? '')).trim() || undefined,
     difficulty,
     bloomLevel: String(row.bloomLevel ?? row.bloom_level ?? '').trim() || undefined,
@@ -114,19 +133,23 @@ export function reviewRow(raw: RawQuestion, rowNumber: number, previous?: Import
     const values = Array.isArray(raw?.options)
       ? raw.options
       : [raw?.option_A, raw?.option_B, raw?.option_C, raw?.option_D];
+    const stem = richField(raw?.content ?? raw?.question, raw?.contentHtml);
+    const explanation = richField(raw?.explanation, raw?.explanationHtml);
     data = {
-      content: String(raw?.content ?? raw?.question ?? ''),
-      options: Array.from({ length: 4 }, (_, i) => ({
-        content: String(
-          values[i] && typeof values[i] === 'object'
-            ? ((values[i] as { content?: unknown }).content ?? '')
-            : (values[i] ?? ''),
-        ),
-        isCorrect:
-          typeof values[i] === 'object'
-            ? (values[i] as { isCorrect?: boolean })?.isCorrect === true
-            : String(raw?.correct_answer) === String(i),
-      })),
+      content: stem.text,
+      ...(stem.html ? { contentHtml: stem.html } : {}),
+      options: Array.from({ length: 4 }, (_, i) => {
+        const part = optionParts(values[i]);
+        const field = richField(part.content, part.contentHtml);
+        return {
+          content: field.text,
+          ...(field.html ? { contentHtml: field.html } : {}),
+          isCorrect:
+            typeof values[i] === 'object'
+              ? (values[i] as { isCorrect?: boolean })?.isCorrect === true
+              : String(raw?.correct_answer) === String(i),
+        };
+      }),
       difficulty: Object.values(Difficulty).includes(
         String(raw?.difficulty).toUpperCase() as Difficulty,
       )
@@ -134,7 +157,8 @@ export function reviewRow(raw: RawQuestion, rowNumber: number, previous?: Import
         : 'UNKNOWN',
       source: String(raw?.source ?? 'import'),
       externalId: String(raw?.externalId ?? raw?.id ?? raw?.external_id ?? '') || undefined,
-      explanation: String(raw?.explanation ?? ''),
+      explanation: explanation.text,
+      ...(explanation.html ? { explanationHtml: explanation.html } : {}),
       context: String(raw?.context ?? ''),
       license: String(raw?.license ?? '') || undefined,
       bloomLevel: String(raw?.bloomLevel ?? raw?.bloom_level ?? '') || undefined,
@@ -305,6 +329,13 @@ export function committedDifficulty(row: ImportRow, accept: boolean) {
     return { difficulty: row.suggestion.difficulty, difficultySource: 'AI' };
   return { difficulty: row.data.difficulty, difficultySource: row.difficultySource };
 }
+/** Bản sửa thay toàn bộ nội dung: HTML của bản cũ không được đè lên chữ mới. */
+export function applyRowUpdate(previous: ImportRow, update: RawQuestion): ImportRow {
+  const data: RawQuestion = { ...previous.data };
+  delete data.contentHtml;
+  delete data.explanationHtml;
+  return reviewRow({ ...data, ...update }, previous.rowNumber, previous);
+}
 export function parseRowUpdate(value: unknown): RawQuestion | { excluded: boolean } {
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new Error('Dữ liệu dòng không hợp lệ');
@@ -324,6 +355,15 @@ export function parseRowUpdate(value: unknown): RawQuestion | { excluded: boolea
     !Object.values(Difficulty).includes(body.difficulty as Difficulty)
   )
     throw new Error('Cần nội dung, 4 phương án, đáp án và độ khó hợp lệ');
-  if (JSON.stringify(body).length > 60000) throw new Error('Dòng vượt giới hạn 60.000 ký tự');
+  const html: [unknown, number][] = [
+    [body.contentHtml, 20000],
+    [body.explanationHtml, 20000],
+    ...body.options.map((o): [unknown, number] => [o.contentHtml, 8000]),
+  ];
+  if (html.some(([v, max]) => v !== undefined && (typeof v !== 'string' || v.length > max)))
+    throw new Error('Nội dung định dạng không hợp lệ hoặc quá dài');
+  // Giới hạn tính trên chữ; HTML đã có trần riêng ở trên.
+  const plain = JSON.stringify(body, (key, v) => (key.endsWith('Html') ? undefined : v));
+  if (plain.length > 60000) throw new Error('Dòng vượt giới hạn 60.000 ký tự');
   return body;
 }

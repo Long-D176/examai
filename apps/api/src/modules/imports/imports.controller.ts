@@ -47,6 +47,7 @@ import {
   mockDifficulty,
   committedDifficulty,
   parseRowUpdate,
+  applyRowUpdate,
   recheckRules,
   type RawQuestion,
   type Analysis,
@@ -331,6 +332,8 @@ export class ImportsController {
           required: ['content', 'options', 'difficulty'],
           properties: {
             content: { type: 'string' },
+            contentHtml: { type: 'string' },
+            explanationHtml: { type: 'string' },
             difficulty: { type: 'string', enum: ['UNKNOWN', 'EASY', 'MEDIUM', 'HARD'] },
             explanation: { type: 'string' },
             options: {
@@ -340,7 +343,11 @@ export class ImportsController {
               items: {
                 type: 'object',
                 required: ['content', 'isCorrect'],
-                properties: { content: { type: 'string' }, isCorrect: { type: 'boolean' } },
+                properties: {
+                  content: { type: 'string' },
+                  contentHtml: { type: 'string' },
+                  isCorrect: { type: 'boolean' },
+                },
               },
             },
           },
@@ -369,7 +376,7 @@ export class ImportsController {
       a.rows[index] =
         'excluded' in update
           ? { ...previous, excluded: update.excluded as boolean }
-          : reviewRow({ ...previous.data, ...update }, previous.rowNumber, previous);
+          : applyRowUpdate(previous, update);
       await this.enrich(a, user.id, tx);
       return a.rows[index];
     });

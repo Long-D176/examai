@@ -24,6 +24,7 @@ import { CsrfGuard } from '../../shared/csrf.guard';
 import { RolesGuard } from '../../shared/roles.guard';
 import { QuestionsService } from '../questions/questions.service';
 import { CreateAiJobDto, UpdateAiCandidateDto } from './dto';
+import { normalizeRichField } from '../../shared/rich-text';
 import { publicCandidate, publicJob } from './public-job';
 
 export function aiProvider(): string {
@@ -31,6 +32,9 @@ export function aiProvider(): string {
 }
 
 type CandidatePayload = {
+  questionHtml?: string;
+  optionsHtml?: string[];
+  explanationHtml?: string;
   question: string;
   options: string[];
   answer: number;
@@ -107,7 +111,8 @@ export class AiController {
   async get(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     const job = await this.prisma.aiGenerationJob.findFirst({
       where: { id, ownerId: user.id },
-      include: { candidates: true },
+      // Không sắp xếp thì câu vừa sửa nhảy xuống cuối (Postgres trả hàng mới cập nhật sau cùng) và bị đánh số lại.
+      include: { candidates: { orderBy: [{ slot: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }] } },
     });
     if (!job) throw new NotFoundException('Không tìm thấy AI job');
     return publicJob(job);
@@ -139,11 +144,14 @@ export class AiController {
         {
           subjectId: candidate.job.requestedSubjectId,
           content: payload.question,
+          contentHtml: payload.questionHtml,
           options: payload.options.map((content, index) => ({
             content,
+            contentHtml: payload.optionsHtml?.[index] || undefined,
             isCorrect: index === payload.answer,
           })),
           explanation: payload.explanation,
+          explanationHtml: payload.explanationHtml,
           context: payload.context,
           difficulty: candidate.job.requestedDifficulty,
           source,
@@ -175,23 +183,34 @@ export class AiController {
     if (!candidate) throw new NotFoundException('Không tìm thấy câu AI');
     if (candidate.status !== 'DRAFT')
       throw new ConflictException('Chỉ có thể sửa câu AI chưa xử lý');
-    const currentPayload = candidate.payload as unknown as CandidatePayload;
-    const options = dto.options.map((option) => option.trim());
+    const currentPayload = { ...candidate.payload as unknown as CandidatePayload };
+    const question = normalizeRichField(dto.question, dto.questionHtml);
+    const explanation = normalizeRichField(dto.explanation, dto.explanationHtml);
+    const richOptions = dto.options.map((option, index) => normalizeRichField(option, dto.optionsHtml?.[index]));
+    const options = richOptions.map((option) => option.text);
+    if (question.text.length < 2) throw new BadRequestException('Nội dung câu hỏi phải có ít nhất 2 ký tự');
     if (
       options.some((option) => !option) ||
-      new Set(options.map((option) => option.toLocaleLowerCase('vi'))).size !== 4
+      new Set(options.map((option) => option.normalize('NFC').toLocaleLowerCase('vi'))).size !== 4
     ) {
       throw new BadRequestException('Bốn phương án phải khác nhau và không được để trống');
     }
+    // Bản sửa thay toàn bộ định dạng; không giữ HTML cũ khi client chỉ gửi chữ thuần.
+    delete currentPayload.questionHtml;
+    delete currentPayload.optionsHtml;
+    delete currentPayload.explanationHtml;
     const updated = await this.prisma.aiGeneratedCandidate.update({
       where: { id },
       data: {
         payload: {
           ...currentPayload,
-          question: dto.question.trim(),
+          question: question.text,
+          ...(question.html ? { questionHtml: question.html } : {}),
           options,
+          ...(richOptions.some((option) => option.html) ? { optionsHtml: richOptions.map((option) => option.html ?? '') } : {}),
           answer: dto.answer,
-          explanation: dto.explanation?.trim() || undefined,
+          explanation: explanation.text || undefined,
+          ...(explanation.html ? { explanationHtml: explanation.html } : {}),
         },
         validationErrors: Prisma.JsonNull,
       },

@@ -167,7 +167,7 @@ export type AiCandidate = {
   status: string;
   acceptedQuestionId?: string | null;
   generationMeta?: { similar?: { questionId: string; score: number; level: string }[]; warnings?: string[] } | null;
-  payload: { question: string; options: string[]; answer: number; explanation?: string; context?: string; sources?: { sourceName: string; page: number; ordinal: number }[] };
+  payload: { questionHtml?: string; optionsHtml?: string[]; explanationHtml?: string; question: string; options: string[]; answer: number; explanation?: string; context?: string; sources?: { sourceName: string; page: number; ordinal: number }[] };
   validationErrors?: unknown;
 };
 

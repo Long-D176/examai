@@ -1,6 +1,53 @@
 import { BadRequestException } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AiController } from './ai.controller';
+import { validate } from 'class-validator';
+import { UpdateAiCandidateDto } from './dto';
+
+describe('Sửa câu AI có định dạng', () => {
+  const plain = { question: 'Đề bài', options: ['Một', 'Hai', 'Ba', 'Bốn'], answer: 0, explanation: 'Lời giải' };
+  function setup() {
+    const stored = { ...plain, questionHtml: '<strong>Cũ</strong>', optionsHtml: ['<em>Cũ</em>', '', '', ''], explanationHtml: '<u>Cũ</u>', context: 'Nguồn giữ lại' };
+    const prisma = { aiGeneratedCandidate: {
+      findFirst: vi.fn().mockResolvedValue({ id: 'c', status: 'DRAFT', payload: stored }),
+      update: vi.fn().mockImplementation(async ({ data }) => data),
+    } };
+    return { ctrl: new AiController(prisma as never, {} as never), prisma };
+  }
+  it('lọc script/thuộc tính, suy chữ thuần và giữ vị trí HTML phương án', async () => {
+    const { ctrl } = setup();
+    const result = await ctrl.updateCandidate('c', { ...plain,
+      questionHtml: '<p onclick="evil()"><strong>Đề mới</strong><script>evil()</script></p>',
+      optionsHtml: ['', '<em style="color:red">Hai mới</em>', '', ''],
+      explanationHtml: '<p><u title="x">Giải mới</u></p>',
+    }, user);
+    expect(result).toMatchObject({ payload: { question: 'Đề mới', questionHtml: '<p><strong>Đề mới</strong></p>',
+      options: ['Một', 'Hai mới', 'Ba', 'Bốn'], optionsHtml: ['', '<em>Hai mới</em>', '', ''],
+      explanation: 'Giải mới', explanationHtml: '<p><u>Giải mới</u></p>', context: 'Nguồn giữ lại' } });
+  });
+  it.each([{}, { questionHtml: '<p>Đề bài</p>', optionsHtml: ['<p>Một</p>', '', '', ''], explanationHtml: '<p>Lời giải</p>' }])('bỏ HTML cũ khi sửa thành chữ thuần: %j', async (html) => {
+    const { ctrl } = setup();
+    const result = await ctrl.updateCandidate('c', { ...plain, ...html }, user);
+    expect(result.payload).not.toHaveProperty('questionHtml');
+    expect(result.payload).not.toHaveProperty('optionsHtml');
+    expect(result.payload).not.toHaveProperty('explanationHtml');
+  });
+  it.each([
+    { optionsHtml: ['<strong>Hai</strong>', '<em>hai</em>', '', ''] },
+    { optionsHtml: ['<script>x()</script>', '', '', ''] },
+    { questionHtml: '<strong>x</strong>' },
+  ])('từ chối nội dung không hợp lệ sau lọc: %j', async (html) => {
+    const { ctrl, prisma } = setup();
+    await expect(ctrl.updateCandidate('c', { ...plain, ...html }, user)).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.aiGeneratedCandidate.update).not.toHaveBeenCalled();
+  });
+  it('DTO giới hạn HTML và yêu cầu đúng bốn chuỗi phương án', async () => {
+    expect(await validate(Object.assign(new UpdateAiCandidateDto(), plain, { optionsHtml: ['', '', '', ''] }))).toHaveLength(0);
+    for (const html of [{ questionHtml: 'x'.repeat(20001) }, { explanationHtml: 'x'.repeat(20001) }, { optionsHtml: ['', '', ''] }, { optionsHtml: ['', '', '', 1] }, { optionsHtml: ['', '', '', 'x'.repeat(8001)] }]) {
+      expect((await validate(Object.assign(new UpdateAiCandidateDto(), plain, html))).length).toBeGreaterThan(0);
+    }
+  });
+});
 
 function controller() {
   const prisma = {

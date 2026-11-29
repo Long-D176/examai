@@ -83,7 +83,7 @@ export class AcademicsController {
   async myCourseSections(@CurrentUser() user: AuthUser) {
     const items = await this.prisma.enrollment.findMany({
       where: { studentId: user.id },
-      select: { status: true, section: { select: { id: true, code: true, name: true, subject: { select: { id: true, name: true } }, semester: { select: { id: true, name: true } }, lecturer: { select: { displayName: true } } } } },
+      select: { status: true, section: { select: { id: true, code: true, name: true, subject: { select: { id: true, code: true, name: true } }, semester: { select: { id: true, name: true } }, lecturer: { select: { displayName: true } } } } },
       orderBy: [{ section: { code: 'asc' } }],
     });
     return { items };

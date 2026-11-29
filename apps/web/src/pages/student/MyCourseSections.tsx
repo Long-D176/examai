@@ -5,8 +5,9 @@ import { getStudentExamState, studentExamStateLabel } from '../../exam-status';
 import { api } from '../../api';
 import type { Exam } from '../../types';
 import { Empty, Notice, PageIntro, PageLoading } from '../../ui';
+import { filtersForSubject, SubjectFilter } from './SubjectFilter';
 
-export type MySection = { status: string; section: { id: string; code: string; name: string; subject: { id: string; name: string }; semester: { id: string; name: string }; lecturer: { displayName: string } } };
+export type MySection = { status: string; section: { id: string; code: string; name: string; subject: { id: string; name: string; code?: string }; semester: { id: string; name: string }; lecturer: { displayName: string } } };
 
 export const enrollmentLabel = (status: string) => status === 'ENROLLED' ? 'Đang học' : status === 'WITHDRAWN' ? 'Đã rút' : status === 'COMPLETED' ? 'Đã hoàn thành' : status;
 
@@ -28,7 +29,11 @@ export function MyCourseSections() {
   useEffect(() => { refresh(); }, []);
   const semesters = [...new Map(items.map((item) => [item.section.semester.id, item.section.semester])).values()];
   const subjects = [...new Map(items.map((item) => [item.section.subject.id, item.section.subject])).values()];
-  const filtered = items.filter((item) => (!params.get('semester') || item.section.semester.id === params.get('semester')) && (!params.get('subject') || item.section.subject.id === params.get('subject')) && (params.get('status') ?? 'ENROLLED') === (item.status === 'ENROLLED' ? 'ENROLLED' : item.status));
+  // Đường dẫn cũ có thể giữ môn / học kỳ không còn trong đăng ký: bỏ qua, coi như "Tất cả".
+  const known = (list: { id: string }[], id: string | null) => (list.some((entry) => entry.id === id) ? id : null);
+  const semesterFilter = known(semesters, params.get('semester'));
+  const subjectFilter = known(subjects, params.get('subject'));
+  const filtered = items.filter((item) => (!semesterFilter || item.section.semester.id === semesterFilter) && (!subjectFilter || item.section.subject.id === subjectFilter) && (params.get('status') ?? 'ENROLLED') === (item.status === 'ENROLLED' ? 'ENROLLED' : item.status));
   const selected = filtered.find((item) => item.section.id === params.get('selected')) ?? filtered[0];
   const selectedSectionId = selected?.section.id;
   useEffect(() => {
@@ -57,7 +62,7 @@ export function MyCourseSections() {
     <PageIntro title="Lớp học phần của tôi" description="Xem lớp đang đăng ký và thông tin giảng dạy" />
     <div className="panel my-section-filters" role="group" aria-label="Lọc lớp học phần">
       <label>Học kỳ<select value={draft.semester} onChange={(event) => applyFilter({ semester: event.target.value })}><option value="">Tất cả học kỳ</option>{semesters.map((semester) => <option key={semester.id} value={semester.id}>{semester.name}</option>)}</select></label>
-      <label>Môn học<select value={draft.subject} onChange={(event) => applyFilter({ subject: event.target.value })}><option value="">Tất cả</option>{subjects.map((subject) => <option key={subject.id} value={subject.id}>{subject.name}</option>)}</select></label>
+      <SubjectFilter subjects={subjects} value={draft.subject} onChange={(subject) => applyFilter(filtersForSubject(items, draft, subject))} />
       <label>Trạng thái<select value={draft.status} onChange={(event) => applyFilter({ status: event.target.value })}><option value="ENROLLED">Đang học</option><option value="COMPLETED">Đã hoàn thành</option><option value="WITHDRAWN">Đã rút</option></select></label>
     </div>
     {loading ? <PageLoading compact /> : error ? <Notice tone="error">Không tải được lớp học phần: {error} <button className="button secondary small" onClick={refresh}>Thử lại</button></Notice> : !items.length ? <Empty icon={BookOpen} title="Chưa có lớp học phần" text="Bạn chưa có lớp học phần. Liên hệ kỹ thuật viên để kiểm tra đăng ký học." /> : !filtered.length ? <Notice tone="info">Không có lớp học phần phù hợp. <button className="button secondary small" onClick={() => { const defaults = { semester: '', subject: '', status: 'ENROLLED' }; setDraft(defaults); update(defaults); }}>Xóa lọc</button></Notice> : <div className={`my-section-layout${mobileDetail ? ' showing-detail' : ''}`}>

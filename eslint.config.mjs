@@ -5,7 +5,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/node_modules/**', '**/.pytest_cache/**', '**/.venv/**', 'test-results/**', 'playwright-report/**', 'backups/**', '.agents/**', 'coverage/**', 'tests/audit/**'] },
+  { ignores: ['**/dist/**', '**/node_modules/**', '**/.pytest_cache/**', '**/.venv/**', 'test-results/**', 'playwright-report/**', 'backups/**', '.agents/**', 'coverage/**', 'output/**', 'tests/audit/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

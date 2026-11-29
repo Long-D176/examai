@@ -1,3 +1,4 @@
+import { SubjectPicker } from './SubjectPicker';
 import { AccountList, AccountDetail } from './AccountComponents';
 import { LecturerSectionPicker } from './LecturerSectionPicker';
 import { FilterBar, FilterSearch, useUrlFilters } from './FilterBar';
@@ -285,6 +286,9 @@ export function AdminUsers({ currentUser, setError }: { currentUser: User } & Er
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [modal, setModal] = useState<'create' | 'edit' | 'subjects' | 'profile' | 'reset' | 'lock' | null>(null);
+  const [createSubjectIds, setCreateSubjectIds] = useState<string[]>([]);
+  const [createdMessage, setCreatedMessage] = useState('');
+  const [catalogLoading, setCatalogLoading] = useState(true);
   const [createRole, setCreateRole] = useState<Role>('STUDENT');
   const [importOpen, setImportOpen] = useState(false);
   const [formError, setFormError] = useState('');
@@ -299,6 +303,7 @@ export function AdminUsers({ currentUser, setError }: { currentUser: User } & Er
   const [catalogError, setCatalogError] = useState('');
   const loadCatalog = useCallback(() => {
     setCatalogError('');
+    setCatalogLoading(true);
     return Promise.all([
       api<{ items: Classroom[] }>('/classes'),
       api<{ items: Subject[] }>('/subjects'),
@@ -307,7 +312,7 @@ export function AdminUsers({ currentUser, setError }: { currentUser: User } & Er
         setClasses(c.items);
         setSubjects(s.items);
       })
-      .catch((error) => setCatalogError(error.message));
+      .catch((error) => setCatalogError(error.message)).finally(() => setCatalogLoading(false));
   }, []);
   useEffect(() => {
     void loadCatalog();
@@ -362,7 +367,8 @@ export function AdminUsers({ currentUser, setError }: { currentUser: User } & Er
     setBusy(true);
     setFormError('');
     try {
-      const updated = await api<User>(path, options);
+      const updated = await api<User & { subjectCount?: number }>(path, options);
+      if (path === '/users') setCreatedMessage(`Đã tạo ${updated.role === 'LECTURER' ? 'giảng viên' : 'sinh viên'} ${updated.displayName}${updated.subjectCount ? ` · gán ${updated.subjectCount} môn` : ''}`);
       if (target && updated?.id === target.id && updated.displayName) {
         // Mutation responses may omit memberships/assignments. Preserve them until refresh.
         setSelectedSnapshot((current) => (current?.id === target.id ? { ...current, ...updated } : current));
@@ -396,7 +402,7 @@ export function AdminUsers({ currentUser, setError }: { currentUser: User } & Er
     setFormError('');
     setModalUser(user ?? null);
     setNewSectionIds([]);
-    if (nextModal === 'create') setCreateRole('STUDENT');
+    if (nextModal === 'create') { setCreateRole('STUDENT'); setCreateSubjectIds([]); }
     setModal(nextModal);
   };
   const selectedSections = selected
@@ -423,7 +429,8 @@ export function AdminUsers({ currentUser, setError }: { currentUser: User } & Er
           </div>
         }
       />
-      {importOpen && <StudentImportDialog sections={classes} onClose={() => setImportOpen(false)} onImported={() => void load()} />}
+      {importOpen && <StudentImportDialog subjectsLoading={catalogLoading} subjectsError={catalogError} subjects={subjects} sections={classes} onClose={() => setImportOpen(false)} onImported={() => void load()} />}
+      {createdMessage && <p role="status">{createdMessage}</p>}
       <Surface>
         <FilterBar active={active} onClear={clear}>
           <label className="admin-search">
@@ -536,9 +543,9 @@ export function AdminUsers({ currentUser, setError }: { currentUser: User } & Er
             className="admin-form"
             onSubmit={(event) => {
               event.preventDefault();
-              const data = Object.fromEntries(
-                [...new FormData(event.currentTarget).entries()].filter(([, value]) => String(value).trim() !== ''),
-              );
+              const formData = new FormData(event.currentTarget);
+              const subjectIds = formData.getAll('subjectIds').map(String);
+              const data = { ...Object.fromEntries([...formData.entries()].filter(([key, value]) => key !== 'subjectIds' && String(value).trim() !== '')), ...(createRole === 'LECTURER' && subjectIds.length ? { subjectIds } : {}) };
               void save('/users', { method: 'POST', body: JSON.stringify(data) });
             }}
           >
@@ -552,11 +559,12 @@ export function AdminUsers({ currentUser, setError }: { currentUser: User } & Er
               <input name="password" type="password" minLength={8} autoComplete="new-password" required />
             </Field>
             <Field label="Vai trò">
-              <select name="role" value={createRole} onChange={(event) => setCreateRole(event.target.value as Role)}>
+              <select name="role" value={createRole} onChange={(event) => { setCreateRole(event.target.value as Role); setCreateSubjectIds([]); }}>
                 <option value="STUDENT">Thí sinh</option>
                 <option value="LECTURER">Giảng viên</option>
               </select>
             </Field>
+            {createRole === 'LECTURER' && <div className="subject-reveal"><SubjectPicker name="subjectIds" subjects={subjects} value={createSubjectIds} onChange={setCreateSubjectIds} loading={catalogLoading} disabled={busy} label="Môn phụ trách (không bắt buộc)" hint="Có thể sửa sau ở Phân công môn." />{catalogError && <p role="alert">{catalogError}</p>}</div>}
             {createRole === 'STUDENT' && (
               <>
                 <Field label="Mã sinh viên (không bắt buộc)">
@@ -565,7 +573,8 @@ export function AdminUsers({ currentUser, setError }: { currentUser: User } & Er
                 <p className="admin-form-note">Xếp sinh viên vào lớp học phần tại trang Lớp học phần.</p>
               </>
             )}
-            <DialogActions onCancel={() => setModal(null)} submit="Tạo tài khoản" disabled={busy} />
+            {formError && <p className="transfer-error" role="alert">{formError}</p>}
+            <DialogActions onCancel={() => setModal(null)} submit={createRole === 'LECTURER' ? 'Tạo giảng viên' : 'Tạo sinh viên'} disabled={busy} />
           </form>
         </Dialog>
       )}
@@ -707,7 +716,7 @@ export function AdminUsers({ currentUser, setError }: { currentUser: User } & Er
           </form>
         </Dialog>
       )}
-      {modal && modal !== 'edit' && formError && (
+      {modal && modal !== 'edit' && modal !== 'create' && formError && (
         <div className="admin-form-error" role="alert">
           {formError}
         </div>

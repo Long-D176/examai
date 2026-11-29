@@ -1,6 +1,7 @@
+import { PageFileDrop } from '../../PageFileDrop';
 import { SimilarQuestions, similarityLabel, type SimilarResult } from '../../SimilarQuestions';
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { isPdfFile, KNOWLEDGE_ACCEPT, PDF_FILE_ERROR, selectDroppedFile } from '../../pdf-upload';
+import { isPdfFile, KNOWLEDGE_ACCEPT, PDF_FILE_ERROR, SINGLE_FILE_ERROR } from '../../pdf-upload';
 import { Bot, Check, Pencil, Plus, Save, Send, ShieldCheck, Sparkles, Upload, X, Zap } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { api } from '../../api';
@@ -71,10 +72,17 @@ export function AiQuestions({ setError }: ErrorProp) {
   const [documentStatus, setDocumentStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const [draggingPdf, setDraggingPdf] = useState(false);
-  const pdfDragDepth = useRef(0);
+  const [fileFeedback, setFileFeedback] = useState('');
+  const [docSize, setDocSize] = useState(0);
   const uploadingPdf = useRef(false);
   const [editingCandidate, setEditingCandidate] = useState<string | null>(null);
   const pollSequence = useRef(0);
+  // Báo nhận tệp thành công chỉ hiện vài giây để không che form; đang tải và lỗi thì giữ nguyên.
+  useEffect(() => {
+    if (!fileFeedback.startsWith('Đã nhận')) return;
+    const timer = window.setTimeout(() => setFileFeedback(''), 5000);
+    return () => window.clearTimeout(timer);
+  }, [fileFeedback]);
   const submitButton = useRef<HTMLButtonElement>(null);
   const [aiConfig, setAiConfig] = useState<AiConfig | null>(null);
   useEffect(() => {
@@ -133,30 +141,25 @@ export function AiQuestions({ setError }: ErrorProp) {
     uploadingPdf.current = true;
     setError('');
     setBusy(true);
+    setFileFeedback(`Đang tải tài liệu: ${file.name}`);
     try {
       const d = await api<{ id: string; status: string; message?: string }>(
         '/knowledge/documents',
         { method: 'POST', body: form },
       );
       setDoc(d.id);
+      setDocSize(file.size);
+      setFileFeedback(`Đã nhận ${file.name}. Trạng thái: ${d.status}.`);
       setDocName(`${file.name} - ${d.status}`);
       setDocumentStatus(d.status);
       if (d.message) setError(d.message);
     } catch (err) {
+      setFileFeedback('Chưa tải được tài liệu. Xem thông báo lỗi trên trang.');
       setError((err as Error).message);
     } finally {
       uploadingPdf.current = false;
       setBusy(false);
     }
-  }
-  function dropPdf(event: React.DragEvent<HTMLLabelElement>) {
-    event.preventDefault();
-    event.stopPropagation();
-    pdfDragDepth.current = 0;
-    setDraggingPdf(false);
-    if (busy || uploadingPdf.current) return;
-    try { void upload(selectDroppedFile(event.dataTransfer)); }
-    catch (error) { setError((error as Error).message); }
   }
   async function generate(e: FormEvent<HTMLFormElement>) {
     if (aiConfig?.disabled) { e.preventDefault(); return; }
@@ -262,6 +265,8 @@ export function AiQuestions({ setError }: ErrorProp) {
   const isDemo = job?.isMock ?? aiConfig?.isMock ?? false;
   return (
     <>
+      <PageFileDrop enabled={!busy} destination="tài liệu nguồn" accept={KNOWLEDGE_ACCEPT} singleError={SINGLE_FILE_ERROR} typeError={PDF_FILE_ERROR} onFile={(file) => void upload(file)} onError={(message) => { setError(message); setFileFeedback('Chưa nhận được tài liệu. Kiểm tra định dạng và chỉ thả một tệp.'); }} onDraggingChange={setDraggingPdf} />
+      {fileFeedback && <div className="file-drop-feedback" role="status">{fileFeedback} <button type="button" className="button ghost small" aria-label="Ẩn thông báo tệp" onClick={() => setFileFeedback('')}><X size={16} aria-hidden="true" /></button></div>}
       <PageIntro
         title="Sinh câu hỏi bằng AI"
         description="Tạo câu nháp từ tài liệu và kiểm tra trước khi đưa vào ngân hàng."
@@ -272,28 +277,12 @@ export function AiQuestions({ setError }: ErrorProp) {
           <form className="form-grid" onSubmit={generate}>
             <Field label="Tài liệu nguồn">
               <label
-                className={`upload-box pdf-upload${draggingPdf && !busy ? ' is-dragging' : ''}`}
+                className={`file-pick upload-box pdf-upload${draggingPdf && !busy ? ' is-dragging' : ''}`}
                 aria-disabled={busy}
-                onDragEnter={(event) => {
-                  event.preventDefault();
-                  if (busy || !Array.from(event.dataTransfer.types).includes('Files')) return;
-                  pdfDragDepth.current += 1;
-                  setDraggingPdf(true);
-                }}
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  event.dataTransfer.dropEffect = busy ? 'none' : 'copy';
-                }}
-                onDragLeave={(event) => {
-                  event.preventDefault();
-                  pdfDragDepth.current = Math.max(0, pdfDragDepth.current - 1);
-                  if (pdfDragDepth.current === 0) setDraggingPdf(false);
-                }}
-                onDragEnd={() => { pdfDragDepth.current = 0; setDraggingPdf(false); }}
-                onDrop={dropPdf}
               >
                 <Upload size={20} />
                 <span>{docName || (documentRequired ? 'Chọn tài liệu nguồn (bắt buộc)' : 'Không dùng tài liệu (chế độ demo có thể sinh câu không kèm nguồn)')}</span>
+                <small>{busy ? 'Đang xử lý…' : docName ? `${Math.max(1, Math.round(docSize / 1024))} KB · bấm để chọn tệp khác` : 'PDF, DOCX, XLSX, CSV, TXT, MD'}</small>
                 <input type="file" accept={KNOWLEDGE_ACCEPT} disabled={busy} onChange={(event) => {
                   const file = event.currentTarget.files?.[0];
                   event.currentTarget.value = '';
@@ -301,7 +290,7 @@ export function AiQuestions({ setError }: ErrorProp) {
                 }} />
               </label>
               {doc && !documentRequired && <button type="button" className="button ghost small" onClick={() => { setDoc(''); setDocName(''); setDocumentStatus(''); }}>Bỏ tài liệu, tiếp tục không dùng nguồn</button>}
-              <small className="field-help">Bấm để chọn hoặc kéo thả một tệp vào khung trên: PDF, Word (.docx), Excel (.xlsx), CSV, TXT hoặc Markdown.</small>
+              <small className="field-help">Bấm để chọn hoặc thả một tệp ở bất kỳ đâu trên trang: PDF, Word (.docx), Excel (.xlsx), CSV, TXT hoặc Markdown.</small>
               {docName && <small className="field-help">Trạng thái tài liệu: {documentStatus}. Tài liệu phải sẵn sàng trước khi chọn làm nguồn.</small>}
             </Field>
             <Field label="Môn học">

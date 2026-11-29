@@ -1,4 +1,5 @@
-﻿import { useEffect, useRef, useState, type CSSProperties } from 'react';
+﻿import { PageFileDrop, selectPageFile } from '../../PageFileDrop';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -358,6 +359,11 @@ export function QuestionImport({
   const [progress, setProgress] = useState(0);
   const [acceptAi, setAcceptAi] = useState(true);
   const [over, setOver] = useState(false);
+  function pickFile(next: File) {
+    if (busy || preview || result) return;
+    try { setFile(selectPageFile([next], '.xlsx,.csv,.docx,.json,.jsonl')); setError(''); }
+    catch (cause) { setError((cause as Error).message); }
+  }
   const stop = useRef(false);
   const mounted = useRef(true);
   const committed = useRef(false);
@@ -545,6 +551,7 @@ export function QuestionImport({
       }
     >
       <div className="question-import">
+        <PageFileDrop enabled={!preview && !result && !busy} destination="câu hỏi" accept=".xlsx,.csv,.docx,.json,.jsonl" onFile={pickFile} onError={setError} onDraggingChange={setOver} />
         <ol className="qi-steps" aria-label="Các bước nhập câu hỏi">
           {['Tải tệp', 'Rà soát', 'Hoàn tất'].map((name, i) => (
             <li
@@ -568,16 +575,10 @@ export function QuestionImport({
               <div className="qi-upload-main">
                 {select}
                 <div
-                  className={`qi-drop${over ? ' over' : ''}${file ? ' has-file' : ''}`}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setOver(true);
-                  }}
-                  onDragLeave={() => setOver(false)}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setOver(false);
-                    setFile(e.dataTransfer.files[0] ?? null);
+                  className={`file-pick qi-drop${over ? ' over' : ''}${file ? ' has-file' : ''}`}
+                  aria-disabled={busy}
+                  onClick={(event) => {
+                    if (!busy && !(event.target as HTMLElement).closest('label, input')) input.current?.click();
                   }}
                 >
                   <span className="qi-drop-icon" aria-hidden="true">
@@ -586,7 +587,7 @@ export function QuestionImport({
                   <span className="qi-drop-text">
                     <strong>{file?.name ?? 'Kéo tệp câu hỏi vào đây'}</strong>
                     <small>
-                      {file
+                      {busy ? 'Đang kiểm tra tệp…' : file
                         ? `${fileSize(file.size)} · sẵn sàng kiểm tra`
                         : 'Excel, CSV, Word, JSON hoặc JSONL · tối đa 5.000 dòng'}
                     </small>
@@ -599,12 +600,13 @@ export function QuestionImport({
                       aria-label="Tệp câu hỏi"
                       type="file"
                       accept=".xlsx,.csv,.docx,.json,.jsonl"
-                      onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                      disabled={busy}
+                      onChange={(e) => { const next = e.target.files?.[0]; e.target.value = ''; if (next) pickFile(next); }}
                     />
                   </label>
                 </div>
                 <div className="qi-upload-submit">
-                  <p>Chưa có gì được lưu. Bạn sẽ rà soát và sửa từng dòng trước khi nhập.</p>
+                  <p>Có thể thả tệp ở bất kỳ đâu trên trang. Bạn sẽ rà soát và sửa từng dòng trước khi nhập.</p>
                   <button
                     className="button primary"
                     disabled={!file || busy}

@@ -1,0 +1,49 @@
+.page-file-drop, .file-drop-feedback { --file-accent: var(--primary, var(--accent)); color: var(--text); }
+.page-file-drop-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.page-file-drop {
+  position: fixed; inset: 0; z-index: 2147483646; pointer-events: none;
+  margin: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0;
+  display: grid; place-items: center; padding: 20px;
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  box-shadow: inset 0 0 0 3px var(--file-accent);
+  animation: file-drop-appear 140ms ease-out;
+}
+.page-file-drop-card {
+  display: grid; justify-items: center; gap: 10px; width: min(100%, 430px);
+  padding: 28px 20px; text-align: center; border: 2px dashed var(--file-accent);
+  border-radius: var(--r-md, var(--radius-lg, 8px)); background: var(--surface);
+}
+.page-file-drop-card svg { color: var(--file-accent); }
+.page-file-drop-card strong { font-size: 1.1rem; }
+.page-file-drop-card small { color: var(--muted); overflow-wrap: anywhere; }
+.file-drop-feedback {
+  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 2147483645;
+  display: flex; align-items: center; gap: 12px;
+  width: max-content; max-width: calc(100vw - 32px); padding: 8px 8px 8px 16px;
+  background: var(--surface); border: 1px solid var(--file-accent); border-radius: var(--r-sm, var(--radius, 6px));
+  box-shadow: 0 4px 20px color-mix(in srgb, var(--text) 12%, transparent); overflow-wrap: anywhere; font-size: .875rem;
+}
+/* Cùng vật liệu và nhịp gọn, giữ selector của hai site. */
+.file-pick.qi-drop, label.file-pick.dropzone, label.file-pick.pdf-upload {
+  --file-accent: var(--primary, var(--accent));
+  position: relative; display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start;
+  gap: 10px 12px; min-height: 88px; padding: 14px 16px;
+  border: 1px dashed var(--border-strong, var(--control-border, var(--border)));
+  border-radius: var(--r-sm, var(--radius, 6px)); background: var(--surface-2); color: var(--text);
+  text-align: left; cursor: pointer; transition: none;
+}
+.file-pick strong, .file-pick span { min-width: 0; overflow-wrap: anywhere; }
+.file-pick small { color: var(--muted); font-size: .78rem; }
+.file-pick > svg { flex-shrink: 0; color: var(--file-accent); }
+label.file-pick.dropzone strong { flex: 1 1 200px; }
+label.file-pick.dropzone small { flex-basis: 100%; }
+.file-pick.pdf-upload > span { flex: 1 1 180px; }
+.file-pick.pdf-upload > small { flex-basis: 100%; }
+.file-pick:is(.is-dragging, .is-over, .over) {
+  border-color: var(--file-accent); background: color-mix(in srgb, var(--file-accent) 9%, var(--surface)); transform: none;
+}
+.file-pick:focus-within { outline: 2px solid var(--file-accent); outline-offset: 3px; }
+.file-pick[aria-disabled='true'] { opacity: .65; cursor: wait; }
+@keyframes file-drop-appear { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .page-file-drop { animation: none; } }
+@media (max-width: 400px) { .page-file-drop { padding: 12px; } .page-file-drop-card { padding: 22px 14px; } }

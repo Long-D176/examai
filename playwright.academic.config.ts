@@ -9,7 +9,7 @@ export default defineConfig({
   testIgnore: ['**/question-import.spec.ts'],
   // PLAYWRIGHT_CHANNEL=chrome dùng Chrome đã cài trên máy thay cho trình duyệt tải bằng `playwright install`.
   use: { baseURL: 'http://127.0.0.1:5174', trace: 'retain-on-failure', channel: process.env.PLAYWRIGHT_CHANNEL || undefined },
-  webServer: [
+  webServer: process.env.E2E_EXTERNAL_SERVERS === 'true' ? undefined : [
     { command: 'pnpm --filter @examai/api dev', url: 'http://127.0.0.1:3001/api/v1/health/live', reuseExistingServer: false,
       env: { DATABASE_URL: database, PORT: '3001', APP_ORIGIN: 'http://127.0.0.1:5174', NODE_ENV: 'development', THROTTLE_LOGIN_LIMIT: '1000' } },
     { command: 'pnpm --filter @examai/web dev --port 5174', url: 'http://127.0.0.1:5174', reuseExistingServer: false,

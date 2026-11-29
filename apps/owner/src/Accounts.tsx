@@ -1,3 +1,4 @@
+import { SubjectPicker, subjectCatalogHref, type SubjectOption } from '../../web/src/SubjectPicker';
 import { AccountImport } from './AccountImport';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, errorText, MANAGED_ROLES, ROLE_LABEL, type Lookups, type ManagedRole, type OwnerUser, type Role } from './api';
@@ -17,6 +18,8 @@ export function Accounts() {
   const [importing, setImporting] = useState(false);
   const [creating, setCreating] = useState(false);
   const [action, setAction] = useState<Action>(null);
+  const [lookupLoading, setLookupLoading] = useState(true);
+  const [lookupError, setLookupError] = useState('');
   const [lookups, setLookups] = useState<Lookups>({ subjects: [], courseSections: [] });
 
   const load = useCallback(async () => {
@@ -25,7 +28,7 @@ export function Accounts() {
     try { setItems((await api<{ items: OwnerUser[] }>(`/users?${query}`)).items); } catch (err) { setError(errorText(err)); } finally { setLoading(false); }
   }, [search, role, status]);
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
-  useEffect(() => { api<Lookups>('/lookups').then(setLookups).catch(() => undefined); }, []);
+  useEffect(() => { api<Lookups>('/lookups').then(setLookups).catch(err => setLookupError(errorText(err))).finally(() => setLookupLoading(false)); }, []);
 
   function done(message: string) { setAction(null); setCreating(false); setFlash(message); void load(); }
 
@@ -72,8 +75,8 @@ export function Accounts() {
           </tbody>
         </table>
       </div>
-      {importing && <AccountImport sections={lookups.courseSections} onClose={() => setImporting(false)} onImported={() => { void load(); }} />}
-      {creating && <CreateDialog onClose={() => setCreating(false)} onDone={(u) => done(`Đã tạo ${ROLE_LABEL[u.role]} ${u.email}. Người dùng phải đổi mật khẩu ở lần đăng nhập đầu.`)} />}
+      {importing && <AccountImport subjectsLoading={lookupLoading} subjectsError={lookupError} subjects={lookups.subjects} sections={lookups.courseSections} onClose={() => setImporting(false)} onImported={() => { void load(); }} />}
+      {creating && <CreateDialog loading={lookupLoading} catalogError={lookupError} subjects={lookups.subjects} onClose={() => setCreating(false)} onDone={(u) => done(`Đã tạo ${ROLE_LABEL[u.role]} ${u.email}${u.subjectCount ? ` · gán ${u.subjectCount} môn` : ''}. Người dùng phải đổi mật khẩu ở lần đăng nhập đầu.`)} />}
       {action?.kind === 'role' && <RoleChangeDialog user={action.user} lookups={lookups} onClose={() => setAction(null)} onDone={(r) => done(`Đã đổi ${action.user.email} thành ${ROLE_LABEL[r]}. Tài khoản đã bị đăng xuất khỏi mọi thiết bị.`)} />}
       {(action?.kind === 'lock' || action?.kind === 'unlock') && <StatusDialog user={action.user} lock={action.kind === 'lock'} onClose={() => setAction(null)} onDone={done} />}
       {action?.kind === 'reset' && <ResetDialog user={action.user} onClose={() => setAction(null)} onDone={done} />}
@@ -81,8 +84,9 @@ export function Accounts() {
   );
 }
 
-function CreateDialog({ onClose, onDone }: { onClose: () => void; onDone: (user: OwnerUser) => void }) {
+function CreateDialog({ loading, catalogError, subjects, onClose, onDone }: { loading: boolean; catalogError: string; subjects: SubjectOption[]; onClose: () => void; onDone: (user: OwnerUser & { subjectCount?: number }) => void }) {
   const [role, setRole] = useState<ManagedRole>('STUDENT');
+  const [subjectIds, setSubjectIds] = useState<string[]>([]);
   const [form, setForm] = useState({ email: '', displayName: '', password: '', studentCode: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -90,7 +94,7 @@ function CreateDialog({ onClose, onDone }: { onClose: () => void; onDone: (user:
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true); setError('');
-    const body = { email: form.email, displayName: form.displayName, password: form.password, role,
+    const body = { ...(role === 'LECTURER' && subjectIds.length ? { subjectIds } : {}), email: form.email, displayName: form.displayName, password: form.password, role,
       ...(role === 'STUDENT' && form.studentCode.trim() ? { studentCode: form.studentCode.trim() } : {}) };
     try { onDone(await api<OwnerUser>('/users', { method: 'POST', body })); } catch (err) { setError(errorText(err)); } finally { setBusy(false); }
   }
@@ -98,11 +102,12 @@ function CreateDialog({ onClose, onDone }: { onClose: () => void; onDone: (user:
     <Modal title="Tạo tài khoản" onClose={onClose}>
       <form className="form" onSubmit={submit}>
         <fieldset className="segmented"><legend>Vai trò</legend>
-          {MANAGED_ROLES.map((r) => <label key={r} className={role === r ? 'seg active' : 'seg'}><input type="radio" name="role" value={r} checked={role === r} onChange={() => setRole(r)} />{ROLE_LABEL[r]}</label>)}
+          {MANAGED_ROLES.map((r) => <label key={r} className={role === r ? 'seg active' : 'seg'}><input type="radio" name="role" value={r} checked={role === r} onChange={() => { setRole(r); setSubjectIds([]); }} />{ROLE_LABEL[r]}</label>)}
         </fieldset>
         <label>Họ tên<input required minLength={2} maxLength={120} value={form.displayName} onChange={(e) => set('displayName')(e.target.value)} /></label>
         <label>Email<input type="email" required value={form.email} onChange={(e) => set('email')(e.target.value)} /></label>
         <label>Mật khẩu tạm<input type="text" required minLength={8} autoComplete="off" value={form.password} onChange={(e) => set('password')(e.target.value)} /><span className="hint">Người dùng phải đổi ở lần đăng nhập đầu.</span></label>
+        {role === 'LECTURER' && <div className="subject-reveal"><SubjectPicker loading={loading} subjects={subjects} value={subjectIds} onChange={setSubjectIds} disabled={busy} label="Môn phụ trách (không bắt buộc)" hint="Có thể sửa sau ở Phân công môn." emptyCatalogHint={<a href={subjectCatalogHref()} target="_blank" rel="noreferrer">Thêm môn ở trang Môn học của ứng dụng đào tạo.</a>} />{catalogError && <p className="alert error" role="alert">{catalogError}</p>}</div>}
         {role === 'STUDENT' && <>
           <label>Mã sinh viên<input maxLength={50} value={form.studentCode} onChange={(e) => set('studentCode')(e.target.value)} /></label>
         </>}

@@ -1,3 +1,5 @@
+import { createLecturerWithSubjects, importLecturerSubjects } from '../e2e/lecturer-subjects';
+import { login, openAccount } from '../e2e/helpers';
 import { test, expect, type Page } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 import { hash } from 'argon2';
@@ -158,4 +160,38 @@ Giảng viên nhập CSV,${email},Giảng viên`) });
   await dialog.getByRole('button', { name: 'Đóng', exact: true }).last().click();
   await page.getByPlaceholder('Tên hoặc email').fill(email);
   await expect(page.getByRole('row').filter({ hasText: email })).toHaveCount(1);
+});
+
+for (const reduced of [false, true]) test('môn phụ trách: Owner tạo và nhập giảng viên' + (reduced ? ' với reduced motion' : ''), async ({ page, browser }) => {
+  if (!new URL(process.env.DATABASE_URL ?? '').pathname.endsWith('_test')) throw new Error('Only *_test databases');
+  const subjects = [];
+  const marker = 'subjects-' + reduced + '-' + tag;
+  const manualEmail = 'manual-' + marker + '@test.local';
+  const importEmail = 'import-' + marker + '@test.local';
+  const technicianEmail = 'tech-' + marker + '@test.local';
+  try {
+    for (let i = 0; i < 3; i++) subjects.push(await db.subject.create({data:{code: marker + '-' + i,name: i ? 'Tên môn trùng ' + marker : 'Cơ sở dữ liệu ' + marker}}));
+    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
+    await ownerLogin(page);
+    await createLecturerWithSubjects(page, true, manualEmail, subjects, !reduced);
+    const lecturer = await db.user.findUniqueOrThrow({where:{email:manualEmail}}); created.push(lecturer.id);
+    expect(await db.lecturerSubject.count({where:{lecturerId:lecturer.id}})).toBe(2);
+    await importLecturerSubjects(page, true, importEmail, subjects, !reduced);
+    const imported = await db.user.findUniqueOrThrow({where:{email:importEmail}}); created.push(imported.id);
+    expect(await db.lecturerSubject.findMany({where:{lecturerId:imported.id},select:{subjectId:true}})).toEqual([{subjectId:subjects[1].id}]);
+    // Phân công môn thuộc app vận hành; kiểm lại UI bằng phiên TECHNICIAN riêng.
+    const technician = await db.user.create({data:{email:technicianEmail,displayName:marker,role:'TECHNICIAN',passwordHash:await hash(ownerPassword)}}); created.push(technician.id);
+    const app = await browser.newPage({baseURL:APP});
+    try {
+      await login(app, technicianEmail, ownerPassword); await openAccount(app, manualEmail);
+      await app.getByRole('button',{name:'Phân công môn',exact:true}).click();
+      await expect(app.getByRole('dialog').getByRole('checkbox',{checked:true})).toHaveCount(2);
+      for (const subject of subjects.slice(0,2)) await expect(app.getByRole('dialog').locator('input[value="' + subject.id + '"]')).toBeChecked();
+    } finally { await app.close(); }
+  } finally {
+    const ids = (await db.user.findMany({where:{email:{in:[manualEmail,importEmail,technicianEmail]}},select:{id:true}})).map(user=>user.id);
+    await db.auditLog.deleteMany({where:{actorId:{in:ids}}});
+    await db.user.deleteMany({where:{id:{in:ids}}});
+    await db.subject.deleteMany({where:{id:{in:subjects.map(s=>s.id)}}});
+  }
 });

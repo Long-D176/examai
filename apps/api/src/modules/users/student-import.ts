@@ -1,16 +1,17 @@
 /** Nhận diện cột và chuẩn hóa dòng cho việc nhập danh sách sinh viên/giảng viên từ CSV/Excel/Word/PDF. Không chạm DB. */
 
-export type StudentField = 'studentCode' | 'displayName' | 'lastName' | 'firstName' | 'email' | 'role' | 'index';
+export type StudentField = 'studentCode' | 'displayName' | 'lastName' | 'firstName' | 'email' | 'role' | 'subjects' | 'index';
 export type ImportRole = 'STUDENT' | 'LECTURER';
 
-export type StudentRow = { rowNumber: number; studentCode: string; displayName: string; email: string; role?: string };
+export type StudentRow = { rowNumber: number; studentCode: string; displayName: string; email: string; role?: string; subjects?: string };
 
-const fold = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export const fold = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 const ALIASES: [StudentField, string[]][] = [
   ['index', ['stt', 'tt', 'so tt', 'no', '#']],
   ['studentCode', ['ma sv', 'mssv', 'ma sinh vien', 'ma so sinh vien', 'ma hoc vien', 'ma so', 'student code', 'student id', 'studentcode', 'code', 'ma']],
   ['displayName', ['ho ten', 'ho va ten', 'ho va ten sinh vien', 'ten sinh vien', 'full name', 'fullname', 'name', 'display name', 'hoten']],
+  ['subjects', ['mon', 'mon hoc', 'ten mon', 'ten mon hoc', 'ma mon', 'ma mon hoc', 'mon phu trach', 'mon giang day', 'mon day', 'subject', 'subjects', 'course', 'courses']],
   ['lastName', ['ho', 'ho dem', 'ho va ten dem', 'ho lot', 'last name']],
   ['firstName', ['ten', 'first name', 'given name']],
   ['email', ['email', 'e mail', 'thu dien tu', 'mail', 'email sinh vien']],
@@ -79,7 +80,7 @@ export function extractStudentRows(rows: string[][]): { rows: StudentRow[]; colu
     // Bỏ dòng lặp lại tiêu đề (bảng PDF/Word nhiều trang) và dòng tổng cộng không có dữ liệu chính.
     if (detectHeader([cells])) return;
     const name = get(cells, 'displayName') || [get(cells, 'lastName'), get(cells, 'firstName')].filter(Boolean).join(' ');
-    const row = { rowNumber: header.index + i + 2, studentCode: get(cells, 'studentCode'), displayName: name, email: get(cells, 'email'), role: get(cells, 'role') };
+    const row = { rowNumber: header.index + i + 2, studentCode: get(cells, 'studentCode'), displayName: name, email: get(cells, 'email'), role: get(cells, 'role'), ...(columns.subjects !== undefined ? { subjects: get(cells, 'subjects') } : {}) };
     if (row.studentCode || row.displayName || row.email) out.push(row);
   });
   return { rows: out, columns: Object.keys(columns) as StudentField[], headerFound: true };
@@ -107,12 +108,13 @@ export function normalizeStudentRows(rows: StudentRow[], options: { emailDomain?
     if (parsedRole === undefined) issues.push({ field: 'role', message: `Vai trò "${input.role}" không hợp lệ — chọn Sinh viên hoặc Giảng viên` });
     else if (parsedRole === '') issues.push({ field: 'role', message: MISSING_ROLE });
     const isStudent = role === 'STUDENT';
+    const subjectTokens = role === 'LECTURER' ? splitSubjectCell(input.subjects ?? '') : [];
     // Chưa có vai trò: giữ mã SV để khi Admin chọn "Sinh viên" thì dùng được ngay.
     const studentCode = role === 'LECTURER' || role === 'TECHNICIAN' ? '' : input.studentCode.replace(/\s+/g, '').toUpperCase();
     const displayName = input.displayName.replace(/\s+/g, ' ').trim().normalize('NFC');
     let email = input.email.trim().toLowerCase();
     if (!email && isStudent && studentCode && domain) email = `${studentCode.toLowerCase()}@${domain}`;
-    if (role === 'TECHNICIAN') return { rowNumber: input.rowNumber, studentCode, displayName, email, role, skip: true, issues: [] as RowIssue[] };
+    if (role === 'TECHNICIAN') return { rowNumber: input.rowNumber, studentCode, displayName, email, role, subjectTokens, skip: true, issues: [] as RowIssue[] };
     if (isStudent && !studentCode) issues.push({ field: 'studentCode', message: 'Thiếu mã sinh viên' });
     else if (isStudent && !CODE.test(studentCode)) issues.push({ field: 'studentCode', message: 'Mã sinh viên chỉ gồm chữ, số, dấu chấm, gạch (2–50 ký tự)' });
     if (displayName.length < 2) issues.push({ field: 'displayName', message: 'Thiếu họ tên' });
@@ -124,7 +126,7 @@ export function normalizeStudentRows(rows: StudentRow[], options: { emailDomain?
     if (studentCode && seenCode.has(studentCode)) issues.push({ field: 'studentCode', message: `Trùng mã sinh viên với dòng ${seenCode.get(studentCode)}` });
     if (email && !seenEmail.has(email)) seenEmail.set(email, input.rowNumber);
     if (studentCode && !seenCode.has(studentCode)) seenCode.set(studentCode, input.rowNumber);
-    return { rowNumber: input.rowNumber, studentCode, displayName, email, role, skip: false, issues };
+    return { rowNumber: input.rowNumber, studentCode, displayName, email, role, subjectTokens, skip: false, issues };
   });
 }
 
@@ -138,4 +140,14 @@ export function initialPassword(random: (n: number) => Buffer) {
   // Trộn vị trí để ba ký tự bắt buộc không luôn ở đầu.
   for (let i = chars.length - 1; i > 0; i--) { const j = bytes[12 + (i % 12)] % (i + 1); [chars[i], chars[j]] = [chars[j], chars[i]]; }
   return chars.join('');
+}
+
+/** Giữ dấu phẩy để đối chiếu nguyên tên môn trước khi thử tách. */
+export function splitSubjectCell(value: string): string[] {
+  const seen = new Set<string>();
+  return value.split(/[;|\r\n]+/).map(token => token.trim()).filter(token => {
+    const key = fold(token);
+    if (!key || seen.has(key)) return false;
+    seen.add(key); return true;
+  });
 }

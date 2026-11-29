@@ -1,5 +1,7 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Role, UserStatus } from '@prisma/client';
 import {
+  ArrayMaxSize,
   ArrayNotEmpty,
   ArrayUnique,
   IsArray,
@@ -15,6 +17,9 @@ import {
 } from 'class-validator';
 
 export class CreateUserDto {
+  /** Môn phụ trách, chỉ dùng khi tạo giảng viên. */
+  @ApiPropertyOptional({ type: [String], format: 'uuid', maxItems: 50, uniqueItems: true, description: 'Môn phụ trách, chỉ áp dụng cho giảng viên; không bắt buộc.' })
+  @IsOptional() @IsArray() @ArrayUnique() @ArrayMaxSize(50) @IsUUID('4', { each: true }) subjectIds?: string[];
   @IsEmail() email!: string;
   @IsString() @MinLength(2) @MaxLength(120) displayName!: string;
   @IsString() @MinLength(8) password!: string;

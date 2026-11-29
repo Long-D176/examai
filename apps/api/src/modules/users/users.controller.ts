@@ -1,3 +1,4 @@
+import { assertSubjectsExist, addLecturerSubjects } from './lecturer-subjects';
 import {
   BadRequestException,
   Body,
@@ -260,6 +261,8 @@ export class UsersController {
     if (!isStudent && dto.studentCode)
       throw new BadRequestException('Mã sinh viên chỉ dành cho tài khoản thí sinh');
     const studentCode = dto.studentCode?.trim().toUpperCase();
+    if (dto.subjectIds?.length && dto.role !== 'LECTURER') throw new BadRequestException('Môn phụ trách chỉ dành cho giảng viên');
+    const subjectIds = await assertSubjectsExist(this.prisma, dto.subjectIds ?? []);
     const passwordHash = await hash(dto.password);
     return this.prisma.$transaction(async (tx) => {
       const result = await tx.user.create({
@@ -282,15 +285,16 @@ export class UsersController {
           canReviewQuestions: true,
         },
       });
+      const subjectCount = await addLecturerSubjects(tx, result.id, subjectIds);
       await tx.auditLog.create({
         data: {
           actorId: actor.id,
-          action: 'Tạo tài khoản',
+          action: 'Tạo tài khoản', ...(subjectIds.length ? { diff: { subjectIds } } : {}),
           entityType: 'Người dùng',
           entityId: result.id,
         },
       });
-      return result;
+      return { ...result, subjectCount };
     });
   }
 

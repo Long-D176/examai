@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { detectHeader, extractStudentRows, initialPassword, matchHeader, MISSING_ROLE, normalizeStudentRows, parseRole } from './student-import';
+import { detectHeader, extractStudentRows, initialPassword, matchHeader, MISSING_ROLE, normalizeStudentRows, parseRole, splitSubjectCell } from './student-import';
 
 describe('matchHeader', () => {
   it.each([
@@ -100,5 +100,16 @@ describe('vai trò khi nhập', () => {
 
   it.each([['Sinh viên', 'STUDENT'], ['GV', 'LECTURER'], ['lecturer', 'LECTURER'], ['Admin', 'TECHNICIAN'], ['', ''], ['Khác', undefined]])('parseRole(%s) = %s', (value, expected) => {
     expect(parseRole(value)).toBe(expected);
+  });
+});
+
+describe('subject columns', () => {
+  it.each(['Môn', 'Môn học', 'Tên môn', 'Tên môn học (bắt buộc)', 'Mã môn', 'Mã môn học', 'Môn phụ trách', 'Môn giảng dạy', 'Môn dạy', 'Subject', 'Subjects', 'Course', 'Courses'])('recognizes %s', header => expect(matchHeader(header)).toBe('subjects'));
+  it('does not confuse course section with subject', () => expect(matchHeader('Lớp học phần')).toBeUndefined());
+  it('splits delimiters, keeps commas and removes folded duplicates', () => expect(splitSubjectCell(' CS101; cs101 | Cơ sở dữ liệu\nco so du lieu; Toán, Tin ')).toEqual(['CS101', 'Cơ sở dữ liệu', 'Toán, Tin']));
+  it('extracts subjects and ignores student subject cells', () => {
+    const extracted = extractStudentRows([['Họ tên', 'Email', 'Vai trò', 'Tên môn học (bắt buộc)'], ['Teacher One', 'one@test.local', 'LECTURER', 'CS101; DB201'], ['Student Two', 'two@test.local', 'STUDENT', 'CS101']]);
+    expect(extracted.columns).toContain('subjects');
+    expect(normalizeStudentRows(extracted.rows).map(row => row.subjectTokens)).toEqual([['CS101', 'DB201'], []]);
   });
 });

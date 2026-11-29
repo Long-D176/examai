@@ -1,3 +1,4 @@
+import { assertSubjectsExist, addLecturerSubjects } from '../users/lecturer-subjects';
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Prisma } from '@prisma/client';
@@ -55,13 +56,16 @@ export class OwnerUsersController {
     if (await this.prisma.user.findUnique({ where: { email }, select: { id: true } })) throw new ConflictException('Email đã tồn tại');
     const studentCode = dto.studentCode?.trim().toUpperCase();
     if (studentCode && await this.prisma.studentProfile.findUnique({ where: { studentCode }, select: { userId: true } })) throw new ConflictException('Mã sinh viên đã tồn tại');
+    if (dto.subjectIds?.length && dto.role !== 'LECTURER') throw new BadRequestException('Môn phụ trách chỉ dành cho giảng viên');
+    const subjectIds = await assertSubjectsExist(this.prisma, dto.subjectIds ?? []);
     const passwordHash = await hash(dto.password);
     return this.prisma.$transaction(async tx => {
       const user = await tx.user.create({ data: { email, displayName: dto.displayName.trim(), role: dto.role, passwordHash, mustChangePassword: true,
         ...(dto.role === 'STUDENT' && dto.studentCode ? { studentProfile: { create: { studentCode: studentCode! } } } : {}),
       }, select: userSelect });
-      await tx.auditLog.create({ data: { actorId: actor.id, action: 'Tạo tài khoản', entityType: 'Người dùng', entityId: user.id } });
-      return user;
+      const subjectCount = await addLecturerSubjects(tx, user.id, subjectIds);
+      await tx.auditLog.create({ data: { actorId: actor.id, action: 'Tạo tài khoản', ...(subjectIds.length ? { diff: { subjectIds } } : {}), entityType: 'Người dùng', entityId: user.id } });
+      return { ...user, subjectCount };
     });
   }
   @Patch('users/:id')

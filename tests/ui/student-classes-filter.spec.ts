@@ -60,15 +60,15 @@ test('01: HK1 + hoàn thành → chọn môn đang học hiện ngay; reload/bac
   await choose(page, dsa);
   await filters(page, 'hk1', 'dsa', 'ENROLLED', dsa);
   await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page)).toContainText('DSA-1');
+  await expect(rows(page)).toHaveText([/DSA-1/]);
   await page.reload();
   await filters(page, 'hk1', 'dsa', 'ENROLLED', dsa);
-  await expect(rows(page)).toContainText('DSA-1');
+  await expect(rows(page)).toHaveText([/DSA-1/]);
   await page.goBack();
   await filters(page, 'hk1', '', 'COMPLETED', 'Tất cả');
   await page.goForward();
   await filters(page, 'hk1', 'dsa', 'ENROLLED', dsa);
-  await expect(rows(page)).toContainText('DSA-1');
+  await expect(rows(page)).toHaveText([/DSA-1/]);
 });
 
 test('02: nhiều đăng ký — ưu tiên học kỳ trước trạng thái, giữ cả hai nếu khớp', async ({ page }) => {
@@ -76,23 +76,23 @@ test('02: nhiều đăng ký — ưu tiên học kỳ trước trạng thái, gi
   await choose(page, 'Mạng máy tính');
   await filters(page, 'hk1', 'net', 'ENROLLED', 'Mạng máy tính');
   await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page)).toContainText('NET-1');
+  await expect(rows(page)).toHaveText([/NET-1/]);
   await status(page).selectOption('WITHDRAWN');
   await choose(page, 'Mạng máy tính');
   await filters(page, 'hk1', 'net', 'WITHDRAWN', 'Mạng máy tính');
-  await expect(rows(page)).toContainText('NET-R');
+  await expect(rows(page)).toHaveText([/NET-R/]);
   await semester(page).selectOption('');
   await status(page).selectOption('COMPLETED');
   await choose(page, 'Mạng máy tính');
   await filters(page, '', 'net', 'COMPLETED', 'Mạng máy tính');
-  await expect(rows(page)).toContainText('NET-0');
+  await expect(rows(page)).toHaveText([/NET-0/]);
 });
 
 test('03: môn không có trong học kỳ — bỏ học kỳ, giữ trạng thái nếu có', async ({ page }) => {
   await open(page, '?semester=hk1&status=COMPLETED');
   await choose(page, 'Cơ sở dữ liệu');
   await filters(page, '', 'db', 'COMPLETED', 'Cơ sở dữ liệu');
-  await expect(rows(page)).toContainText('DB-0');
+  await expect(rows(page)).toHaveText([/DB-0/]);
 });
 
 test('04: tìm không dấu/hoa thường/đ-d, không kết quả và chọn Tất cả', async ({ page }) => {
@@ -158,10 +158,10 @@ test('07: môn trùng tên vẫn lọc độc lập theo ID', async ({ page }) =
   await options(page).nth(1).click();
   await filters(page, '', 'dup-b', 'ENROLLED', 'Môn trùng tên (DUP-B)');
   await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page)).toContainText('DUP-B');
+  await expect(rows(page)).toHaveText([/DUP-B/]);
   await choose(page, 'Môn trùng tên (DUP-A)');
   await filters(page, '', 'dup-a', 'ENROLLED', 'Môn trùng tên (DUP-A)');
-  await expect(rows(page)).toContainText('DUP-A');
+  await expect(rows(page)).toHaveText([/DUP-A/]);
 });
 
 test('08: đăng ký rỗng vẫn tìm/đóng/chọn Tất cả an toàn', async ({ page }) => {
@@ -210,6 +210,6 @@ for (const theme of ['light', 'dark'] as const) {
     const last = options(page).last();
     await expect(last).toBeInViewport();
     await search(page).press('Enter');
-    await expect(rows(page)).toContainText('EXTRA-19');
+    await expect(rows(page)).toHaveText([/EXTRA-19/]);
   });
 }

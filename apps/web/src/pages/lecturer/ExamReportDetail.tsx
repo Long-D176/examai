@@ -141,27 +141,14 @@ export function ExamReportDetail({ exam, user, setError, onExamUpdated, onPublis
                 <label>
                   <input
                     type="checkbox"
-                    checked={permissions.showAnswers}
+                    checked={permissions.showAnswers && permissions.showExplanations}
                     onChange={(event) =>
-                      setPermissions({ ...permissions, showAnswers: event.target.checked })
+                      setPermissions({ ...permissions, showAnswers: event.target.checked, showExplanations: event.target.checked })
                     }
                   />
                   <span>
-                    <strong>Hiển thị đáp án đúng</strong>
-                    <small>Cho phép đối chiếu lựa chọn và đáp án.</small>
-                  </span>
-                </label>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={permissions.showExplanations}
-                    onChange={(event) =>
-                      setPermissions({ ...permissions, showExplanations: event.target.checked })
-                    }
-                  />
-                  <span>
-                    <strong>Hiển thị lời giải</strong>
-                    <small>Công bố lời giải đã lưu trong ngân hàng.</small>
+                    <strong>Hiển thị đáp án và lời giải</strong>
+                    <small>Cho phép đối chiếu đáp án đúng và xem lời giải đã lưu trong ngân hàng.</small>
                   </span>
                 </label>
               </div>
@@ -225,7 +212,7 @@ export function ExamReportDetail({ exam, user, setError, onExamUpdated, onPublis
               </div>
             </div>}
           </Panel>
-          {publishConfirm && <Modal title="Xác nhận công bố kết quả" onClose={() => setPublishConfirm(false)}><p><strong>{currentExam?.title}</strong></p><p>Thí sinh sẽ được phép xem: {permissions.showScore ? 'điểm' : 'không xem điểm'}{permissions.showAnswers ? ', đáp án đúng' : ''}{permissions.showExplanations ? ', lời giải' : ''}.</p><p>Kiểm tra lại tên kỳ thi và phạm vi trước khi xác nhận.</p><div className="form-actions"><button className="button secondary" disabled={publishing} onClick={() => setPublishConfirm(false)}>Quay lại</button><button className="button primary" disabled={publishing || loading || !stats} onClick={() => { setPublishConfirm(false); void publishResults(); }}>{publishing ? 'Đang công bố...' : 'Công bố kết quả'}</button></div></Modal>}
+          {publishConfirm && <Modal title="Xác nhận công bố kết quả" onClose={() => setPublishConfirm(false)}><p><strong>{currentExam?.title}</strong></p><p>Thí sinh sẽ được phép xem: {permissions.showScore ? 'điểm' : 'không xem điểm'}{permissions.showAnswers && permissions.showExplanations ? ', đáp án đúng và lời giải' : ''}.</p><p>Kiểm tra lại tên kỳ thi và phạm vi trước khi xác nhận.</p><div className="form-actions"><button className="button secondary" disabled={publishing} onClick={() => setPublishConfirm(false)}>Quay lại</button><button className="button primary" disabled={publishing || loading || !stats} onClick={() => { setPublishConfirm(false); void publishResults(); }}>{publishing ? 'Đang công bố...' : 'Công bố kết quả'}</button></div></Modal>}
           <Panel
             title="Thời gian trả lời theo thí sinh"
             action={

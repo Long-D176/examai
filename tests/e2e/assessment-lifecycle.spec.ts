@@ -150,7 +150,7 @@ test('ghi thời gian từng câu, báo cáo và công bố kết quả', async 
     await page.getByRole('button', { name: 'Chuyển sang giao diện sáng' }).click();
     await expect(page.getByText(questionContent, { exact: true }).first()).toBeVisible();
     await expect(page.getByText(`${storedTiming.timeSpentSeconds} giây`, { exact: true }).first()).toBeVisible();
-    for (const label of ['Hiển thị điểm', 'Hiển thị đáp án đúng', 'Hiển thị lời giải']) {
+    for (const label of ['Hiển thị điểm', 'Hiển thị đáp án và lời giải']) {
       await page.locator('label').filter({ hasText: label }).getByRole('checkbox').check();
     }
     await page.getByRole('button', { name: 'Công bố kết quả', exact: true }).click();

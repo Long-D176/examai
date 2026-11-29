@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import type { Request } from 'express';
 import { PrismaService } from '../prisma/prisma.service';
 import type { AuthUser } from './auth.types';
+import { idleCutoff, touchSession } from './session-idle';
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -15,11 +16,12 @@ export class AuthGuard implements CanActivate {
     if (!token) throw new UnauthorizedException('Vui lòng đăng nhập');
     const tokenHash = createHash('sha256').update(token).digest('hex');
     const session = await this.prisma.session.findFirst({
-      where: { tokenHash, revokedAt: null, expiresAt: { gt: new Date() } },
+      where: { tokenHash, revokedAt: null, expiresAt: { gt: new Date() }, lastSeenAt: { gt: idleCutoff('APP') } },
       include: { user: true },
     });
     if (!session || session.audience !== 'APP' || session.user.role === 'OWNER' || session.user.status !== 'ACTIVE')
       throw new UnauthorizedException('Phiên không hợp lệ');
+    await touchSession(this.prisma, session);
     request.user = {
       id: session.user.id,
       email: session.user.email,

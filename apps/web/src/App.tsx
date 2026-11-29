@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { ThemeToggle } from './ThemeToggle';
 import { api, setCsrfToken, watchSession } from './api';
+import { IDLE_NOTICE, startIdleLogout } from './idle-logout';
 import { Login } from './pages/Login';
 import { Shell } from './Shell';
 import type { User } from './types';
@@ -30,7 +31,21 @@ export function App() {
     const onVisible = () => { if (document.visibilityState === 'visible') onFocus(); };
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisible);
+    const stopIdle = startIdleLogout({
+      audience: 'APP',
+      isExempt: () => window.location.pathname.startsWith('/student/attempts/'),
+      keepAlive: () => { void api('/auth/me').catch(() => undefined); },
+      onIdle: () => {
+        session.stop();
+        void api('/auth/logout', { method: 'POST' }).catch(() => undefined).finally(() => {
+          setCsrfToken('');
+          setLoginNotice(IDLE_NOTICE);
+          setUser(null);
+        });
+      },
+    });
     return () => {
+      stopIdle();
       session.stop();
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisible);

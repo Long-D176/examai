@@ -5,6 +5,7 @@ import { Accounts } from './Accounts';
 import { Audit } from './Audit';
 import { PasswordForm } from './PasswordForm';
 import { ThemeToggle } from './theme';
+import { IDLE_NOTICE, startIdleLogout } from '../../web/src/idle-logout';
 
 type Tab = 'accounts' | 'audit' | 'password';
 const TABS: { id: Tab; label: string }[] = [
@@ -25,6 +26,21 @@ export function App() {
     handleUnauthorized(() => { setNotice('Phiên đã hết hạn, vui lòng đăng nhập lại.'); setMe(null); });
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (!me) return;
+    return startIdleLogout({
+      audience: 'OWNER',
+      keepAlive: () => { void api('/auth/me').catch(() => undefined); },
+      onIdle: () => {
+        void api('/auth/logout', { method: 'POST' }).catch(() => undefined).finally(() => {
+          setCsrf('');
+          setNotice(IDLE_NOTICE);
+          setMe(null);
+        });
+      },
+    });
+  }, [me]);
 
   async function logout() {
     try { await api('/auth/logout', { method: 'POST' }); } catch { /* phiên có thể đã hết hạn */ }

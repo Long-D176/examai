@@ -12,7 +12,7 @@ beforeAll(async () => {
   const result = await build({
     configFile: false, logLevel: 'silent', esbuild: { jsx: 'automatic', jsxDev: false }, define: { 'process.env.NODE_ENV': JSON.stringify('production') },
     plugins: [{ name: 'ai-test-entry', resolveId: id => id === entry ? entry : undefined,
-      load: id => id === entry ? `import React from 'react'; import { createRoot } from 'react-dom/client'; import { MemoryRouter } from 'react-router-dom'; import { AiQuestions } from ${JSON.stringify(source)}; const setError = () => {}; createRoot(document.getElementById('root')).render(React.createElement(MemoryRouter, null, React.createElement(AiQuestions, { setError })));` : undefined }],
+      load: id => id === entry ? `import React from 'react'; import { createRoot } from 'react-dom/client'; import { MemoryRouter } from 'react-router-dom'; import { AiQuestions } from ${JSON.stringify(source)}; const setError = (m) => { (window.errors ||= []).push(m); }; createRoot(document.getElementById('root')).render(React.createElement(MemoryRouter, null, React.createElement(AiQuestions, { setError })));` : undefined }],
     build: { write: false, minify: false, rollupOptions: { input: entry }, lib: { entry, name: 'aiUi', formats: ['iife'] } },
   });
   const bundle = Array.isArray(result) ? result[0] : result;
@@ -242,3 +242,39 @@ it('job mock vẫn ghi nhãn DEMO; lỗi không nhắc tới model', async () =>
     expect(await page.getByRole('button', { name: 'Tạo lượt mới' }).count()).toBe(1);
   } finally { await page.close(); }
 });
+
+it('mất kết nối chớp nhoáng không báo; mất lâu mới báo và tự tắt khi có lại; nút không bị cắt khi có dải thông báo', async () => {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 650 } });
+  let failing = 0;
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (!url.pathname.startsWith('/api/')) return route.fulfill({ contentType: 'text/html', body: '<div id="banner"></div><div id="root"></div>' });
+    let data: unknown = { items: [] };
+    if (url.pathname.endsWith('/ai/config')) data = { isMock: false, requiresDocument: false };
+    if (url.pathname.endsWith('/ai/jobs/job')) {
+      if (failing > 0) { failing--; return route.abort(); }
+      data = { id: 'job', status: 'RUNNING', isMock: false, createdAt: new Date().toISOString(), requestedCount: 5, stats: {}, candidates: [] };
+    }
+    await route.fulfill({ contentType: 'application/json', body: JSON.stringify(data) });
+  });
+  const errors = () => page.evaluate(() => (window as unknown as { errors: string[] }).errors);
+  try {
+    await page.goto('http://ai-ui.test/?job=job');
+    await addAppStyles(page);
+    await page.addScriptTag({ content: code });
+    await page.evaluate(() => { (window as unknown as { errors: string[] }).errors ||= []; });
+    await page.locator('.ai-loading').waitFor({ timeout: 3000 });
+    // Một lần hỏng: im lặng.
+    failing = 1;
+    await page.waitForResponse(r => r.url().endsWith('/ai/jobs/job'), { timeout: 12000 });
+    expect((await errors()).filter(Boolean)).toEqual([]);
+    // Ba lần liên tiếp: báo, rồi tự xoá khi kết nối lại.
+    failing = 3;
+    await expect.poll(async () => (await errors()).some(m => m.startsWith('Không thể cập nhật trạng thái AI')), { timeout: 20000 }).toBe(true);
+    await expect.poll(async () => (await errors()).at(-1), { timeout: 20000 }).toBe('');
+    // Dải thông báo chèn phía trên đẩy cột xuống: nút vẫn nằm trọn trong cửa sổ.
+    await page.evaluate(() => { const b = document.getElementById('banner')!; b.style.height = '150px'; });
+    await expect.poll(async () => { const box = (await page.locator('.ai-submit').boundingBox())!; return box.y + box.height; }, { timeout: 3000 }).toBeLessThanOrEqual(650);
+  } finally { await page.close(); }
+}, 60000);
+

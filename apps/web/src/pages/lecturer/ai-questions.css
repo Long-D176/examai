@@ -1,6 +1,6 @@
 /* Cột cấu hình được ghim khi cuộn: nếu cao hơn cửa sổ thì nút sinh câu bị đẩy xuống dưới mép và không với tới được
    (đo 2026-11-29: cửa sổ cao 650 px chỉ thấy nút khi cuộn tận cuối trang). Giới hạn chiều cao, cuộn trong cột, nút dính đáy.
-   140px là phần tiêu đề trang nằm phía trên cột lúc chưa cuộn. Lặp lớp .ai-layout để thắng styles.css bất kể thứ tự nạp. */
+   140px chỉ là dự phòng: useFitPanel.ts đặt lại theo vị trí thật. Lặp lớp .ai-layout để thắng styles.css bất kể thứ tự nạp. */
 @media (min-width: 801px) {
   .ai-layout.ai-layout > .panel { top: 16px; max-height: calc(100vh - 140px); max-height: calc(100dvh - 140px); overflow-y: auto; overscroll-behavior: contain; padding-bottom: 0; }
   /* Dải nền đặc: nút khi bị khoá bị làm mờ, không có nền thì chữ phía sau hiện xuyên qua. */

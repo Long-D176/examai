@@ -13,6 +13,7 @@ import { forgetJobId, rememberedJobId, rememberJobId } from './ai-last-job';
 import { AiCandidateSkeleton, AiLoading, STUCK_AFTER_SECONDS, useElapsed } from './AiLoading';
 import { aiDuplicateWarning, shortDocumentWarning } from './ai-status';
 import './ai-questions.css';
+import { useFitPanel } from './useFitPanel';
 
 // Mã lỗi do worker/API ghi; giữ mã gốc trong ngoặc để tra cứu docs/API.md.
 export const AI_JOB_ERRORS: Record<string, string> = {
@@ -99,6 +100,9 @@ function CandidateEditor({ candidate, busy, onCancel, onSave }: {
   </form>;
 }
 
+/** Mất kết nối chớp nhoáng (vd đang triển khai bản mới) thì chưa báo; 3 lần liên tiếp (khoảng 13 giây) mới báo. */
+const POLL_FAILURES_BEFORE_WARNING = 3;
+
 export function AiQuestions({ setError }: ErrorProp) {
   const [warning, setWarning] = useState('');
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -116,6 +120,10 @@ export function AiQuestions({ setError }: ErrorProp) {
   const uploadingPdf = useRef(false);
   const [editingCandidate, setEditingCandidate] = useState<string | null>(null);
   const pollSequence = useRef(0);
+  // Thông báo mất kết nối do chính vòng hỏi trạng thái đặt: phải tự tắt khi có mạng lại.
+  const pollErrorShown = useRef(false);
+  const layout = useRef<HTMLDivElement>(null);
+  useFitPanel(layout);
   // Báo nhận tệp thành công chỉ hiện vài giây để không che form; đang tải và lỗi thì giữ nguyên.
   useEffect(() => {
     if (!fileFeedback.startsWith('Đã nhận')) return;
@@ -152,10 +160,11 @@ export function AiQuestions({ setError }: ErrorProp) {
     let stopped = false;
     let timer = 0;
     let delay = 1800;
+    let failures = 0;
     const sequence = ++pollSequence.current;
     const poll = async () => {
-      try { const updated = await api<AiJob>(`/ai/jobs/${activeJobId}`); if (stopped || sequence !== pollSequence.current) return; setJob(updated); delay = 1800; }
-      catch (e) { if (!stopped && sequence === pollSequence.current) { setError(`Không thể cập nhật trạng thái AI. Đang thử lại: ${(e as Error).message}`); delay = Math.min(delay * 2, 15000); } }
+      try { const updated = await api<AiJob>(`/ai/jobs/${activeJobId}`); if (stopped || sequence !== pollSequence.current) return; setJob(updated); delay = 1800; failures = 0; if (pollErrorShown.current) { pollErrorShown.current = false; setError(''); } }
+      catch (e) { if (!stopped && sequence === pollSequence.current) { delay = Math.min(delay * 2, 15000); if (++failures >= POLL_FAILURES_BEFORE_WARNING) { pollErrorShown.current = true; setError(`Không thể cập nhật trạng thái AI. Đang thử lại: ${(e as Error).message}`); } } }
       if (!stopped) timer = window.setTimeout(poll, delay);
     };
     timer = window.setTimeout(poll, delay);
@@ -303,7 +312,7 @@ export function AiQuestions({ setError }: ErrorProp) {
         title="Sinh câu hỏi bằng AI"
         description="Tạo câu nháp từ tài liệu và kiểm tra trước khi đưa vào ngân hàng."
       />
-      <div className="ai-layout">
+      <div className="ai-layout" ref={layout}>
         {aiConfig?.disabled && <Notice tone="info">Chức năng AI đang tắt trên máy chủ này</Notice>}
         <Panel title="Cấu hình tạo câu hỏi">
           <form className="form-grid" onSubmit={generate}>

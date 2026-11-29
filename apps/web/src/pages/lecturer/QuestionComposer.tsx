@@ -122,7 +122,12 @@ export function QuestionComposer({ setError }: ErrorProp) {
 
   async function save(next: 'continue' | 'bank') {
     setShowErrors(true);
-    if (Object.keys(errors).length || saving || !subjectId) return;
+    if (Object.keys(errors).length) {
+      // Lỗi có thể nằm ngoài màn hình: cuộn tới để không giống như bấm mà không có gì xảy ra.
+      requestAnimationFrame(() => document.querySelector('.composer-error')?.scrollIntoView({ block: 'center' }));
+      return;
+    }
+    if (saving || !subjectId) return;
     setSaving(true);
     try {
       const body = {
@@ -157,6 +162,19 @@ export function QuestionComposer({ setError }: ErrorProp) {
       setSaving(false);
     }
   }
+
+  // Phím tắt ghi ở chân trang phải chạy cả khi con trỏ không nằm trong ô soạn (vừa bấm độ khó, đáp án, khoảng trống).
+  // Trong ô soạn, RichEditor đã tự lưu và preventDefault nên ở đây bỏ qua để không lưu hai lần.
+  useEffect(() => {
+    if (!subject && !editing) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.defaultPrevented || event.repeat) return;
+      event.preventDefault();
+      void save('continue');
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
 
   if (!subjects || (editId && !editing)) return <PageLoading />;
 

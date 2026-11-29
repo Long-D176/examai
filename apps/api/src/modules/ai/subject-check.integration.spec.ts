@@ -27,7 +27,8 @@ const body = () => ({ documentId: docs[0], subjectId: subjectIds[0] });
 
 beforeAll(async () => {
   const url = new URL(process.env.DATABASE_URL ?? '');
-  if (!url.pathname.endsWith('_test') || url.hostname !== '127.0.0.1') throw new Error('Requires isolated _test DB on 127.0.0.1');
+  // CI dùng localhost; máy dev Windows dùng 127.0.0.1. Chỉ nhận database cục bộ tên kết thúc bằng _test.
+  if (!url.pathname.endsWith('_test') || !['127.0.0.1', 'localhost'].includes(url.hostname)) throw new Error('Requires an isolated local _test DB');
   process.env.AI_PROVIDER = 'mock';
   network = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network forbidden'));
   for (let i = 0; i < 2; i++) ids.push((await db.user.create({ data: { email: `subject-${suffix}-${i}@test.local`, passwordHash: await hash('Subject123!'), displayName: 'Test', role: 'LECTURER', mustChangePassword: false } })).id);

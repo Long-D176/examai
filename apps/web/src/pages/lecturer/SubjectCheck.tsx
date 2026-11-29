@@ -31,7 +31,16 @@ export function SubjectCheck({ documentId, subjectId, disabled, onSwitch }: {
   const warning = useRef<HTMLDivElement>(null);
   // Cột cấu hình thấp hơn nội dung: không cuộn tới thì hai nút chọn nằm khuất sau thanh nút sinh câu.
   useEffect(() => {
-    if (show) warning.current?.scrollIntoView({ block: 'nearest' });
+    const element = warning.current;
+    if (!show || !element) return;
+    const reveal = () => element.scrollIntoView({ block: 'nearest' });
+    reveal();
+    // Ngay sau đó cột còn đổi chiều cao (useFitPanel, phông chữ, dải thông báo) nên cuộn lại trong giây đầu;
+    // sau đó để yên cho người dùng tự cuộn.
+    const observer = new ResizeObserver(reveal);
+    for (const target of [element, element.closest('form'), element.closest('.panel')]) if (target) observer.observe(target);
+    const timer = window.setTimeout(() => observer.disconnect(), 1000);
+    return () => { window.clearTimeout(timer); observer.disconnect(); };
   }, [show, key]);
   return <div className="subject-check" role="status" aria-live="polite">
     {current?.loading && <p className="subject-check-note">Đang đối chiếu tài liệu với môn đã chọn…</p>}

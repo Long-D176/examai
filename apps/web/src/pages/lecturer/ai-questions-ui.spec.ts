@@ -66,10 +66,15 @@ it('subject mismatch switches only on click, caches pairs, returns focus and kee
     expect(box.y).toBeGreaterThanOrEqual(0); expect(box.y + box.height).toBeLessThanOrEqual(650);
     // Hai nút chọn phải bấm được ngay, không nằm khuất sau thanh nút sinh câu hay ngoài cột.
     for (const button of await page.locator('.subject-check-actions button').all()) {
+      // Trả về vị trí thật khi bị che để log CI (Linux, phông chữ khác) chỉ ra nguyên nhân.
       await expect.poll(() => button.evaluate((el) => {
         const r = el.getBoundingClientRect();
-        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.bottom - 3));
-      })).toBe(true);
+        const hit = document.elementFromPoint(r.x + r.width / 2, r.bottom - 3);
+        if (el.contains(hit)) return 'bấm được';
+        const box = (selector: string) => { const b = document.querySelector(selector)!.getBoundingClientRect(); return `${Math.round(b.top)}..${Math.round(b.bottom)}`; };
+        const panel = document.querySelector('.ai-layout > .panel')!;
+        return `bị che bởi ${hit?.tagName}.${hit?.className}; nút ${Math.round(r.top)}..${Math.round(r.bottom)}; cột ${box('.ai-layout > .panel')} cuộn ${panel.scrollTop}/${panel.scrollHeight - panel.clientHeight}; cảnh báo ${box('.subject-check-warning')}; thanh nút ${box('.ai-submit-bar')}; cửa sổ cuộn ${window.scrollY}`;
+      }), { timeout: 3000 }).toBe('bấm được');
     }
     await page.getByRole('button', { name: 'Chuyển sang', exact: false }).click();
     await page.getByText('Tài liệu phù hợp với môn đã chọn.', { exact: false }).waitFor();

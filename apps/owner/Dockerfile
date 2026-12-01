@@ -20,7 +20,8 @@ RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm --filter @examai/owner build
 FROM nginx:stable-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
-RUN apk upgrade --no-cache
+# OpenSSL CVE-2026-124709: ghi bản tối thiểu để CI không dùng lại layer apk cũ đã cache.
+RUN apk upgrade --no-cache && apk add --no-cache 'libcrypto3>=3.5.9-r2' 'libssl3>=3.5.9-r2'
 COPY --from=build /app/apps/owner/dist /usr/share/nginx/html
 COPY apps/owner/nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80

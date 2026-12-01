@@ -61,3 +61,70 @@
   .ai-doc span, .ai-flow b { display: none; }
   .ai-opt.is-right s { background: #178a55; border-color: #178a55; }
 }
+
+/* Thẻ câu hỏi AI (taste-skill): câu hỏi là trọng tâm, đáp án đúng là điểm nhấn màu duy nhất,
+   lời giải/nguồn là lớp thông tin phụ, thao tác tách thành thanh đáy. Lặp lớp để thắng styles.css/theme-refresh.css. */
+.candidate-card.candidate-card {
+  --cc-ok: #0b8574; --cc-ok-bg: #ecf8f5; --cc-ok-line: #bfe6dc; --cc-ok-ink: #075e52;
+  --cc-soft: var(--surface-2, #f7f8fa); --cc-line: var(--border, #e3e6eb);
+  display: grid; gap: 14px; padding: 18px 20px 16px; border: 1px solid var(--cc-line); border-radius: 16px;
+  background: var(--surface, #fff); box-shadow: 0 1px 2px rgba(15, 35, 54, 0.04);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.candidate-card.candidate-card:hover { box-shadow: 0 6px 20px rgba(15, 35, 54, 0.07); }
+.candidate-card.candidate-card.has-errors { border-color: #f0c2cb; box-shadow: inset 4px 0 0 #c62a47; }
+.candidate-card.candidate-card[data-status='ACCEPTED'], .candidate-card.candidate-card[data-status='REJECTED'] { background: var(--cc-soft); }
+.candidate-card.candidate-card[data-status='REJECTED'] .candidate-question, .candidate-card.candidate-card[data-status='REJECTED'] .candidate-options { opacity: 0.6; }
+
+.candidate-card .candidate-head { margin: 0; gap: 12px; }
+.candidate-card .candidate-head h3 { margin: 0; color: var(--muted); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.candidate-head-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.candidate-card .candidate-question { margin: 0; color: var(--text); font-size: 1.0625rem; font-weight: 650; line-height: 1.5; text-wrap: pretty; }
+
+.candidate-card .candidate-options { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.candidate-card .candidate-options > .candidate-option {
+  display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 14px 8px 8px;
+  border: 1px solid var(--cc-line); border-radius: 12px; background: var(--surface, #fff); color: var(--text); font-size: 0.9375rem; line-height: 1.45;
+}
+.candidate-letter { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--cc-soft); color: var(--muted); font-size: 0.8125rem; font-weight: 700; box-shadow: inset 0 0 0 1px var(--cc-line); }
+.candidate-card .candidate-options > .candidate-option.correct { border-color: var(--cc-ok-line); background: var(--cc-ok-bg); color: var(--cc-ok-ink); font-weight: 600; }
+.candidate-option.correct .candidate-letter { background: var(--cc-ok); color: #fff; box-shadow: none; }
+.candidate-correct-tag { flex: none; display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding: 2px 10px 2px 8px; border-radius: 999px; background: var(--cc-ok); color: #fff; font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
+
+.candidate-card .candidate-explanation { display: flex; gap: 10px; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--cc-soft); color: color-mix(in srgb, var(--text) 82%, transparent); font-size: 0.875rem; line-height: 1.55; }
+.candidate-explanation > svg { flex: none; margin-top: 2px; color: #a35a04; }
+.candidate-explanation strong { display: block; margin-bottom: 2px; color: var(--text); font-size: 0.8125rem; font-weight: 700; }
+.candidate-explanation .rich-content p { margin: 0; }
+
+.candidate-source { display: grid; gap: 6px; font-size: 0.8125rem; }
+.candidate-source-line { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.candidate-source-line svg { flex: none; margin-top: 2px; }
+.candidate-source details summary { width: fit-content; color: var(--primary); font-size: 0.8125rem; font-weight: 600; cursor: pointer; list-style-position: inside; }
+.candidate-source details summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+.candidate-source blockquote { margin: 8px 0 0; padding: 8px 12px; border-left: 3px solid var(--cc-line); color: color-mix(in srgb, var(--text) 82%, transparent); font-size: 0.8125rem; line-height: 1.55; white-space: pre-wrap; }
+
+.candidate-card .question-similar { margin: -6px 0 0; }
+.candidate-card .question-similar > .button { min-height: 32px; padding: 4px 10px; border-color: transparent; background: transparent; color: var(--primary); font-size: 0.8125rem; }
+.candidate-card .question-similar > .button:hover { background: var(--cc-soft); }
+
+.candidate-card .candidate-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 0; padding-top: 14px; border-top: 1px solid var(--cc-line); }
+.candidate-card .candidate-actions .button { min-height: 40px; }
+.candidate-card .candidate-actions .candidate-accept { margin-left: auto; }
+.candidate-card .button.candidate-reject { border: 1px solid transparent; background: transparent; color: #b4233c; }
+.candidate-card .button.candidate-reject:hover:not(:disabled) { border-color: #f2c4cd; background: #fff1f3; }
+.candidate-card .candidate-actions .button:active:not(:disabled) { transform: translateY(1px); }
+
+[data-theme='dark'] .candidate-card.candidate-card { --cc-ok: #3cc7b0; --cc-ok-bg: #10241f; --cc-ok-line: #1f4a40; --cc-ok-ink: #8ee6d6; box-shadow: none; }
+[data-theme='dark'] .candidate-card.candidate-card.has-errors { border-color: #5c2633; box-shadow: inset 4px 0 0 #ff8fa3; }
+[data-theme='dark'] .candidate-option.correct .candidate-letter, [data-theme='dark'] .candidate-correct-tag { color: #04201b; }
+[data-theme='dark'] .candidate-explanation > svg { color: #f0b45a; }
+[data-theme='dark'] .candidate-card .button.candidate-reject { color: #ff8fa3; }
+[data-theme='dark'] .candidate-card .button.candidate-reject:hover:not(:disabled) { border-color: #5c2633; background: #2a1219; }
+
+@media (max-width: 560px) {
+  .candidate-card.candidate-card { padding: 14px; border-radius: 12px; }
+  .candidate-card .candidate-actions .button { flex: 1 1 auto; justify-content: center; min-height: 44px; }
+  .candidate-card .candidate-actions .candidate-accept { flex-basis: 100%; order: -1; margin-left: 0; }
+  .candidate-correct-tag { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) { .candidate-card.candidate-card { transition: none; } }

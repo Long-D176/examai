@@ -4,7 +4,7 @@ import { PageFileDrop } from '../../PageFileDrop';
 import { SimilarQuestions, similarityLabel, type SimilarResult } from '../../SimilarQuestions';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { isPdfFile, KNOWLEDGE_ACCEPT, PDF_FILE_ERROR, SINGLE_FILE_ERROR } from '../../pdf-upload';
-import { Bot, Check, Pencil, Plus, Save, Send, Sparkles, Upload, X } from 'lucide-react';
+import { Bot, Check, FileText, Lightbulb, Pencil, Plus, Save, Send, Sparkles, Upload, X } from 'lucide-react';
 import { SubjectCheck } from './SubjectCheck';
 import { NavLink } from 'react-router-dom';
 import { api } from '../../api';
@@ -65,6 +65,8 @@ export function aiCandidateErrorText(item: unknown) {
 }
 
 type CandidateDraft = Pick<AiCandidate['payload'], 'question' | 'questionHtml' | 'options' | 'optionsHtml' | 'answer' | 'explanation' | 'explanationHtml'>;
+
+function hasErrors(c: AiCandidate) { return Array.isArray(c.validationErrors) ? c.validationErrors.length > 0 : Boolean(c.validationErrors); }
 
 function CandidateEditor({ candidate, busy, onCancel, onSave }: {
   candidate: AiCandidate; busy: boolean; onCancel: () => void; onSave: (body: CandidateDraft) => Promise<void>;
@@ -393,40 +395,46 @@ export function AiQuestions({ setError }: ErrorProp) {
               {job.errorCode === 'PARTIAL_RESULT' && job.stats?.quotaExhausted && <Notice tone="info">{aiJobErrorText('PROVIDER_QUOTA_EXHAUSTED', job.stats.retryAfterSeconds)}</Notice>}
               {job.errorCode === 'PARTIAL_RESULT' && <Notice tone="info">Chỉ {job.stats?.valid ?? 0}/{job.stats?.requested ?? job.candidates.length} câu vượt qua mọi bước kiểm tra tự động. Câu có cảnh báo cần sửa trước khi đưa vào ngân hàng.</Notice>}
               {job.candidates.map((c, i) => (
-                <article className="candidate-card" key={c.id}>
+                <article className={`candidate-card${hasErrors(c) ? ' has-errors' : ''}`} key={c.id} data-status={c.status}>
                   <div className="candidate-head">
                     <h3>Câu {i + 1}</h3>
-                    <Badge value={c.status} />
+                    <div className="candidate-head-tags">
+                      {c.generationMeta?.similar?.[0] && <span className={`status-badge ${c.generationMeta.similar[0].level === 'NEAR_DUPLICATE' ? 'warning' : 'neutral'}`}>{similarityLabel(c.generationMeta.similar[0])}</span>}
+                      <Badge value={c.status} />
+                    </div>
                   </div>
                   {editingCandidate === c.id ? (
                     <CandidateEditor candidate={c} busy={busy} onCancel={() => setEditingCandidate(null)} onSave={(body) => saveCandidate(c, body)} />
                   ) : (
                     <>
                       <RichContent className="candidate-question" text={c.payload.question} html={c.payload.questionHtml} />
-                      {c.generationMeta?.similar?.[0] && <span className={`status-badge ${c.generationMeta.similar[0].level === 'NEAR_DUPLICATE' ? 'warning' : 'neutral'}`}>{similarityLabel(c.generationMeta.similar[0])}</span>}
-                      <SimilarQuestions key={JSON.stringify(c.payload)} endpoint={`/ai/candidates/${c.id}/similar`} />
-                      <div className="candidate-options">
+                      <ol className="candidate-options" aria-label="Phương án">
                         {c.payload.options.map((o, oi) => (
-                          <div
+                          <li
                             className={`candidate-option${c.payload.answer === oi ? ' correct' : ''}`}
                             key={`${oi}-${o}`}
                           >
-                            <b>{String.fromCharCode(65 + oi)}.</b><RichContent text={o} html={c.payload.optionsHtml?.[oi]} />
-                            {c.payload.answer === oi && <Check size={15} aria-label="Đáp án đúng" />}
-                          </div>
+                            <b className="candidate-letter">{String.fromCharCode(65 + oi)}</b>
+                            <RichContent text={o} html={c.payload.optionsHtml?.[oi]} />
+                            {c.payload.answer === oi && <span className="candidate-correct-tag"><Check size={13} strokeWidth={3} aria-hidden="true" />Đáp án đúng</span>}
+                          </li>
                         ))}
-                      </div>
+                      </ol>
                       {c.payload.explanation && (
-                        <div className="explanation candidate-explanation">
-                          <strong>Lời giải:</strong><RichContent text={c.payload.explanation} html={c.payload.explanationHtml} />
+                        <div className="candidate-explanation">
+                          <Lightbulb size={16} aria-hidden="true" />
+                          <div><strong>Lời giải</strong><RichContent text={c.payload.explanation} html={c.payload.explanationHtml} /></div>
                         </div>
                       )}
-                      {c.payload.sources?.length ? <p className="muted"><strong>Nguồn:</strong> {Array.from(c.payload.sources.reduce((byDoc, s) => byDoc.set(s.sourceName, [...new Set([...(byDoc.get(s.sourceName) ?? []), s.page])]), new Map<string, number[]>())).map(([name, pages]) => `${name}, trang ${pages.join(', ')}`).join('; ')}</p> : null}
-                      {c.payload.context && <details className="muted"><summary>Trích đoạn nguồn</summary><p>{c.payload.context}</p></details>}
+                      {(c.payload.sources?.length || c.payload.context) ? <div className="candidate-source">
+                        {c.payload.sources?.length ? <p className="candidate-source-line"><FileText size={14} aria-hidden="true" /><span>Nguồn: {Array.from(c.payload.sources.reduce((byDoc, s) => byDoc.set(s.sourceName, [...new Set([...(byDoc.get(s.sourceName) ?? []), s.page])]), new Map<string, number[]>())).map(([name, pages]) => `${name}, trang ${pages.join(', ')}`).join('; ')}</span></p> : null}
+                        {c.payload.context && <details><summary>Trích đoạn nguồn</summary><blockquote>{c.payload.context}</blockquote></details>}
+                      </div> : null}
+                      <SimilarQuestions key={JSON.stringify(c.payload)} endpoint={`/ai/candidates/${c.id}/similar`} />
                       {Array.isArray(c.validationErrors) && c.validationErrors.length > 0 && <Notice tone="error">{c.validationErrors.map(aiCandidateErrorText).join(' · ')} Sửa câu rồi lưu để có thể đưa vào ngân hàng.</Notice>}
                       {c.validationErrors && !Array.isArray(c.validationErrors) && <Notice tone="error">{typeof c.validationErrors === 'string' ? c.validationErrors : JSON.stringify(c.validationErrors)}</Notice>}
                       {c.status === 'DRAFT' && (
-                        <div className="row-actions">
+                        <div className="row-actions candidate-actions">
                           <button
                             className="button secondary small"
                             onClick={() => setEditingCandidate(c.id)}
@@ -434,13 +442,13 @@ export function AiQuestions({ setError }: ErrorProp) {
                             <Pencil size={15} /> Chỉnh sửa
                           </button>
                           <button
-                            className="button secondary small"
+                            className="button small candidate-reject"
                             onClick={() => void rejectCandidate(c.id)}
                           >
                             <X size={15} /> Từ chối
                           </button>
-                          {(!c.validationErrors || (Array.isArray(c.validationErrors) && c.validationErrors.length === 0)) && (
-                            <button className="button primary small" disabled={busy} onClick={() => accept(c.id)}>
+                          {!hasErrors(c) && (
+                            <button className="button primary small candidate-accept" disabled={busy} onClick={() => accept(c.id)}>
                               <Send size={15} /> Đưa vào ngân hàng chờ duyệt
                             </button>
                           )}

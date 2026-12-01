@@ -8,8 +8,25 @@ import type { AuthUser } from '../../shared/auth.types';
 import { CsrfGuard } from '../../shared/csrf.guard';
 import { RolesGuard } from '../../shared/roles.guard';
 import { retryOnTransactionConflict } from '../../shared/transaction-conflict';
+import { nextUpdatedAt } from '../../shared/edit-version';
 import { assertConflictsConfirmed, conflictAuditDiff, findSubjectEnrollmentConflicts } from './enrollment-conflicts';
-import { AddMemberDto, CreateClassDto, CreateSemesterDto, CreateSubjectDto, CreateTopicDto, DeleteAcademicDto, QuestionBankMetadataQuery, SetEnrollmentDto, SetMembersDto, SetStudentProfileDto, UpdateClassDto } from './dto';
+import { AddMemberDto, CreateClassDto, CreateSubjectDto, CreateTopicDto, DeleteAcademicDto, QuestionBankMetadataQuery, SetEnrollmentDto, SetMembersDto, SetStudentProfileDto, UpdateClassDto, UpdateSemesterDto, UpdateSubjectDto, UpdateTopicDto } from './dto';
+
+const academicTables = { subject: 'Subject', topic: 'SubjectTopic', semester: 'Semester', courseSection: 'Class' } as const;
+const academicLabels = { subject: 'môn học', topic: 'chủ đề', semester: 'học kỳ', courseSection: 'lớp học phần' };
+const catalogId = new ParseUUIDPipe({ exceptionFactory: () => new BadRequestException('Mã danh mục không hợp lệ') });
+
+async function lockAcademicRecord(tx: Prisma.TransactionClient, kind: keyof typeof academicTables, id: string, expected?: string, subjectId?: string) {
+  const subjectFilter = subjectId ? Prisma.sql`AND "subjectId" = ${subjectId}::uuid` : Prisma.empty;
+  const [item] = await tx.$queryRaw<{ updatedAt: Date }[]>(Prisma.sql`
+    SELECT "updatedAt" FROM ${Prisma.raw(`"${academicTables[kind]}"`)}
+    WHERE "id" = ${id}::uuid ${subjectFilter} FOR UPDATE`);
+  if (!item) throw new NotFoundException(`Không tìm thấy ${academicLabels[kind]}`);
+  if (expected && Date.parse(expected) !== item.updatedAt.getTime()) {
+    throw new ConflictException({ code: 'RECORD_CHANGED', message: 'Danh mục đã thay đổi. Hãy tải lại bản mới trước khi lưu.' });
+  }
+  return nextUpdatedAt(item.updatedAt);
+}
 
 @ApiTags('academics')
 @Controller()
@@ -116,10 +133,10 @@ export class AcademicsController {
   }
 
   @Patch('subjects/:id') @Roles('TECHNICIAN') @UseGuards(CsrfGuard)
-  async updateSubject(@Param('id') id: string, @Body() dto: CreateSubjectDto, @CurrentUser() actor: AuthUser) {
-    if (!(await this.prisma.subject.findUnique({ where: { id } }))) throw new NotFoundException('Không tìm thấy môn học');
+  async updateSubject(@Param('id', catalogId) id: string, @Body() dto: UpdateSubjectDto, @CurrentUser() actor: AuthUser) {
     return this.prisma.$transaction(async (tx) => {
-      const item = await tx.subject.update({ where: { id }, data: { code: dto.code.trim().toUpperCase(), name: dto.name.trim() } });
+      const updatedAt = await lockAcademicRecord(tx, 'subject', id, dto.expectedUpdatedAt);
+      const item = await tx.subject.update({ where: { id }, data: { code: dto.code.trim().toUpperCase(), name: dto.name.trim(), updatedAt } });
       await tx.auditLog.create({ data: { actorId: actor.id, action: 'Cập nhật môn học', entityType: 'Môn học', entityId: id } });
       return item;
     });
@@ -136,10 +153,10 @@ export class AcademicsController {
   }
 
   @Patch('subjects/:id/topics/:topicId') @Roles('TECHNICIAN') @UseGuards(CsrfGuard)
-  async updateTopic(@Param('id', ParseUUIDPipe) subjectId: string, @Param('topicId', ParseUUIDPipe) topicId: string, @Body() dto: CreateTopicDto, @CurrentUser() actor: AuthUser) {
-    if (!(await this.prisma.subjectTopic.findFirst({ where: { id: topicId, subjectId } }))) throw new NotFoundException('Không tìm thấy chủ đề');
+  async updateTopic(@Param('id', catalogId) subjectId: string, @Param('topicId', catalogId) topicId: string, @Body() dto: UpdateTopicDto, @CurrentUser() actor: AuthUser) {
     return this.prisma.$transaction(async (tx) => {
-      const topic = await tx.subjectTopic.update({ where: { id: topicId }, data: { name: dto.name.trim() } });
+      const updatedAt = await lockAcademicRecord(tx, 'topic', topicId, dto.expectedUpdatedAt, subjectId);
+      const topic = await tx.subjectTopic.update({ where: { id: topicId }, data: { name: dto.name.trim(), updatedAt } });
       await tx.auditLog.create({ data: { actorId: actor.id, action: 'Cập nhật chủ đề', entityType: 'Chủ đề', entityId: topicId } });
       return topic;
     });
@@ -164,13 +181,14 @@ export class AcademicsController {
   createSemester() { throw new ForbiddenException('Danh mục học kỳ cố định, không được thêm hoặc xóa học kỳ'); }
 
   @Patch('semesters/:id') @Roles('TECHNICIAN') @UseGuards(CsrfGuard)
-  async updateSemester(@Param('id') id: string, @Body() dto: CreateSemesterDto, @CurrentUser() actor: AuthUser) {
+  async updateSemester(@Param('id', catalogId) id: string, @Body() { expectedUpdatedAt, ...dto }: UpdateSemesterDto, @CurrentUser() actor: AuthUser) {
     const startsAt = new Date(dto.startsAt); const endsAt = new Date(dto.endsAt);
     if (startsAt >= endsAt) throw new BadRequestException('Ngày kết thúc học kỳ phải sau ngày bắt đầu');
     if (startsAt.getUTCFullYear() < 1950 || endsAt.getUTCFullYear() > 2099) throw new BadRequestException('Cần nhập lịch học kỳ chính thức thay cho ngày placeholder');
     return this.prisma.$transaction(async (tx) => {
+      const updatedAt = await lockAcademicRecord(tx, 'semester', id, expectedUpdatedAt);
       const before = await tx.semester.findUniqueOrThrow({ where: { id } });
-      const item = await tx.semester.update({ where: { id }, data: { ...dto, code: dto.code.trim().toUpperCase(), startsAt, endsAt, mappingVerified: true } });
+      const item = await tx.semester.update({ where: { id }, data: { ...dto, code: dto.code.trim().toUpperCase(), startsAt, endsAt, mappingVerified: true, updatedAt } });
       await tx.auditLog.create({ data: { actorId: actor.id, action: 'Xác nhận và cập nhật học kỳ', entityType: 'Học kỳ', entityId: id, diff: { before: { code: before.code, mappingVerified: before.mappingVerified }, after: { ...dto } } } });
       return item;
     });
@@ -237,17 +255,18 @@ export class AcademicsController {
   }
 
   @Patch('course-sections/:id') @Roles('TECHNICIAN') @UseGuards(CsrfGuard)
-  async updateCourseSection(@Param('id') id: string, @Body() dto: UpdateClassDto, @CurrentUser() actor: AuthUser) {
-    const section = await this.visibleSection(id, actor);
-    if (dto.lecturerId !== section.lecturerId && await this.prisma.examScope.count({ where: { sectionId: id } })) throw new ConflictException('Lớp đã được gán vào kỳ thi; cần xử lý quyền giảng viên và kỳ thi trước khi đổi người phụ trách');
-    const [lecturer, assignment] = await Promise.all([
-      this.prisma.user.findFirst({ where: { id: dto.lecturerId, role: 'LECTURER', status: 'ACTIVE' } }),
-      this.prisma.lecturerSubject.findUnique({ where: { lecturerId_subjectId: { lecturerId: dto.lecturerId, subjectId: section.subjectId } } }),
-    ]);
-    if (!lecturer) throw new NotFoundException('Không tìm thấy giảng viên hoạt động');
-    if (!assignment) throw new BadRequestException('Giảng viên chưa được phân công môn học này');
+  async updateCourseSection(@Param('id', catalogId) id: string, @Body() dto: UpdateClassDto, @CurrentUser() actor: AuthUser) {
     return this.prisma.$transaction(async (tx) => {
-      const item = await tx.courseSection.update({ where: { id }, data: { code: dto.code.trim().toUpperCase(), name: dto.name.trim(), lecturerId: dto.lecturerId } });
+      const updatedAt = await lockAcademicRecord(tx, 'courseSection', id, dto.expectedUpdatedAt);
+      const section = await tx.courseSection.findUniqueOrThrow({ where: { id } });
+      if (dto.lecturerId !== section.lecturerId && await tx.examScope.count({ where: { sectionId: id } })) throw new ConflictException('Lớp đã được gán vào kỳ thi; cần xử lý quyền giảng viên và kỳ thi trước khi đổi người phụ trách');
+      const [lecturer, assignment] = await Promise.all([
+        tx.user.findFirst({ where: { id: dto.lecturerId, role: 'LECTURER', status: 'ACTIVE' } }),
+        tx.lecturerSubject.findUnique({ where: { lecturerId_subjectId: { lecturerId: dto.lecturerId, subjectId: section.subjectId } } }),
+      ]);
+      if (!lecturer) throw new NotFoundException('Không tìm thấy giảng viên hoạt động');
+      if (!assignment) throw new BadRequestException('Giảng viên chưa được phân công môn học này');
+      const item = await tx.courseSection.update({ where: { id }, data: { code: dto.code.trim().toUpperCase(), name: dto.name.trim(), lecturerId: dto.lecturerId, updatedAt } });
       await tx.auditLog.create({ data: { actorId: actor.id, action: 'Cập nhật lớp học phần', entityType: 'Lớp học phần', entityId: id } });
       return item;
     });

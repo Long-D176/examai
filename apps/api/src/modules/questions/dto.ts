@@ -1,4 +1,5 @@
 import { Difficulty } from '@prisma/client';
+import { ApiProperty } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -48,7 +49,10 @@ export class CreateQuestionDto {
   options!: OptionDto[];
 }
 
-export class UpdateQuestionDto extends CreateQuestionDto {}
+export class UpdateQuestionDto extends CreateQuestionDto {
+  @ApiProperty({ type: Number, minimum: 1, description: 'Phiên bản của câu hỏi đang sửa' })
+  @IsInt({ message: 'Phiên bản câu hỏi phải là số nguyên' }) @Min(1, { message: 'Phiên bản câu hỏi phải lớn hơn 0' }) version!: number;
+}
 
 export class RejectQuestionDto {
   @IsString() @MinLength(2) @MaxLength(1000) reason!: string;

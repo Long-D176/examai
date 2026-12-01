@@ -139,7 +139,8 @@ test('admin creates a centralized exam, assigns a lecturer who builds and publis
     await expect(page.getByText('Đã giao giảng viên ra đề.')).toBeVisible();
     await page.screenshot({ path: 'test-results/screenshots/exam-wizard-admin-assign.png', fullPage: true });
     const csrf = (await page.context().cookies()).find((cookie) => cookie.name === 'examai_csrf')?.value ?? '';
-    const adminRules = await page.request.put(`/api/v1/exams/${examId}/rules`, { headers: { 'x-csrf-token': csrf }, data: { rules: [{ difficulty: 'EASY', count: 1, weight: 1 }] } });
+    const detail = await (await page.request.get(`/api/v1/exams/${examId}`)).json();
+    const adminRules = await page.request.put(`/api/v1/exams/${examId}/rules`, { headers: { 'x-csrf-token': csrf }, data: { rules: [{ difficulty: 'EASY', count: 1, weight: 1 }], expectedUpdatedAt: detail.updatedAt } });
     expect(adminRules.status()).toBe(403);
     await page.getByRole('button', { name: /^Kiểm tra/ }).click();
     await expect(page.getByText('Giảng viên ra đề sẽ công bố')).toBeVisible();

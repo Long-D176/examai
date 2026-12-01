@@ -140,9 +140,9 @@ it('SEC-007: GV khác môn bị chặn; tác giả tự duyệt đơn lẻ/hàng
   await send('other', 'get', `/exams/${exams[0]}/attempts`).expect(404);
   await send('other', 'post', `/exams/${exams[0]}/publish-results`, { showScore: true, showAnswers: false, showExplanations: false }).expect(404);
   await send('other', 'post', '/questions', { subjectId: subject, content: 'Xâm nhập', difficulty: 'EASY', options: options.map(({ content, isCorrect }) => ({ content, isCorrect })) }).expect(403);
-  await send('other', 'patch', `/exams/${exams[0]}`, { title: 'Xâm nhập', subjectId: subject, semesterId: randomUUID(), type: 'CLASS_BASED', mode: 'ASYNCHRONOUS', opensAt: new Date().toISOString(), closesAt: new Date(Date.now() + 3600000).toISOString(), durationSeconds: 900, maxAttempts: 1, shuffleQuestions: false, shuffleOptions: false }).expect(404);
+  await send('other', 'patch', `/exams/${exams[0]}`, { title: 'Xâm nhập', subjectId: subject, semesterId: randomUUID(), type: 'CLASS_BASED', mode: 'ASYNCHRONOUS', opensAt: new Date().toISOString(), closesAt: new Date(Date.now() + 3600000).toISOString(), durationSeconds: 900, maxAttempts: 1, shuffleQuestions: false, shuffleOptions: false, expectedUpdatedAt: new Date().toISOString() }).expect(404);
   expect([403, 404]).toContain((await send('other', 'get', `/questions/${question}`)).status);
-  await send('other', 'patch', `/questions/${question}`, { subjectId: subject, content: 'Xâm nhập', difficulty: 'EASY', options: options.map(({ content, isCorrect }) => ({ content, isCorrect })) }).expect(404);
+  await send('other', 'patch', `/questions/${question}`, { subjectId: subject, content: 'Xâm nhập', difficulty: 'EASY', version: 1, options: options.map(({ content, isCorrect }) => ({ content, isCorrect })) }).expect(404);
   await send('author', 'post', `/questions/${question}/approve`, { version: 1 }).expect(201);
   expect((await db.auditLog.findFirstOrThrow({ where: { entityId: question, action: 'Duyệt câu hỏi' } })).diff).toMatchObject({ metadata: { selfApproval: true } });
   // Cùng nội dung hợp lệ; chuyển lại PENDING chỉ để kiểm đường bulk độc lập.

@@ -35,7 +35,7 @@ test('Q07 giảng viên chỉ thấy và sửa câu của môn được phân c�
   expect(seen.items).toHaveLength(0);
   expect((await request.get(`${prefix}/questions/${base.id}`)).status()).toBe(404);
   expect((await request.get(`${prefix}/questions/${base.id}/similar`)).status()).toBe(404);
-  expect((await request.patch(`${prefix}/questions/${base.id}`, { headers: other.headers, data: { subjectId: s.subject.id, content: `${tag} sửa trái phép câu hỏi`, difficulty: 'EASY', options: ['A1', 'B1', 'C1', 'D1'].map((t, j) => ({ content: t, isCorrect: j === 0 })) } })).status()).toBe(404);
+  expect((await request.patch(`${prefix}/questions/${base.id}`, { headers: other.headers, data: { version: base.version, subjectId: s.subject.id, content: `${tag} sửa trái phép câu hỏi`, difficulty: 'EASY', options: ['A1', 'B1', 'C1', 'D1'].map((t, j) => ({ content: t, isCorrect: j === 0 })) } })).status()).toBe(404);
   expect((await request.post(`${prefix}/questions/${base.id}/submit-review`, { headers: other.headers })).status()).toBe(404);
 
   // UI: the owner sees the quality warning and the similar-question suggestion.

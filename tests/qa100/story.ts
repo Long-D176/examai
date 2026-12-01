@@ -34,10 +34,11 @@ export async function createStoryExam(request: APIRequestContext, title: string,
   const created = await request.post(`${prefix}/exams`, { headers: lecturer.headers, data });
   expect(created.status()).toBe(201);
   const exam = await created.json();
-  expect((await request.put(`${prefix}/exams/${exam.id}/questions`, { headers: lecturer.headers, data: { questions } })).status()).toBe(200);
-  expect((await request.put(`${prefix}/exams/${exam.id}/scope`, { headers: lecturer.headers, data: { sectionIds: [section.id] } })).status()).toBe(200);
+  const selection = await request.put(`${prefix}/exams/${exam.id}/questions`, { headers: lecturer.headers, data: { expectedUpdatedAt: exam.updatedAt, questions } });
+  expect(selection.status()).toBe(200);
+  expect((await request.put(`${prefix}/exams/${exam.id}/scope`, { headers: lecturer.headers, data: { expectedUpdatedAt: (await selection.json()).updatedAt, sectionIds: [section.id] } })).status()).toBe(200);
   const preview = await request.get(`${prefix}/exams/${exam.id}/publish-preview`);
   expect(preview.status(), await preview.text()).toBe(200);
-  expect((await request.post(`${prefix}/exams/${exam.id}/publish`, { headers: lecturer.headers, data: { previewToken: (await preview.json()).token } })).status()).toBe(201);
+  expect((await request.post(`${prefix}/exams/${exam.id}/publish`, { headers: lecturer.headers, data: { previewToken: (await preview.json()).token, confirmScheduleConflicts: true } })).status()).toBe(201);
   return exam;
 }

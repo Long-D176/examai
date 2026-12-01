@@ -1,6 +1,7 @@
 import type { ApiError } from '@examai/contracts';
 import type { NotificationPage, User } from './types';
 import { createSessionCheck } from './session';
+import { formatDate } from './format';
 
 let csrf = document.cookie.match(/(?:^|; )__Host-examai_csrf=([^;]*)/)?.[1]
   ?? document.cookie.match(/(?:^|; )examai_csrf=([^;]*)/)?.[1] ?? '';
@@ -48,6 +49,23 @@ function confirmEnrollmentConflicts(error: ApiRequestError) {
   return window.confirm(['Sinh viên học trùng môn trong cùng học kỳ', '', ...shown, '', 'Vẫn lưu thay đổi?'].join('\n'));
 }
 
+type ScheduleConflict = {
+  studentName?: string;
+  studentCode?: string | null;
+  lecturerName?: string;
+  exam: { title: string; opensAt: string; closesAt: string };
+};
+
+function confirmScheduleConflicts(error: ApiRequestError) {
+  const conflicts = (error.details as { conflicts?: ScheduleConflict[] } | undefined)?.conflicts ?? [];
+  const shown = conflicts.slice(0, 10).map(({ studentName, studentCode, lecturerName, exam }) => {
+    const who = studentName ? `${studentName}${studentCode ? ` (${studentCode})` : ''}` : `Giảng viên ${lecturerName}`;
+    return `• ${who}: ${exam.title} · ${formatDate(exam.opensAt)} – ${formatDate(exam.closesAt)}`;
+  });
+  if (conflicts.length > shown.length) shown.push(`… và ${conflicts.length - shown.length} trường hợp khác`);
+  return window.confirm([error.message, '', ...shown, '', 'Vẫn tiếp tục?'].join('\n'));
+}
+
 async function request<T>(path: string, options: RequestInit, monitor = true): Promise<T> {
   const sessionCheck = monitor ? checkSession : undefined;
   const response = await fetch(`/api/v1${path}`, {
@@ -85,6 +103,11 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
     return await request<T>(path, options);
   } catch (cause) {
     // Mọi thao tác xếp lớp đều đi qua đây: hỏi Admin một lần rồi gửi lại cùng yêu cầu kèm xác nhận.
+    if (cause instanceof ApiRequestError && cause.status === 409 && (cause.code === 'EXAM_SCHEDULE_CONFLICT' || cause.code === 'LECTURER_SCHEDULE_CONFLICT') && typeof options.body === 'string') {
+      if (!confirmScheduleConflicts(cause)) throw new ApiRequestError('Đã hủy thao tác vì trùng lịch thi.', 409, 'CANCELLED');
+      const body = JSON.parse(options.body) as Record<string, unknown>;
+      return request<T>(path, { ...options, body: JSON.stringify({ ...body, confirmScheduleConflicts: true }) });
+    }
     if (!(cause instanceof ApiRequestError) || cause.code !== SUBJECT_ENROLLMENT_CONFLICT || typeof options.body !== 'string') throw cause;
     if (!confirmEnrollmentConflicts(cause)) throw new ApiRequestError('Đã hủy, chưa lưu thay đổi xếp lớp.', cause.status, 'CANCELLED');
     const body = JSON.parse(options.body) as Record<string, unknown>;

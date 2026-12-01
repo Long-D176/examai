@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, BookOpen, Check, CheckCircle2, ChevronRight, Eye, Lock, LockOpen, Save, Sparkles } from 'lucide-react';
 import { NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api } from '../../api';
+import { api, ApiRequestError } from '../../api';
 import { difficultyLabel } from '../../format';
 import { RichContent, textToHtml } from '../../rich-text';
 import { RichEditor, type RichValue } from '../../rich-editor';
@@ -68,6 +68,7 @@ export function QuestionComposer({ setError }: ErrorProp) {
   const [resetKey, setResetKey] = useState(0);
   const [showErrors, setShowErrors] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [changed, setChanged] = useState(false);
   const [saved, setSaved] = useState<{ id: string; text: string; difficulty: string }[]>([]);
   const [toast, setToast] = useState('');
   const [dirty, setDirty] = useState(false);
@@ -83,7 +84,7 @@ export function QuestionComposer({ setError }: ErrorProp) {
   useEffect(() => {
     if (!editId) return;
     api<Question>(`/questions/${editId}`)
-      .then((question) => { setEditing(question); setDraft(draftFromQuestion(question)); setResetKey((key) => key + 1); })
+      .then((question) => { setEditing(question); setDraft(draftFromQuestion(question)); setResetKey((key) => key + 1); setChanged(false); })
       .catch((error) => setError((error as Error).message));
   }, [editId, setError]);
   useEffect(() => {
@@ -127,11 +128,12 @@ export function QuestionComposer({ setError }: ErrorProp) {
       requestAnimationFrame(() => document.querySelector('.composer-error')?.scrollIntoView({ block: 'center' }));
       return;
     }
-    if (saving || !subjectId) return;
+    if (saving || changed || !subjectId) return;
     setSaving(true);
     try {
       const body = {
         subjectId,
+        ...(editing ? { version: editing.version } : {}),
         content: draft.stem.text,
         contentHtml: draft.stem.html || undefined,
         difficulty: draft.difficulty,
@@ -157,10 +159,27 @@ export function QuestionComposer({ setError }: ErrorProp) {
       setShowErrors(false);
       window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     } catch (error) {
+      if (editing && error instanceof ApiRequestError && error.status === 409) setChanged(true);
       setError((error as Error).message);
     } finally {
       setSaving(false);
     }
+  }
+
+  async function reloadQuestion() {
+    if (!editing || !window.confirm('Tải bản mới sẽ thay phần nội dung đang soạn. Bạn có thể sao chép nội dung trước khi tiếp tục.')) return;
+    setSaving(true);
+    try {
+      const latest = await api<Question>(`/questions/${editing.id}`);
+      setEditing(latest);
+      setDraft(draftFromQuestion(latest));
+      setResetKey((key) => key + 1);
+      setChanged(false);
+      setDirty(false);
+      setShowErrors(false);
+      setError('');
+    } catch (error) { setError((error as Error).message); }
+    finally { setSaving(false); }
   }
 
   // Phím tắt ghi ở chân trang phải chạy cả khi con trỏ không nằm trong ô soạn (vừa bấm độ khó, đáp án, khoảng trống).
@@ -220,6 +239,7 @@ export function QuestionComposer({ setError }: ErrorProp) {
         </div>
       </header>
       {editing?.status === 'APPROVED' && <Notice tone="warning">Câu này đã được duyệt. Lưu thay đổi sẽ chuyển câu về trạng thái chờ duyệt.</Notice>}
+      {changed && <Notice tone="warning">Câu hỏi đã thay đổi. Nội dung bạn đang soạn vẫn còn. <NavLink to={`/lecturer/questions/${editing?.id}/edit`} target="_blank" rel="noopener">Mở bản mới trong thẻ khác</NavLink> <button type="button" className="button secondary small" disabled={saving} onClick={() => void reloadQuestion()}>Tải bản mới</button></Notice>}
       {toast && <div className="composer-toast" role="status"><Check size={16} /> {toast}</div>}
 
       <div className="composer-grid">
@@ -290,7 +310,7 @@ export function QuestionComposer({ setError }: ErrorProp) {
           <footer className="composer-actions">
             <span className="composer-shortcut"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> {editing ? 'để lưu' : 'để lưu và soạn câu tiếp'}</span>
             {editing ? (
-              <button type="button" className="button primary" disabled={saving} onClick={() => void save('bank')}><Save size={17} /> {saving ? 'Đang lưu…' : 'Lưu thay đổi'}</button>
+              <button type="button" className="button primary" disabled={saving || changed} onClick={() => void save('bank')}><Save size={17} /> {saving ? 'Đang lưu…' : 'Lưu thay đổi'}</button>
             ) : (
               <>
                 <button type="button" className="button secondary" disabled={saving} onClick={() => void save('bank')}>Lưu và về ngân hàng</button>

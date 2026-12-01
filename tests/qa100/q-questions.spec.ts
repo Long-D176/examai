@@ -96,7 +96,7 @@ test('Q04 UNKNOWN bị chặn duyệt và phân loại độ khó cho phép duy�
   expect(created.status()).toBe(201); const q = await created.json();
   expect((await request.post(`${prefix}/questions/${q.id}/submit-review`, { headers })).status()).toBe(201);
   expect((await request.post(`${prefix}/questions/${q.id}/approve`, { headers, data: { version: q.version } })).status()).toBe(400);
-  const changed = await request.patch(`${prefix}/questions/${q.id}`, { headers, data });
+  const changed = await request.patch(`${prefix}/questions/${q.id}`, { headers, data: { ...data, version: q.version } });
   expect(changed.status()).toBe(200); const v2 = await changed.json();
   expect(v2.difficulty).toBe('EASY');
   expect((await request.post(`${prefix}/questions/${q.id}/approve`, { headers, data: { version: v2.version } })).status()).toBe(201);
@@ -115,7 +115,7 @@ test('Q05 từ chối có lý do và người duyệt bản cũ không duyệt �
   expect(draft.status).toBe('DRAFT'); expect(draft.reviewComment).toBe('Cần làm rõ cách diễn đạt');
   expect((await request.post(`${prefix}/questions/${q.id}/submit-review`, { headers })).status()).toBe(201);
   const seen = await (await request.get(`${prefix}/questions/${q.id}`)).json();
-  const edited = await request.patch(`${prefix}/questions/${q.id}`, { headers, data: { ...data, content: 'Một tuần dương lịch gồm tổng cộng bao nhiêu ngày?' } });
+  const edited = await request.patch(`${prefix}/questions/${q.id}`, { headers, data: { ...data, version: seen.version, content: 'Một tuần dương lịch gồm tổng cộng bao nhiêu ngày?' } });
   expect(edited.status()).toBe(200); const current = await edited.json();
   expect(current.version).toBe(seen.version + 1);
   expect((await request.post(`${prefix}/questions/${q.id}/approve`, { headers, data: { version: seen.version } })).status()).toBe(409);
@@ -129,7 +129,7 @@ test('Q06 sửa APPROVED về PENDING tăng version, archive và không xóa câ
   const detail = await (await request.get(`${prefix}/exams/${exam.id}`)).json();
   const id = detail.selections[0].questionId;
   const before = await (await request.get(`${prefix}/questions/${id}`)).json();
-  const edit = await request.patch(`${prefix}/questions/${id}`, { headers, data: { subjectId: before.subjectId, difficulty: before.difficulty, options: before.options.map((o: { content: string; isCorrect: boolean }) => ({ content: o.content, isCorrect: o.isCorrect })), content: 'Nội dung đã được sửa cần người duyệt kiểm tra lại?' } });
+  const edit = await request.patch(`${prefix}/questions/${id}`, { headers, data: { version: before.version, subjectId: before.subjectId, difficulty: before.difficulty, options: before.options.map((o: { content: string; isCorrect: boolean }) => ({ content: o.content, isCorrect: o.isCorrect })), content: 'Nội dung đã được sửa cần người duyệt kiểm tra lại?' } });
   expect(edit.status()).toBe(200); const changed = await edit.json();
   expect(changed.status).toBe('PENDING'); expect(changed.version).toBe(before.version + 1);
   expect((await request.post(`${prefix}/questions/${id}/archive`, { headers })).status()).toBe(201);

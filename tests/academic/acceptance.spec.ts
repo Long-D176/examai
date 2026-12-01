@@ -117,11 +117,12 @@ test('academic lifecycle through authenticated HTTP and three role screens', asy
     const examResponse = await l.context.post('exams', { headers: l.headers, data: schedule });
     expect(examResponse.status()).toBe(201); const exam = await examResponse.json();
     // QA100 E01: a section owned by another lecturer is an authorization denial.
-    expect((await l.context.put(`exams/${exam.id}/scope`, { headers: l.headers, data: { sectionIds: [other.id] } })).status()).toBe(403);
-    expect((await l.context.put(`exams/${exam.id}/scope`, { headers: l.headers, data: { sectionIds: [section.id] } })).status()).toBe(200);
+    expect((await l.context.put(`exams/${exam.id}/scope`, { headers: l.headers, data: { sectionIds: [other.id], expectedUpdatedAt: exam.updatedAt } })).status()).toBe(403);
+    const scope = await l.context.put(`exams/${exam.id}/scope`, { headers: l.headers, data: { sectionIds: [section.id], expectedUpdatedAt: exam.updatedAt } });
+    expect(scope.status()).toBe(200);
     const sectionPage = await (await l.context.get('course-sections?page=1&limit=1&search=DB01')).json();
     expect(sectionPage.items).toHaveLength(1); expect(sectionPage.pagination.total).toBe(1);
-    expect((await l.context.put(`exams/${exam.id}/questions`, { headers: l.headers, data: { questions: [{ questionId: importedQuestion.id, weight: 1 }] } })).status()).toBe(200);
+    expect((await l.context.put(`exams/${exam.id}/questions`, { headers: l.headers, data: { questions: [{ questionId: importedQuestion.id, weight: 1 }], expectedUpdatedAt: (await scope.json()).updatedAt } })).status()).toBe(200);
     const publishPreview = await l.context.get(`exams/${exam.id}/publish-preview`);
     expect(publishPreview.status()).toBe(200);
     expect((await l.context.post(`exams/${exam.id}/publish`, { headers: l.headers, data: { previewToken: (await publishPreview.json()).token } })).status()).toBe(201);

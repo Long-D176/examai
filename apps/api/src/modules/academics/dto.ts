@@ -14,6 +14,12 @@ import {
   MaxLength,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
+
+class RecordVersionDto {
+  @ApiPropertyOptional({ type: String, format: 'date-time', description: 'updatedAt của danh mục đang sửa' })
+  @IsOptional() @IsDateString({}, { message: 'Thời điểm cập nhật danh mục không hợp lệ' }) expectedUpdatedAt?: string;
+}
 
 export class QuestionBankMetadataQuery {
   @IsOptional() @IsIn(['DRAFT', 'PENDING', 'APPROVED', 'ARCHIVED']) status?: 'DRAFT' | 'PENDING' | 'APPROVED' | 'ARCHIVED';
@@ -25,6 +31,7 @@ export class CreateSubjectDto {
   @IsString() @MinLength(2) @MaxLength(50) code!: string;
   @IsString() @MinLength(2) @MaxLength(200) name!: string;
 }
+export class UpdateSubjectDto extends IntersectionType(CreateSubjectDto, RecordVersionDto) {}
 
 export class DeleteAcademicDto {
   @IsString() @MinLength(1) confirmation!: string;
@@ -38,7 +45,7 @@ export class CreateClassDto {
   @IsString() @MinLength(2) @MaxLength(200) name!: string;
   @IsOptional() @IsString() @MinLength(2) term?: string;
 }
-export class UpdateClassDto {
+export class UpdateClassDto extends RecordVersionDto {
   @IsString() @MinLength(2) @MaxLength(50) code!: string;
   @IsString() @MinLength(2) @MaxLength(200) name!: string;
   @IsUUID() lecturerId!: string;
@@ -60,6 +67,7 @@ export class CreateSemesterDto {
   @IsDateString() startsAt!: string;
   @IsDateString() endsAt!: string;
 }
+export class UpdateSemesterDto extends IntersectionType(CreateSemesterDto, RecordVersionDto) {}
 
 export class SetStudentProfileDto {
   @IsString() @MinLength(2) studentCode!: string;
@@ -74,3 +82,4 @@ export class SetEnrollmentDto {
 export class CreateTopicDto {
   @IsString() @MinLength(2) @MaxLength(200) name!: string;
 }
+export class UpdateTopicDto extends IntersectionType(CreateTopicDto, RecordVersionDto) {}

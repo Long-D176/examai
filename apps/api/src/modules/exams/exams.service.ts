@@ -10,14 +10,20 @@ import { AttemptsService } from '../attempts/attempts.service';
 import { assessQuestionQuality, nearDuplicatePairs } from '../questions/question-quality';
 import { notifyAuthorChanged, notifyExamPublished, notifyLifecycle, notifyRosterChanged } from '../notifications/notices';
 import { isTransactionConflict, retryOnTransactionConflict } from '../../shared/transaction-conflict';
+import { nextUpdatedAt } from '../../shared/edit-version';
+import { checkScheduleConflicts, responsibleLecturers } from './schedule-conflicts';
+
+export function examChanged() {
+  return new ConflictException({ code: 'EXAM_CHANGED', message: 'Dữ liệu kỳ thi đã thay đổi. Hãy tải lại bản mới trước khi lưu.' });
+}
 
 @Injectable()
 export class ExamsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async lifecycle(id: string, actor: AuthUser, action: 'DRAIN' | 'FORCE' | 'PAUSE' | 'RESUME' | 'DELETE' | 'FREEZE' | 'UNFREEZE', reason: string, confirmation?: string) {
+  async lifecycle(id: string, actor: AuthUser, action: 'DRAIN' | 'FORCE' | 'PAUSE' | 'RESUME' | 'DELETE' | 'FREEZE' | 'UNFREEZE', reason: string, confirmation?: string, confirmScheduleConflicts?: boolean) {
     if (reason.trim().length < 3) throw new BadRequestException('Cần nhập lý do ít nhất 3 ký tự');
-    return this.prisma.$transaction(async (tx) => {
+    const run = () => this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
       const exam = await tx.exam.findUnique({ where: { id } });
       if (!exam) throw new NotFoundException('Không tìm thấy kỳ thi');
@@ -37,9 +43,16 @@ export class ExamsService {
       const [clock] = await tx.$queryRaw<Array<{ now: Date }>>`SELECT clock_timestamp() AS now`;
       let extendedSeconds = 0;
       let extendedAttempts = 0;
+      let closesAt = exam.closesAt;
       if (action === 'FREEZE' && (exam.status !== 'PUBLISHED' || isExpired(exam.closesAt, exam, clock.now))) throw new ConflictException('Kỳ thi đã đóng');
       if (action === 'UNFREEZE') {
         extendedSeconds = Math.max(0, Math.ceil((clock.now.getTime() - exam.frozenAt!.getTime()) / 1000));
+        closesAt = new Date(exam.closesAt.getTime() + extendedSeconds * 1000);
+        if (exam.status === 'PUBLISHED' && extendedSeconds) {
+          const candidates = await tx.examCandidate.findMany({ where: { examId: id, status: 'ELIGIBLE' }, select: { studentId: true } });
+          const scopes = exam.type === 'CLASS_BASED' ? await tx.examScope.findMany({ where: { examId: id }, select: { section: { select: { lecturerId: true } } } }) : [];
+          await checkScheduleConflicts(tx, { ...exam, closesAt }, actor.id, confirmScheduleConflicts, candidates.map(({ studentId }) => studentId), responsibleLecturers(exam, scopes.map(({ section }) => section)));
+        }
         for (const attempt of attempts.filter(a => a.status === 'IN_PROGRESS')) {
           await tx.attempt.update({ where: { id: attempt.id }, data: { deadlineAt: new Date(attempt.deadlineAt.getTime() + extendedSeconds * 1000), frozenSecondsTotal: { increment: extendedSeconds }, lastHeartbeatAt: clock.now } });
           extendedAttempts++;
@@ -69,13 +82,18 @@ export class ExamsService {
         await tx.exam.delete({ where: { id } });
         await notifyAuthorChanged(tx, exam, exam.authorId, null, 'deleted', actor.id);
       } else {
-        await tx.exam.update({ where: { id }, data: action === 'FREEZE' ? { frozenAt: clock.now } : action === 'UNFREEZE' ? { frozenAt: null, closesAt: new Date(exam.closesAt.getTime() + extendedSeconds * 1000), frozenSecondsTotal: { increment: extendedSeconds } } : action === 'PAUSE' || action === 'RESUME' ? { admissionPaused: action === 'PAUSE' } : { status: 'CLOSED', admissionPaused: false, frozenAt: null } });
+        const changes = action === 'FREEZE' ? { frozenAt: clock.now }
+          : action === 'UNFREEZE' ? { frozenAt: null, closesAt, frozenSecondsTotal: { increment: extendedSeconds } }
+          : action === 'PAUSE' || action === 'RESUME' ? { admissionPaused: action === 'PAUSE' }
+          : { status: 'CLOSED' as const, admissionPaused: false, frozenAt: null };
+        await tx.exam.update({ where: { id }, data: { ...changes, updatedAt: nextUpdatedAt(exam.updatedAt) } });
       }
       const audit = await tx.auditLog.create({ data: { actorId: actor.id, action: `EXAM_${action}`, entityType: 'Kỳ thi', entityId: id, diff: { reason: reason.trim(), previousStatus: exam.status, attemptCount: attempts.length, finalized, extendedSeconds, extendedAttempts } } });
       // Kỳ thi bị xóa thì thông báo về nó cũng bị xóa theo (FK cascade); chỉ báo khi kỳ thi còn tồn tại.
       if (action !== 'DELETE') await notifyLifecycle(tx, exam, action, actor.id, audit.id, { frozenAt: exam.frozenAt ?? clock.now, extendedSeconds });
       return { success: true, action, finalized, extendedSeconds, extendedAttempts };
-    }, { timeout: 60000 });
+    }, { timeout: 60000, isolationLevel: action === 'UNFREEZE' ? Prisma.TransactionIsolationLevel.Serializable : undefined });
+    return action === 'UNFREEZE' ? retryOnTransactionConflict(run) : run();
   }
 
   /** Người tạo kỳ thi hoặc giảng viên được giao ra đề (kỳ thi tập trung) đều được xem kỳ thi. */
@@ -89,8 +107,9 @@ export class ExamsService {
     return exam;
   }
 
-  async assertDraft(id: string, userId: string) {
+  async assertDraft(id: string, userId: string, expectedUpdatedAt?: string) {
     const exam = await this.owned(id, userId);
+    if (exam.status !== 'DRAFT' && expectedUpdatedAt && Date.parse(expectedUpdatedAt) !== exam.updatedAt.getTime()) throw examChanged();
     if (exam.status !== 'DRAFT') throw new ConflictException('Kỳ thi đã công bố không thể sửa');
     return exam;
   }
@@ -138,7 +157,7 @@ export class ExamsService {
     const candidates = [...new Map(enrollments.map((item) => [item.studentId, { id: item.studentId, name: item.student.displayName, email: item.student.email, code: item.student.studentProfile?.studentCode ?? null }])).values()];
     if (!candidates.length) throw new BadRequestException('Không có sinh viên đủ điều kiện trong phạm vi kỳ thi');
     const token = createHash('sha256').update(JSON.stringify({
-      exam: [exam.id, exam.title, exam.authorId, exam.subjectId, exam.semesterId, exam.type, exam.mode, exam.opensAt, exam.closesAt, exam.durationSeconds, exam.maxAttempts, exam.shuffleQuestions, exam.shuffleOptions],
+      exam: [exam.id, exam.updatedAt, exam.title, exam.authorId, exam.subjectId, exam.semesterId, exam.type, exam.mode, exam.opensAt, exam.closesAt, exam.durationSeconds, exam.maxAttempts, exam.shuffleQuestions, exam.shuffleOptions],
       semester: exam.semester.mappingVerified,
       selections: exam.selections.map((item) => [item.questionId, item.baseOrder, item.weight.toString(), item.question.version, item.question.status, item.question.subjectId, item.question.content, item.question.explanation, item.question.context, item.question.options.map((option) => [option.id, option.position, option.content, option.isCorrect])]),
       rules: exam.rules.map((item) => [item.difficulty, item.count, item.weight.toString()]).sort(),
@@ -155,7 +174,7 @@ export class ExamsService {
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
   }
 
-  async publish(id: string, actor: AuthUser, previewToken?: string) {
+  async publish(id: string, actor: AuthUser, previewToken?: string, confirmScheduleConflicts?: boolean) {
     // Trước đây chỉ thử lại P2034; khóa advisory chạy qua $executeRaw nên xung đột thường báo P2010 và không được thử lại.
     try {
       return await retryOnTransactionConflict(() => this.prisma.$transaction(async (tx) => {
@@ -194,6 +213,7 @@ export class ExamsService {
           const enrollmentRows = await tx.enrollment.findMany({ where: { sectionId: { in: sectionIds }, status: 'ENROLLED', student: { role: 'STUDENT', status: 'ACTIVE' } }, select: { sectionId: true, studentId: true } });
           const studentIds = [...new Set(enrollmentRows.map((row) => row.studentId))];
           if (!studentIds.length) throw new BadRequestException('Không có sinh viên đủ điều kiện trong phạm vi kỳ thi');
+          await checkScheduleConflicts(tx, exam, actor.id, confirmScheduleConflicts, studentIds, responsibleLecturers(exam, exam.type === 'CLASS_BASED' ? exam.scopes.map(({ section }) => section) : []));
 
           for (const studentId of studentIds) await tx.examCandidate.upsert({ where: { examId_studentId: { examId: id, studentId } }, create: { examId: id, studentId }, update: { status: 'ELIGIBLE', revokedAt: null, reason: null } });
           const candidates = await tx.examCandidate.findMany({ where: { examId: id, studentId: { in: studentIds } }, select: { id: true, studentId: true } });
@@ -203,7 +223,7 @@ export class ExamsService {
           for (const item of exam.selections) await tx.examQuestion.create({ data: { examId: exam.id, originalQuestionId: item.question.id, originalQuestionVersion: item.question.version, content: item.question.content, contentHtml: item.question.contentHtml, explanation: item.question.explanation, explanationHtml: item.question.explanationHtml, context: item.question.context, difficultySnapshot: item.question.difficulty, weight: item.weight, baseOrder: item.baseOrder, shuffleOptions: exam.shuffleOptions, source: item.question.source, license: item.question.license, options: { create: item.question.options.map((option) => ({ content: option.content, contentHtml: option.contentHtml, position: option.position, isCorrect: option.isCorrect, fixedPosition: option.fixedPosition })) } } });
           await tx.auditLog.create({ data: { actorId: actor.id, action: 'Công bố kỳ thi và chốt danh sách thí sinh', entityType: 'Kỳ thi', entityId: id, diff: { type: exam.type, sectionCount: sectionIds.length, candidateCount: studentIds.length } } });
           await notifyExamPublished(tx, exam, studentIds, actor.id);
-          return tx.exam.update({ where: { id }, data: { status: 'PUBLISHED', publishedAt: new Date() }, include: { _count: { select: { scopes: true, candidates: true, questions: true } } } });
+          return tx.exam.update({ where: { id }, data: { status: 'PUBLISHED', publishedAt: new Date(), updatedAt: nextUpdatedAt(exam.updatedAt) }, include: { _count: { select: { scopes: true, candidates: true, questions: true } } } });
         }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
     } catch (error) {
       if (isTransactionConflict(error)) throw new ConflictException('Không thể công bố do dữ liệu thay đổi đồng thời');
@@ -240,12 +260,14 @@ export class ExamsService {
     const previewToken = createHash('sha256').update(JSON.stringify({
       examId: id,
       opensAt: exam.opensAt,
+      closesAt: exam.closesAt,
       sources: rows.map((row) => `${row.sectionId}:${row.studentId}`).sort(),
       candidates: existing.map((item) => `${item.studentId}:${item.status}`).sort(),
       attempted: [...attempted].sort(),
     })).digest('hex');
     if (dto.preview) return { ...diff, previewToken };
     if (dto.previewToken !== previewToken) throw new ConflictException('Danh sách đã thay đổi hoặc chưa xem trước; hãy xem lại chênh lệch trước khi xác nhận');
+      await checkScheduleConflicts(tx, exam, actor.id, dto.confirmScheduleConflicts, add);
       for (const studentId of add) await tx.examCandidate.upsert({ where: { examId_studentId: { examId: id, studentId } }, create: { examId: id, studentId }, update: { status: 'ELIGIBLE', revokedAt: null, reason: null } });
       if (revoke.length) await tx.examCandidate.updateMany({ where: { examId: id, studentId: { in: revoke } }, data: { status: 'REVOKED', revokedAt: new Date(), reason: dto.reason } });
       const candidates = await tx.examCandidate.findMany({ where: { examId: id, studentId: { in: desired } }, select: { id: true, studentId: true } });

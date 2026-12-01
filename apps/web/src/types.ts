@@ -41,6 +41,7 @@ export type ExamRule = { id?: string; difficulty: string; count: number; weight:
 
 export type ProctoringLevel = 'OFF' | 'BASIC' | 'STRICT';
 export type ProctoringPolicy = {
+  updatedAt: string;
   level: ProctoringLevel; requireFullscreen: boolean; blockCopyPaste: boolean; maxTabSwitches: number | null; autoSubmitOnLimit: boolean;
   awayThresholdSec: number; idleThresholdSec: number; idleNudge: boolean; singleDevice: boolean; allowedCidrs: string[]; editable: boolean;
 };
@@ -78,6 +79,7 @@ export type IntegrityTimeline = {
 };
 
 export type Exam = {
+  updatedAt: string;
   submittedCount?: number;
   scoredCount?: number;
   averageScore?: number | null;

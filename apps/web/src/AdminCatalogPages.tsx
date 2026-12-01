@@ -1,7 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { BookOpen, ChevronRight, Pencil, Plus, Search, Trash2, UserRoundCog, Users } from 'lucide-react';
 import { NavLink, useSearchParams } from 'react-router-dom';
-import { api } from './api';
+import { api, ApiRequestError } from './api';
 import { AcademicDelete } from './AcademicDelete';
 import { SubjectQuestionBank } from './SubjectQuestionBank';
 import { formatDay } from './format';
@@ -36,6 +36,7 @@ function useCatalogForm(reload: () => Promise<void> | void) {
       return true;
     } catch (error) {
       setFormError((error as Error).message);
+      if (error instanceof ApiRequestError && error.code === 'RECORD_CHANGED') await reload();
       return false;
     } finally {
       setBusy(false);
@@ -149,7 +150,7 @@ export function AdminSemesters({ setError }: ErrorProp) {
             key={editing.id}
             onSubmit={(event) => {
               event.preventDefault();
-              void submit(`/semesters/${editing.id}`, 'PATCH', formData(event)).then((ok) => ok && setEditing(null));
+              void submit(`/semesters/${editing.id}`, 'PATCH', { ...formData(event), expectedUpdatedAt: editing.updatedAt }).then((ok) => ok && setEditing(null));
             }}
           >
             {editing.mappingVerified === false && (
@@ -184,7 +185,7 @@ export function AdminSubjects({ setError }: ErrorProp) {
   const [tab, setTab] = useState<SubjectTab>('info');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [modal, setModal] = useState<{ kind: 'subject'; subject: Subject | null } | { kind: 'topic'; topic: { id: string; name: string } | null } | { kind: 'deleteTopic'; topic: { id: string; name: string } } | null>(null);
+  const [modal, setModal] = useState<{ kind: 'subject'; subject: Subject | null } | { kind: 'topic'; topic: NonNullable<Subject['topics']>[number] | null } | { kind: 'deleteTopic'; topic: { id: string; name: string } } | null>(null);
   const load = useCallback(async () => {
     setLoadError('');
     try {
@@ -381,7 +382,7 @@ export function AdminSubjects({ setError }: ErrorProp) {
               const body = formData(event);
               const editing = modal.subject;
               if (editing) {
-                void submit(`/subjects/${editing.id}`, 'PATCH', body).then((ok) => ok && setModal(null));
+                void submit(`/subjects/${editing.id}`, 'PATCH', { ...body, expectedUpdatedAt: editing.updatedAt }).then((ok) => ok && setModal(null));
                 return;
               }
               // Chọn môn vừa tạo sau khi tải lại danh sách.
@@ -412,7 +413,7 @@ export function AdminSubjects({ setError }: ErrorProp) {
               event.preventDefault();
               const body = formData(event);
               const path = modal.topic ? `/subjects/${selected.id}/topics/${modal.topic.id}` : `/subjects/${selected.id}/topics`;
-              void submit(path, modal.topic ? 'PATCH' : 'POST', body).then((ok) => ok && setModal(null));
+              void submit(path, modal.topic ? 'PATCH' : 'POST', { ...body, ...(modal.topic ? { expectedUpdatedAt: modal.topic.updatedAt } : {}) }).then((ok) => ok && setModal(null));
             }}
           >
             <Field label="Tên chủ đề"><input name="name" defaultValue={modal.topic?.name} minLength={2} required /></Field>

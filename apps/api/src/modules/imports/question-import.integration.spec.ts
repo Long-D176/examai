@@ -103,6 +103,7 @@ describe('question import review transaction', () => {
     await expect(controller.commit(batch.id, { subjectId }, owner)).rejects.toThrow();
     const q = await questions.owned(result.createdIds[0], owner.id);
     await questions.update(q.id, owner.id, {
+      version: q.version,
       subjectId,
       content: q.content,
       options: q.options.map((o) => ({ content: o.content, isCorrect: o.isCorrect })),

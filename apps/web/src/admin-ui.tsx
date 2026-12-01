@@ -25,7 +25,8 @@ export type Subject = {
   code: string;
   name: string;
   createdAt?: string;
-  topics?: { id: string; name: string }[];
+  updatedAt?: string;
+  topics?: { id: string; name: string; updatedAt: string }[];
 };
 export type Classroom = {
   id: string;
@@ -38,7 +39,7 @@ export type Classroom = {
   lecturer?: { id: string; displayName: string };
   _count: { members: number };
 };
-export type Semester = { id: string; code: string; name: string; academicYear: string; startsAt: string; endsAt: string; mappingVerified?: boolean };
+export type Semester = { id: string; code: string; name: string; academicYear: string; startsAt: string; endsAt: string; mappingVerified?: boolean; updatedAt: string };
 export type ErrorProp = { setError: (value: string) => void };
 export type Pagination = { page: number; pageSize: number; total: number; totalPages: number };
 export const roleLabels: Record<Role, string> = {

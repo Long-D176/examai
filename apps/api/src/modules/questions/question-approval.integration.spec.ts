@@ -55,7 +55,7 @@ describe('question approval versioning', () => {
 
   it('refuses to approve when the question changed after the reviewer read it', async () => {
     const question = await pending(`Câu duyệt một ${suffix}`);
-    await service.update(question.id, authorId, dto(`Câu duyệt một đã sửa ${suffix}`));
+    await service.update(question.id, authorId, { ...dto(`Câu duyệt một đã sửa ${suffix}`), version: question.version });
     await expect(controller.approve(question.id, reviewer, { version: question.version })).rejects.toBeInstanceOf(ConflictException);
     expect((await prisma.question.findUniqueOrThrow({ where: { id: question.id } })).status).toBe('PENDING');
     const approved = await controller.approve(question.id, reviewer, { version: question.version + 1 });
@@ -79,7 +79,7 @@ describe('question approval versioning', () => {
       const question = await pending(`Câu duyệt đua ${suffix} ${round}`);
       await Promise.allSettled([
         controller.approve(question.id, reviewer, { version: question.version }),
-        service.update(question.id, authorId, dto(`Câu duyệt đua đã sửa ${suffix} ${round}`)),
+        service.update(question.id, authorId, { ...dto(`Câu duyệt đua đã sửa ${suffix} ${round}`), version: question.version }),
       ]);
       const stored = await prisma.question.findUniqueOrThrow({ where: { id: question.id } });
       expect(stored.version).toBe(question.version + 1);
@@ -91,7 +91,7 @@ describe('question approval versioning', () => {
   it('skips changed questions in bulk approval and reports why', async () => {
     const unchanged = await pending(`Câu hàng loạt giữ nguyên ${suffix}`);
     const changed = await pending(`Câu hàng loạt bị sửa ${suffix}`);
-    await service.update(changed.id, authorId, dto(`Câu hàng loạt đã sửa ${suffix}`));
+    await service.update(changed.id, authorId, { ...dto(`Câu hàng loạt đã sửa ${suffix}`), version: changed.version });
     const result = await controller.bulkApprove(reviewer, {
       ids: [unchanged.id, changed.id],
       versions: { [unchanged.id]: unchanged.version, [changed.id]: changed.version },
@@ -104,7 +104,7 @@ describe('question approval versioning', () => {
 
   it('refuses to reject a version the reviewer did not see, then rejects the current one with the reason', async () => {
     const question = await pending(`Câu từ chối ${suffix}`);
-    await service.update(question.id, authorId, dto(`Câu từ chối đã sửa ${suffix}`));
+    await service.update(question.id, authorId, { ...dto(`Câu từ chối đã sửa ${suffix}`), version: question.version });
     await expect(controller.reject(question.id, reviewer, { reason: 'Đáp án sai', version: question.version })).rejects.toBeInstanceOf(ConflictException);
     expect((await prisma.question.findUniqueOrThrow({ where: { id: question.id } })).status).toBe('PENDING');
     const rejected = await controller.reject(question.id, reviewer, { reason: 'Đáp án sai', version: question.version + 1 });

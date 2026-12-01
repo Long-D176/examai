@@ -105,9 +105,9 @@ describe('notifications on isolated PostgreSQL', () => {
 
   it('author assignment/removal/reassignment/deletion preserve each occurrence', async () => {
     const e = await exam(false, true);
-    await examApi.setAuthor(e.id, { authorId: lecturer.id }, admin);
-    await examApi.setAuthor(e.id, { authorId: null }, admin);
-    await examApi.setAuthor(e.id, { authorId: lecturer.id }, admin);
+    const assigned = await examApi.setAuthor(e.id, { authorId: lecturer.id, expectedUpdatedAt: e.updatedAt.toISOString() }, admin);
+    const removed = await examApi.setAuthor(e.id, { authorId: null, expectedUpdatedAt: assigned.updatedAt.toISOString() }, admin);
+    await examApi.setAuthor(e.id, { authorId: lecturer.id, expectedUpdatedAt: removed.updatedAt.toISOString() }, admin);
     expect(await rows(lecturer.id, 'PAPER_ASSIGNED', e.id)).toHaveLength(2);
     expect(await rows(lecturer.id, 'PAPER_UNASSIGNED', e.id)).toHaveLength(1);
     await examApi.removeDraft(e.id, admin);
@@ -141,7 +141,7 @@ describe('notifications on isolated PostgreSQL', () => {
     preview = await exams.reconcileCandidates(e.id, lecturer, { preview: true, reason: 'Kiểm thử' });
     await exams.reconcileCandidates(e.id, lecturer, { preview: false, reason: 'Kiểm thử', previewToken: 'previewToken' in preview ? preview.previewToken : undefined });
     expect(await rows(student.id, 'CANDIDATE_RESTORED', e.id)).toHaveLength(1);
-    const paused = await exam(true); await exams.publish(paused.id, lecturer); await exams.lifecycle(paused.id, admin, 'PAUSE', 'Thử nhắc');
+    const paused = await exam(true); await exams.publish(paused.id, lecturer, undefined, true); await exams.lifecycle(paused.id, admin, 'PAUSE', 'Thử nhắc');
     await notices.count(student); await notices.count(other);
     expect(await rows(student.id, 'EXAM_REMINDER', paused.id)).toHaveLength(0);
     expect(await rows(other.id, 'EXAM_REMINDER')).toHaveLength(0);

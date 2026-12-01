@@ -9,6 +9,7 @@ const prisma = new PrismaClient();
 const service = new ExamsService(prisma as PrismaService);
 const suffix = `${Date.now()}`;
 let ids: Record<string, string> = {};
+let scheduleSlot = 0;
 
 describe('academic exam roster', () => {
   beforeAll(async () => {
@@ -103,7 +104,7 @@ describe('academic exam roster', () => {
   });
 
   async function createExam(creatorId: string, type: 'CENTRALIZED' | 'CLASS_BASED') {
-    const opensAt = new Date(Date.now() + 3_600_000); const closesAt = new Date(opensAt.getTime() + 3_600_000);
+    const opensAt = new Date(Number(suffix) + ++scheduleSlot * 7_200_000); const closesAt = new Date(opensAt.getTime() + 3_600_000);
     return prisma.exam.create({ data: { creatorId, subjectId: ids.database, semesterId: ids.current, type, title: `${type}-${suffix}-${Math.random()}`, ...(type === 'CENTRALIZED' ? { authorId: ids.lan } : {}), opensAt, closesAt, durationSeconds: 3600, mode: 'SYNCHRONOUS', selections: { create: { questionId: ids.question, baseOrder: 0, weight: 1 } } } });
   }
 

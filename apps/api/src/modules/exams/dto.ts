@@ -20,6 +20,17 @@ import {
   MaxLength,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
+
+export class DraftVersionDto {
+  @ApiProperty({ type: String, format: 'date-time', description: 'updatedAt của bản nháp đang sửa' })
+  @IsDateString({}, { message: 'Thời điểm cập nhật kỳ thi không hợp lệ' }) expectedUpdatedAt!: string;
+}
+
+class ConfirmScheduleDto {
+  @ApiPropertyOptional({ type: Boolean, description: 'Đã xác nhận cảnh báo trùng lịch thi' })
+  @IsOptional() @IsBoolean({ message: 'Xác nhận trùng lịch phải là đúng hoặc sai' }) confirmScheduleConflicts?: boolean;
+}
 
 export class CreateExamDto {
   @IsUUID() subjectId!: string;
@@ -36,12 +47,14 @@ export class CreateExamDto {
   @IsOptional() @IsBoolean() shuffleQuestions?: boolean;
   @IsOptional() @IsBoolean() shuffleOptions?: boolean;
 }
+export class UpdateExamDto extends IntersectionType(CreateExamDto, DraftVersionDto) {}
+
 export class RuleDto {
   @IsEnum(Difficulty) difficulty!: Difficulty;
   @IsInt() @Min(1) count!: number;
   @IsNumber() @Min(0.0001) weight!: number;
 }
-export class SetRulesDto {
+export class SetRulesDto extends DraftVersionDto {
   @IsArray()
   @ArrayMinSize(1)
   @ValidateNested({ each: true })
@@ -54,11 +67,11 @@ export class SelectionDto {
   /** Câu chọn tay: giữ nguyên khi chọn tự động phần còn lại. */
   @IsOptional() @IsBoolean() pinned?: boolean;
 }
-export class GenerateExamDto {
+export class GenerateExamDto extends DraftVersionDto {
   /** false: bốc lại toàn bộ đề, bỏ cả câu ghim. Mặc định giữ câu ghim. */
   @IsOptional() @IsBoolean() keepPinned?: boolean;
 }
-export class ReplaceQuestionDto {
+export class ReplaceQuestionDto extends DraftVersionDto {
   @IsUUID() questionId!: string;
 }
 export class ExportExamQueryDto {
@@ -68,34 +81,34 @@ export class ExportExamQueryDto {
 export class ExportTableQueryDto {
   @IsIn(['pdf', 'docx', 'csv', 'xlsx']) format!: 'pdf' | 'docx' | 'csv' | 'xlsx';
 }
-export class SetQuestionsDto {
+export class SetQuestionsDto extends DraftVersionDto {
   @IsArray()
   @ArrayMinSize(1)
   @ValidateNested({ each: true })
   @Type(() => SelectionDto)
   questions!: SelectionDto[];
 }
-export class SetAssignmentsDto {
+export class SetAssignmentsDto extends DraftVersionDto {
   @IsOptional() @IsArray() @ArrayUnique() @IsUUID('4', { each: true }) sectionIds?: string[];
   @IsOptional() @IsArray() @ArrayUnique() @IsUUID('4', { each: true }) classIds?: string[];
 }
 
-export class SetAuthorDto {
+export class SetAuthorDto extends IntersectionType(DraftVersionDto, ConfirmScheduleDto) {
   /** null để gỡ giảng viên ra đề. */
   @IsOptional() @IsUUID('4') authorId?: string | null;
 }
 
-export class PublishExamDto {
+export class PublishExamDto extends ConfirmScheduleDto {
   @IsString() @Matches(/^[0-9a-f]{64}$/i, { message: 'Mã xem trước không hợp lệ' }) previewToken!: string;
 }
 
-export class ReconcileCandidatesDto {
+export class ReconcileCandidatesDto extends ConfirmScheduleDto {
   @IsBoolean() preview!: boolean;
   @IsString() @MinLength(3) @MaxLength(1000) reason!: string;
   @IsOptional() @IsString() previewToken?: string;
 }
 
-export class ExamLifecycleDto {
+export class ExamLifecycleDto extends ConfirmScheduleDto {
   @IsEnum({ DRAIN: 'DRAIN', FORCE: 'FORCE', PAUSE: 'PAUSE', RESUME: 'RESUME', FREEZE: 'FREEZE', UNFREEZE: 'UNFREEZE' }) action!: 'DRAIN' | 'FORCE' | 'PAUSE' | 'RESUME' | 'FREEZE' | 'UNFREEZE';
   @IsString() @MinLength(3) @MaxLength(1000) reason!: string;
 }

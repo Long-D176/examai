@@ -6,7 +6,7 @@ import { ExamRoster } from '../../ExamRoster';
 import { DeleteDraftExamButton, ExamLifecycleActions } from '../../ExamLifecycle';
 import { ExamMonitoringPanel } from '../../AdminExams';
 import { getExamDisplayStatus } from '../../exam-status';
-import { api } from '../../api';
+import { api, ApiRequestError } from '../../api';
 import { difficultyLabel, formatDate, localDateTime, scheduleModeLabel } from '../../format';
 import { ExamWizardProgress } from './Exams';
 import { IntegrityPanel, ProctoringPolicyEditor } from './IntegrityPanel';
@@ -15,6 +15,8 @@ import { Badge, CollapsibleSection, DashboardSkeleton, Empty, Field, Modal, Noti
 import { useLatest } from '../../hooks';
 import { ExamExportButton } from '../../DataTransfer';
 import { PaperEditor, type PaperItem } from './PaperEditor';
+
+const cleanDraft = { info: false, rules: false, questions: false, assignments: false, author: false };
 
 export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
   const { examId = '' } = useParams();
@@ -38,8 +40,10 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
   const [publishQualityIssues, setPublishQualityIssues] = useState<string[]>([]);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewRevision, setPreviewRevision] = useState(0);
-  const [dirty, setDirty] = useState({ info: false, rules: false, questions: false, assignments: false });
+  const [dirty, setDirty] = useState(cleanDraft);
   const dirtyRef = useRef(dirty);
+  const draftVersion = useRef('');
+  const [draftChanged, setDraftChanged] = useState(false);
   const [step, setStep] = useState<number>(() => { const requested = Number(new URLSearchParams(location.search).get('step') ?? location.state?.wizardStart ?? 1); return requested >= 1 && requested <= 4 ? requested : 1; });
   const [selectionMode, setSelectionMode] = useState<'AUTO' | 'MANUAL'>('AUTO');
   const [availableByDifficulty, setAvailableByDifficulty] = useState<Record<string, number>>({});
@@ -84,7 +88,9 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
         user.role === 'TECHNICIAN' ? Promise.resolve({ items: [] as Question[], pagination: undefined }) : api<{ items: Question[]; pagination?: typeof questionPagination }>(`/questions?limit=25&page=${questionPage}&status=APPROVED&subjectId=${detail.subjectId}&search=${encodeURIComponent(questionSearch)}&difficulty=${questionDifficulty}`),
       ]);
       if (sequence !== refreshSequence.current) return;
+      if (draftVersion.current && Date.parse(detail.updatedAt) < Date.parse(draftVersion.current)) return;
       setExam(detail);
+      if (!Object.values(dirtyRef.current).some(Boolean)) draftVersion.current = detail.updatedAt;
       if (!dirtyRef.current.info) setInfoDraft({ title: detail.title, subjectId: detail.subjectId ?? '', semesterId: detail.semesterId ?? '', opensAt: localDateTime(new Date(detail.opensAt)), closesAt: localDateTime(new Date(detail.closesAt)), durationMinutes: String(Math.round((detail.durationSeconds ?? 3600) / 60)), maxAttempts: String(detail.maxAttempts ?? 1), mode: detail.mode ?? 'SYNCHRONOUS' });
       setSubjects(subjectData.items);
       setClasses(classData.items);
@@ -103,7 +109,7 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
         setPinnedQuestions(Object.fromEntries((detail.selections ?? []).filter((item) => item.pinned).map((item) => [item.questionId, true])));
       }
       if (!dirtyRef.current.assignments) setAssignedClasses((detail.scopes ?? []).map((item) => item.sectionId));
-      setAuthorDraft(detail.authorId ?? '');
+      if (!dirtyRef.current.author) setAuthorDraft(detail.authorId ?? '');
       if (user.role === 'TECHNICIAN' && detail.type === 'CENTRALIZED' && detail.status === 'DRAFT') {
         try { const options = await api<{ items: { id: string; displayName: string; email: string; sections: string[] }[] }>(`/exams/${examId}/author-options`); if (sequence === refreshSequence.current) setAuthorOptions(options.items); }
         catch (error) { if (sequence === refreshSequence.current) { setAuthorOptions(null); setError(`Không tải được danh sách giảng viên: ${(error as Error).message}`); } }
@@ -125,8 +131,10 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
     setPublishPreview(null);
     setQuestionCache({});
     setAuthorOptions(null);
-    dirtyRef.current = { info: false, rules: false, questions: false, assignments: false };
+    dirtyRef.current = cleanDraft;
     setDirty(dirtyRef.current);
+    setDraftChanged(false);
+    draftVersion.current = '';
   }, [examId]);
   const refreshRef = useLatest(refresh);
   useEffect(() => {
@@ -154,6 +162,26 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
   );
   const eligibleClasses = classes.filter((item) => item.subjectId === exam?.subjectId && item.semesterId === exam?.semesterId);
   const infoPairs = classes.filter((item) => item.subjectId && item.semesterId && item.semester?.mappingVerified);
+  async function saveDraft<T extends { updatedAt: string }>(path: string, method: 'PATCH' | 'PUT' | 'POST', body: object) {
+    const saved = await api<T>(`/exams/${examId}${path}`, {
+      method, body: JSON.stringify({ ...body, expectedUpdatedAt: draftVersion.current }),
+    });
+    draftVersion.current = saved.updatedAt;
+    return saved;
+  }
+  function handleDraftError(error: unknown, message = (error as Error).message) {
+    if (error instanceof ApiRequestError && error.code === 'CANCELLED') return;
+    if (error instanceof ApiRequestError && error.code === 'EXAM_CHANGED') setDraftChanged(true);
+    setError(message);
+  }
+  async function reloadDraft() {
+    if (Object.values(dirtyRef.current).some(Boolean) && !window.confirm('Tải bản mới sẽ bỏ các thay đổi chưa lưu. Bạn có muốn tiếp tục?')) return;
+    dirtyRef.current = cleanDraft;
+    setDirty(cleanDraft);
+    setDraftChanged(false);
+    setError('');
+    await refresh();
+  }
   async function run(action: () => Promise<unknown>, message: string, savedKeys: (keyof typeof dirty)[] = []) {
     setBusy(true);
     setNotice('');
@@ -164,7 +192,7 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
       setPublishPreview(null);
       setNotice(message);
     } catch (error) {
-      setError((error as Error).message);
+      handleDraftError(error);
     } finally {
       setBusy(false);
     }
@@ -178,19 +206,23 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
     try {
       // Ghim/trọng số vừa sửa phải lưu trước để lần chọn tự động biết câu nào cần giữ.
       if (generate && dirtyRef.current.questions && Object.keys(selectedQuestions).length) {
-        await api(`/exams/${examId}/questions`, { method: 'PUT', body: JSON.stringify({ questions: Object.entries(selectedQuestions).map(([questionId, weight]) => ({ questionId, weight: Number(weight), pinned: Boolean(pinnedQuestions[questionId]) })) }) });
+        await saveDraft('/questions', 'PUT', { questions: Object.entries(selectedQuestions).map(([questionId, weight]) => ({ questionId, weight: Number(weight), pinned: Boolean(pinnedQuestions[questionId]) })) });
         changeDirty('questions', false);
       }
-      await api(`/exams/${examId}/rules`, { method: 'PUT', body: JSON.stringify({ rules: rules.map(({ difficulty, count, weight }) => ({ difficulty, count: Number(count), weight: Number(weight) })) }) });
+      await saveDraft('/rules', 'PUT', { rules: rules.map(({ difficulty, count, weight }) => ({ difficulty, count: Number(count), weight: Number(weight) })) });
       changeDirty('rules', false);
       let kept = 0;
       if (generate) {
-        try { const result = await api<{ count: number; pinned: number; droppedPinned: number }>(`/exams/${examId}/generate`, { method: 'POST', body: JSON.stringify({}) }); kept = result.pinned; changeDirty('questions', false); if (result.droppedPinned) setError(`${result.droppedPinned} câu ghim không còn được duyệt nên đã bị bỏ khỏi đề.`); }
-        catch (error) { setError(`Ma trận đã lưu, nhưng chưa chọn lại câu hỏi: ${(error as Error).message}`); await refresh(); return; }
+        try { const result = await saveDraft<{ count: number; pinned: number; droppedPinned: number; updatedAt: string }>('/generate', 'POST', {}); kept = result.pinned; changeDirty('questions', false); if (result.droppedPinned) setError(`${result.droppedPinned} câu ghim không còn được duyệt nên đã bị bỏ khỏi đề.`); }
+        catch (error) {
+          handleDraftError(error, `Đã lưu ma trận. Chưa chọn lại được câu hỏi. ${(error as Error).message}`);
+          if (!(error instanceof ApiRequestError && error.code === 'EXAM_CHANGED')) await refresh();
+          return;
+        }
       }
       await refresh();
       setNotice(generate ? (kept ? `Đã giữ ${kept} câu ghim và chọn tự động phần còn lại.` : 'Đã lưu ma trận và chọn câu hỏi phù hợp.') : 'Đã lưu ma trận đề.');
-    } catch (error) { setError((error as Error).message); }
+    } catch (error) { handleDraftError(error); }
     finally { setBusy(false); }
   }
   async function saveQuestions() {
@@ -202,17 +234,13 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
     if (items.some((item) => !(item.weight > 0))) return setError('Trọng số mỗi câu phải lớn hơn 0');
     if (!items.length) return setError('Hãy chọn ít nhất một câu hỏi');
     await run(
-      () =>
-        api(`/exams/${examId}/questions`, {
-          method: 'PUT',
-          body: JSON.stringify({ questions: items }),
-        }),
+      () => saveDraft('/questions', 'PUT', { questions: items }),
       'Đã lưu danh sách câu hỏi.',
       ['questions'],
     );
   }
   async function replaceQuestion(questionId: string) {
-    await run(() => api(`/exams/${examId}/questions/replace`, { method: 'POST', body: JSON.stringify({ questionId }) }), 'Đã đổi sang câu khác cùng độ khó.');
+    await run(() => saveDraft('/questions/replace', 'POST', { questionId }), 'Đã đổi sang câu khác cùng độ khó.');
   }
   function resetPaper() {
     const selections = exam?.selections ?? [];
@@ -229,26 +257,22 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
   async function saveAssignments() {
     if (exam?.type === 'CLASS_BASED' && assignedClasses.length !== 1) return setError('Hãy chọn đúng một lớp học phần cho kỳ thi');
     await run(
-      () =>
-        api(`/exams/${examId}/scope`, {
-          method: 'PUT',
-          body: JSON.stringify({ sectionIds: exam?.type === 'CENTRALIZED' ? [] : assignedClasses }),
-        }),
+      () => saveDraft('/scope', 'PUT', { sectionIds: exam?.type === 'CENTRALIZED' ? [] : assignedClasses }),
       exam?.type === 'CENTRALIZED' ? 'Đã tính phạm vi tập trung tự động.' : 'Đã lưu lớp dự thi.',
       ['assignments'],
     );
   }
   async function saveAuthor(authorId: string | null) {
-    await run(() => api(`/exams/${examId}/author`, { method: 'PUT', body: JSON.stringify({ authorId }) }), authorId ? 'Đã giao giảng viên ra đề.' : 'Đã gỡ giảng viên ra đề.');
+    await run(() => saveDraft('/author', 'PUT', { authorId }), authorId ? 'Đã giao giảng viên ra đề.' : 'Đã gỡ giảng viên ra đề.', ['author']);
   }
   async function saveInfo() {
     if (!exam) return;
-    await run(() => api(`/exams/${examId}`, { method: 'PATCH', body: JSON.stringify({
+    await run(() => saveDraft('', 'PATCH', {
       subjectId: infoDraft.subjectId, semesterId: infoDraft.semesterId, type: exam.type,
       title: infoDraft.title.trim(), opensAt: new Date(infoDraft.opensAt).toISOString(), closesAt: new Date(infoDraft.closesAt).toISOString(),
       durationSeconds: Number(infoDraft.durationMinutes) * 60, mode: infoDraft.mode, maxAttempts: infoDraft.mode === 'SYNCHRONOUS' ? 1 : Number(infoDraft.maxAttempts),
       shuffleQuestions: exam.shuffleQuestions, shuffleOptions: exam.shuffleOptions,
-    }) }), 'Đã lưu thông tin kỳ thi.', ['info']);
+    }), 'Đã lưu thông tin kỳ thi.', ['info']);
   }
   function updateInfoSchedule(patch: Partial<typeof infoDraft>) {
     const next = { ...infoDraft, ...patch };
@@ -269,6 +293,7 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
       await refresh();
       setNotice('Đã công bố kỳ thi và chốt danh sách dự thi.');
     } catch (error) {
+      if (error instanceof ApiRequestError && error.code === 'CANCELLED') return;
       try {
         const latest = await api<Exam>(`/exams/${examId}`);
         if (latest.status === 'PUBLISHED') { setPublishConfirm(false); await refresh(); setNotice('Kỳ thi đã được công bố.'); return; }
@@ -293,9 +318,10 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
     <>
       <div className="exam-builder-page">
       <button type="button" className="exam-builder-back" onClick={() => { if (Object.values(dirtyRef.current).some(Boolean)) { setError('Hãy lưu các thay đổi trước khi rời kỳ thi.'); return; } navigate(basePath); }}><ChevronLeft size={17}/> Kỳ thi</button>
-      <div className="exam-builder-title"><h1>{locked ? exam.title : exam.type === 'CENTRALIZED' ? (isOrganizer ? 'Tạo kỳ thi tập trung' : 'Ra đề kỳ thi tập trung') : 'Tạo kỳ thi theo lớp học phần'}</h1>{!locked && isOrganizer && <DeleteDraftExamButton exam={exam} onDeleted={() => { dirtyRef.current = { info: false, rules: false, questions: false, assignments: false }; navigate(basePath); }} />}</div>
+      <div className="exam-builder-title"><h1>{locked ? exam.title : exam.type === 'CENTRALIZED' ? (isOrganizer ? 'Tạo kỳ thi tập trung' : 'Ra đề kỳ thi tập trung') : 'Tạo kỳ thi theo lớp học phần'}</h1>{!locked && isOrganizer && <DeleteDraftExamButton exam={exam} onDeleted={() => { dirtyRef.current = cleanDraft; navigate(basePath); }} />}</div>
       {!locked && <ExamWizardProgress step={step} onStepChange={goStep} scopeLabel={exam.type === 'CENTRALIZED' ? 'Phạm vi dự thi' : 'Lớp dự thi'} paperLabel={organizerAdmin ? 'Giao ra đề' : 'Thiết lập đề'}/>}
       {!locked && exam.type === 'CENTRALIZED' && !isOrganizer && <Notice tone="info">Kỹ thuật viên {exam.creator?.displayName ?? ''} giao bạn ra đề kỳ thi tập trung này. Thông tin và phạm vi dự thi do Kỹ thuật viên quản lý; bạn thiết lập đề và công bố.</Notice>}
+      {draftChanged && <Notice tone="warning">Kỳ thi đã thay đổi. Các chỉnh sửa chưa lưu vẫn còn. <button type="button" className="button secondary small" disabled={busy} onClick={() => void reloadDraft()}>Tải bản mới</button></Notice>}
       {notice && (
         <Notice tone="success" onClose={() => setNotice('')}>
           {notice}
@@ -348,7 +374,7 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
           <div className="exam-builder-main">
           <Panel title="Giao giảng viên ra đề">
             <p className="muted">Kỹ thuật viên không soạn đề. Chọn một giảng viên đang dạy lớp học phần của môn {subject?.name ?? 'đã chọn'} trong {exam.semester?.name ?? 'học kỳ này'}; giảng viên đó thiết lập đề từ ngân hàng câu đã duyệt và công bố kỳ thi.</p>
-            {authorOptions === null ? <p role="status">Đang tải danh sách giảng viên…</p> : authorOptions.length ? <div className="assignment-grid" role="radiogroup" aria-label="Giảng viên ra đề">{authorOptions.map((option) => <label key={option.id} className={authorDraft === option.id ? 'assignment-option selected' : 'assignment-option'}><input type="radio" name="exam-author" checked={authorDraft === option.id} onChange={() => setAuthorDraft(option.id)} /><span><strong>{option.displayName}</strong><small>{option.email} · Dạy {option.sections.join(', ')}</small></span></label>)}</div> : <Empty icon={UserRound} title="Chưa có giảng viên phù hợp" text="Môn học này chưa có lớp học phần nào trong học kỳ có giảng viên đang hoạt động phụ trách." />}
+            {authorOptions === null ? <p role="status">Đang tải danh sách giảng viên…</p> : authorOptions.length ? <div className="assignment-grid" role="radiogroup" aria-label="Giảng viên ra đề">{authorOptions.map((option) => <label key={option.id} className={authorDraft === option.id ? 'assignment-option selected' : 'assignment-option'}><input type="radio" name="exam-author" checked={authorDraft === option.id} onChange={() => { changeDirty('author', option.id !== exam.authorId); setAuthorDraft(option.id); }} /><span><strong>{option.displayName}</strong><small>{option.email} · Dạy {option.sections.join(', ')}</small></span></label>)}</div> : <Empty icon={UserRound} title="Chưa có giảng viên phù hợp" text="Môn học này chưa có lớp học phần nào trong học kỳ có giảng viên đang hoạt động phụ trách." />}
             {(() => {
               const current = exam.author?.displayName ?? authorOptions?.find((o) => o.id === exam.authorId)?.displayName;
               const next = authorOptions?.find((o) => o.id === authorDraft)?.displayName;
@@ -641,7 +667,10 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
           <div className="form-actions"><button type="button" className="button secondary" onClick={() => goStep(1)}>Quay lại</button><button type="button" className="button primary" disabled={dirty.assignments || !scopePreview || !scopePreview.candidateCount || !exam.scopes?.length} onClick={() => goStep(3)}>{organizerAdmin ? 'Tiếp tục: giao ra đề' : 'Tiếp tục: thiết lập đề'} <ChevronRight size={17} /></button></div>
           </>}
           {step === 4 && <>
-          <CollapsibleSection title="Giám sát chống gian lận" summary="Mặc định: mức Cơ bản, chặn sao chép, một thiết bị. Có thể đổi tới khi kỳ thi đóng."><ProctoringPolicyEditor examId={examId} setError={setError} /></CollapsibleSection>
+          <CollapsibleSection title="Giám sát chống gian lận" summary="Mặc định: mức Cơ bản, chặn sao chép, một thiết bị. Có thể đổi tới khi kỳ thi đóng."><ProctoringPolicyEditor examId={examId} setError={setError} onSaved={(previous, latest) => {
+            if (draftVersion.current === previous) draftVersion.current = latest;
+            void refresh();
+          }} /></CollapsibleSection>
           <div className="exam-review-grid">
             <div className="exam-review-column">
               <Panel title="Thông tin kỳ thi"><div className="exam-review-rows"><div><span>Tên kỳ thi</span><strong>{exam.title}</strong></div><div><span>Môn học</span><strong>{subject?.name}</strong></div><div><span>Học kỳ</span><strong>{exam.semester?.name}</strong></div><div><span>Loại kỳ thi</span><strong>{exam.type === 'CLASS_BASED' ? 'Theo lớp học phần' : 'Tập trung'}</strong></div><div><span>Lịch thi</span><strong>{exam.mode === 'SYNCHRONOUS' ? 'Thi đồng loạt' : 'Thi linh hoạt'}</strong></div><div><span>Giờ mở</span><strong>{formatDate(exam.opensAt)}</strong></div><div><span>Giờ đóng</span><strong>{formatDate(exam.closesAt)}</strong></div><div><span>Thời lượng</span><strong>{Math.round((exam.durationSeconds ?? 0) / 60)} phút</strong></div>{exam.type === 'CENTRALIZED' && <div><span>Giảng viên ra đề</span><strong>{exam.author?.displayName ?? 'Chưa giao'}</strong></div>}</div></Panel>

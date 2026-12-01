@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Download, RefreshCw, Save, ShieldAlert } from 'lucide-react';
-import { api } from '../../api';
+import { api, ApiRequestError } from '../../api';
 import { downloadCsv, toCsv } from '../../csv';
 import { formatDate } from '../../format';
 import type { IntegrityItem, IntegrityPair, IntegrityReport, IntegrityTimeline, ProctoringPolicy, Severity } from '../../types';
@@ -18,36 +18,44 @@ const time = (iso: string) => new Date(iso).toLocaleTimeString('vi-VN', { hour: 
 const seconds = (ms: unknown) => (typeof ms === 'number' ? `${Math.round(ms / 1000)} giây` : '');
 
 /** Cấu hình giám sát theo kỳ thi. Sửa được tới khi kỳ thi đóng (không ảnh hưởng điểm hay nội dung đề). */
-export function ProctoringPolicyEditor({ examId, setError }: { examId: string; setError: (message: string) => void }) {
+export function ProctoringPolicyEditor({ examId, setError, onSaved }: { examId: string; setError: (message: string) => void; onSaved?: (previous: string, updated: string) => void }) {
   const [policy, setPolicy] = useState<ProctoringPolicy | null>(null);
   const [draft, setDraft] = useState<ProctoringPolicy | null>(null);
   const [cidrText, setCidrText] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [changed, setChanged] = useState(false);
+  const [reload, setReload] = useState(0);
   useEffect(() => {
     let live = true;
-    api<ProctoringPolicy>(`/exams/${examId}/proctoring`).then((data) => { if (!live) return; setPolicy(data); setDraft(data); setCidrText(data.allowedCidrs.join('\n')); }).catch((e) => setError(e.message));
+    api<ProctoringPolicy>(`/exams/${examId}/proctoring`).then((data) => { if (!live) return; setPolicy(data); setDraft(data); setCidrText(data.allowedCidrs.join('\n')); setChanged(false); }).catch((e) => setError(e.message));
     return () => { live = false; };
-  }, [examId, setError]);
+  }, [examId, setError, reload]);
   if (!draft || !policy) return <p className="muted">Đang tải cấu hình giám sát…</p>;
   const set = <K extends keyof ProctoringPolicy>(key: K, value: ProctoringPolicy[K]) => setDraft({ ...draft, [key]: value });
   const disabled = !policy.editable || busy;
   const off = draft.level === 'OFF';
   async function save() {
-    if (!draft) return;
+    if (!draft || changed) return;
     setBusy(true); setNotice('');
     try {
       const saved = await api<ProctoringPolicy>(`/exams/${examId}/proctoring`, { method: 'PUT', body: JSON.stringify({
+        expectedUpdatedAt: policy?.updatedAt,
         level: draft.level, requireFullscreen: draft.requireFullscreen, blockCopyPaste: draft.blockCopyPaste, maxTabSwitches: draft.maxTabSwitches ?? 0,
         autoSubmitOnLimit: draft.autoSubmitOnLimit, awayThresholdSec: draft.awayThresholdSec, idleThresholdSec: draft.idleThresholdSec, idleNudge: draft.idleNudge,
         singleDevice: draft.singleDevice, allowedCidrs: cidrText.split(/[\s,;]+/).filter(Boolean),
       }) });
+      if (policy) onSaved?.(policy.updatedAt, saved.updatedAt);
       setPolicy(saved); setDraft(saved); setCidrText(saved.allowedCidrs.join('\n')); setNotice('Đã lưu cấu hình giám sát.');
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) {
+      if (e instanceof ApiRequestError && e.code === 'EXAM_CHANGED') setChanged(true);
+      setError((e as Error).message);
+    } finally { setBusy(false); }
   }
   return <div className="policy-editor">
     {!policy.editable && <Notice tone="info">Kỳ thi đã đóng; cấu hình giám sát chỉ còn để xem.</Notice>}
     {notice && <Notice tone="success" onClose={() => setNotice('')}>{notice}</Notice>}
+    {changed && <Notice tone="warning">Kỳ thi đã thay đổi. <button type="button" className="button secondary small" onClick={() => { if (window.confirm('Tải bản mới sẽ bỏ cấu hình chưa lưu. Bạn có muốn tiếp tục?')) setReload((value) => value + 1); }}>Tải bản mới</button></Notice>}
     <div className="policy-grid">
       <Field label="Mức giám sát"><select value={draft.level} disabled={disabled} onChange={(e) => set('level', e.target.value as ProctoringPolicy['level'])}>{Object.entries(LEVEL_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
       <Field label="Số lần rời bài tối đa (0 = không giới hạn)"><input type="number" min={0} max={100} disabled={disabled || off} value={draft.maxTabSwitches ?? 0} onChange={(e) => set('maxTabSwitches', Number(e.target.value) || null)} /></Field>

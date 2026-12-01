@@ -51,3 +51,39 @@ describe('api session callback', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('xác nhận cảnh báo trùng lịch thi', () => {
+  const exam = { title: 'Thi Mạng máy tính', opensAt: '2026-12-01T01:00:00Z', closesAt: '2026-12-01T02:00:00Z' };
+  const conflicts = [
+    { studentName: 'Nguyễn An', studentCode: 'SV01', exam },
+    { lecturerName: 'Cô Lan', exam },
+  ];
+
+  it('hiện cả hai loại trùng lịch và giữ nguyên mã xem trước khi gửi lại', async () => {
+    const message = 'Có thí sinh và giảng viên bị trùng lịch thi.';
+    const fetch = vi.fn().mockResolvedValueOnce(response(409, { message, code: 'EXAM_SCHEDULE_CONFLICT', details: { conflicts } }))
+      .mockResolvedValueOnce(response(201, { status: 'PUBLISHED' }));
+    const confirm = vi.fn().mockReturnValue(true);
+    vi.stubGlobal('fetch', fetch);
+    vi.stubGlobal('window', { confirm });
+    const { api } = await import('./api');
+    const path = '/exams/draft/publish';
+    const previewToken = 'đã-xem-trước';
+    await expect(api(path, { method: 'POST', body: JSON.stringify({ previewToken }) })).resolves.toEqual({ status: 'PUBLISHED' });
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(confirm.mock.calls[0][0]).toContain('Nguyễn An (SV01)');
+    expect(confirm.mock.calls[0][0]).toContain('Giảng viên Cô Lan');
+    expect(confirm.mock.calls[0][0]).toContain(exam.title);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ previewToken, confirmScheduleConflicts: true });
+  });
+
+  it('giữ nguyên yêu cầu giao ra đề khi người dùng hủy xác nhận', async () => {
+    const fetch = vi.fn().mockResolvedValue(response(409, { code: 'LECTURER_SCHEDULE_CONFLICT', details: { conflicts: [conflicts[1]] } }));
+    vi.stubGlobal('fetch', fetch);
+    vi.stubGlobal('window', { confirm: vi.fn().mockReturnValue(false) });
+    const { api } = await import('./api');
+    await expect(api('/exams/draft/author', { method: 'PUT', body: '{}' })).rejects.toMatchObject({ code: 'CANCELLED' });
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+});

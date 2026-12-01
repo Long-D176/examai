@@ -228,6 +228,7 @@ model Subject {
   code                String            @unique
   name                String
   createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @default(now()) @updatedAt
   courseSections      CourseSection[]
   questions           Question[]
   exams               Exam[]
@@ -240,6 +241,7 @@ model SubjectTopic {
   subjectId String   @db.Uuid
   name      String
   createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
   subject   Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
 
   @@unique([subjectId, name])
@@ -286,6 +288,7 @@ model CourseSection {
   code        String       @unique
   name        String
   legacyTerm  String       @map("term")
+  updatedAt   DateTime     @default(now()) @updatedAt
   subject     Subject      @relation(fields: [subjectId], references: [id], onDelete: Restrict)
   semester    Semester     @relation(fields: [semesterId], references: [id], onDelete: Restrict)
   lecturer    User         @relation("CourseSectionLecturer", fields: [lecturerId], references: [id], onDelete: Restrict)

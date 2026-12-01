@@ -92,8 +92,8 @@ async function main() {
       if (!approved.some((kept) => jaccard(words(kept.content), words(q.content)) >= 0.8)) approved.push(q);
     if (approved.length < QUESTIONS) throw new Error(`Ngân hàng chỉ có ${approved.length} câu đã duyệt, cần ${QUESTIONS}`);
     const picked = [...approved].sort(() => Math.random() - 0.5).slice(0, QUESTIONS);
-    await call(gv, 'PUT', `/exams/${exam.id}/questions`, { questions: picked.map((q: any) => ({ questionId: q.id, weight: 1 })) });
-    await call(gv, 'PUT', `/exams/${exam.id}/scope`, { sectionIds: [section.id] });
+    const selection = await call(gv, 'PUT', `/exams/${exam.id}/questions`, { expectedUpdatedAt: exam.updatedAt, questions: picked.map((q: any) => ({ questionId: q.id, weight: 1 })) });
+    await call(gv, 'PUT', `/exams/${exam.id}/scope`, { expectedUpdatedAt: selection.data.updatedAt, sectionIds: [section.id] });
     const preview = (await call(gv, 'GET', `/exams/${exam.id}/publish-preview`)).data;
     await call(gv, 'POST', `/exams/${exam.id}/publish`, { previewToken: preview.token });
     console.log(`[GV] Tạo & công bố "${title}": ${picked.length}/${approved.length} câu từ ngân hàng, 30 phút, thí sinh: ${preview.candidateCount ?? '?'}`);

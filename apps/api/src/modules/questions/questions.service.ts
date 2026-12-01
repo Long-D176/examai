@@ -11,7 +11,7 @@ import {
 import { Prisma, QuestionStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { AuthUser } from '../../shared/auth.types';
-import { CreateQuestionDto } from './dto';
+import { CreateQuestionDto, UpdateQuestionDto } from './dto';
 import { normalizeRichField } from '../../shared/rich-text';
 import { assessQuestionQuality, type QualityQuestion } from './question-quality';
 import { questionRuleErrors, type QuestionRuleInput } from './question-rules';
@@ -240,16 +240,18 @@ export class QuestionsService {
       await tx.$queryRaw`SELECT "id" FROM "Question" WHERE "id" = ANY(${valid}::uuid[]) ORDER BY "id" FOR UPDATE`;
   }
 
-  async update(id: string, ownerId: string, dto: CreateQuestionDto) {
+  async update(id: string, ownerId: string, dto: UpdateQuestionDto) {
     const rich = this.prepareRich(dto);
     this.validate(dto);
     await this.ensureSubject(dto.subjectId);
-    const before = await this.ownedForManagement(id, ownerId);
+    await this.ownedForManagement(id, ownerId);
     await this.ensureSubjectAccess(ownerId, dto.subjectId);
     return this.prisma.$transaction(async (tx) => {
       // Đọc lại trạng thái sau khi khóa: một lượt duyệt chạy xen giữa không được để bản vừa sửa giữ APPROVED.
       await this.lockRows(tx, [id]);
-      const current = (await tx.question.findUnique({ where: { id }, select: { status: true, source: true, difficulty: true, difficultySource: true } })) ?? before;
+      const current = await tx.question.findUnique({ where: { id }, select: { status: true, source: true, difficulty: true, difficultySource: true, version: true } });
+      if (!current) throw new NotFoundException('Không tìm thấy câu hỏi');
+      if (current.version !== dto.version) throw new ConflictException(QUESTION_CHANGED_MESSAGE);
       if (current.status === 'ARCHIVED') throw new ConflictException('Không thể sửa câu đã lưu trữ');
       if (current.status === 'APPROVED' || current.status === 'PENDING') await notifyReviewRequested(tx, dto.subjectId, 1, ownerId);
       await tx.questionOption.deleteMany({ where: { questionId: id } });

@@ -2,7 +2,7 @@ import { FilterBar, FilterSearch, useUrlFilters } from './FilterBar';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Plus, Search } from 'lucide-react';
-import { api } from './api';
+import { api, ApiRequestError } from './api';
 import { AcademicDelete } from './AcademicDelete';
 
 type Subject = { id: string; code: string; name: string };
@@ -15,6 +15,7 @@ type Lecturer = {
 };
 type Section = {
   id: string;
+  updatedAt: string;
   code: string;
   name: string;
   subjectId: string;
@@ -433,7 +434,7 @@ export function AdminCourseSectionDetail() {
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState('');
   const [refresh, setRefresh] = useState(0);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<Section | null>(null);
   const [lecturers, setLecturers] = useState<Lecturer[]>([]);
   useEffect(() => {
     let active = true;
@@ -538,18 +539,19 @@ export function AdminCourseSectionDetail() {
   }
   async function update(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || !editing) return;
     setBusy(true);
     setFormError('');
     try {
       await api(`/course-sections/${id}`, {
         method: 'PATCH',
-        body: JSON.stringify(Object.fromEntries(new FormData(event.currentTarget))),
+        body: JSON.stringify({ ...Object.fromEntries(new FormData(event.currentTarget)), expectedUpdatedAt: editing.updatedAt }),
       });
-      setEditing(false);
+      setEditing(null);
       setRefresh((value) => value + 1);
     } catch (cause) {
       setFormError((cause as Error).message);
+      if (cause instanceof ApiRequestError && cause.code === 'RECORD_CHANGED') setRefresh((value) => value + 1);
     } finally {
       setBusy(false);
     }
@@ -585,7 +587,7 @@ export function AdminCourseSectionDetail() {
                   className="button secondary small"
                   onClick={() => {
                     setFormError('');
-                    setEditing(true);
+                    setEditing(item);
                   }}
                 >
                   Chỉnh sửa
@@ -757,11 +759,11 @@ export function AdminCourseSectionDetail() {
           </>
         )
       )}
-      {editing && item && (
+      {editing && (
         <div
           className="modal-backdrop"
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget && !busy) setEditing(false);
+            if (e.target === e.currentTarget && !busy) setEditing(null);
           }}
         >
           <section
@@ -770,22 +772,22 @@ export function AdminCourseSectionDetail() {
             aria-modal="true"
             aria-label="Chỉnh sửa lớp học phần"
           >
-            <h2>Chỉnh sửa {item.code}</h2>
+            <h2>Chỉnh sửa {editing.code}</h2>
             <form className="admin-form" onSubmit={(e) => void update(e)}>
               <label className="field">
                 Mã lớp
-                <input name="code" defaultValue={item.code} minLength={2} required />
+                <input name="code" defaultValue={editing.code} minLength={2} required />
               </label>
               <label className="field">
                 Tên lớp
-                <input name="name" defaultValue={item.name} minLength={2} required />
+                <input name="name" defaultValue={editing.name} minLength={2} required />
               </label>
               <label className="field">
                 Giảng viên
                 <select
                   key={lecturers.length}
                   name="lecturerId"
-                  defaultValue={item.lecturerId}
+                  defaultValue={editing.lecturerId}
                   required
                 >
                   <option value="">Chọn giảng viên</option>
@@ -794,7 +796,7 @@ export function AdminCourseSectionDetail() {
                       (user) =>
                         user.status === 'ACTIVE' &&
                         user.subjectAssignments?.some(
-                          (assignment) => assignment.subject.id === item.subjectId,
+                          (assignment) => assignment.subject.id === editing.subjectId,
                         ),
                     )
                     .map((user) => (
@@ -814,7 +816,7 @@ export function AdminCourseSectionDetail() {
                   type="button"
                   className="button secondary"
                   disabled={busy}
-                  onClick={() => setEditing(false)}
+                  onClick={() => setEditing(null)}
                 >
                   Hủy
                 </button>

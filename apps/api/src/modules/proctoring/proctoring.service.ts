@@ -9,6 +9,8 @@ import { LEAVE_TYPES, signal } from './catalog';
 import type { HeartbeatDto, ProctorEventDto, ProctoringPolicyDto, ReviewDto } from './dto';
 import { analyzeAttempt, analyzeCollusion, classContext, clockOffset, scoreFlags, type AttemptInput } from './integrity';
 import { parseCidrs, type RequestMeta } from './net';
+import { nextUpdatedAt } from '../../shared/edit-version';
+import { examChanged } from '../exams/exams.service';
 
 const EVENT_METADATA_MAX_BYTES = 2048;
 /** Heartbeat mới hơn khoảng này nghĩa là tab/thiết bị đó vẫn đang mở. */
@@ -114,8 +116,8 @@ export class ProctoringService {
 
   // ---------- Giảng viên / Admin ----------
 
-  private async exam(id: string, user: AuthUser) {
-    const exam = await this.prisma.exam.findFirst({ where: { id, ...(user.role === 'TECHNICIAN' ? {} : { OR: [{ creatorId: user.id }, { authorId: user.id }] }) } });
+  private async exam(id: string, user: AuthUser, client: Prisma.TransactionClient = this.prisma) {
+    const exam = await client.exam.findFirst({ where: { id, ...(user.role === 'TECHNICIAN' ? {} : { OR: [{ creatorId: user.id }, { authorId: user.id }] }) } });
     if (!exam) throw new NotFoundException('Không tìm thấy kỳ thi');
     return exam;
   }
@@ -124,7 +126,7 @@ export class ProctoringService {
     return {
       level: exam.proctoringLevel, requireFullscreen: exam.requireFullscreen, blockCopyPaste: exam.blockCopyPaste, maxTabSwitches: exam.maxTabSwitches,
       autoSubmitOnLimit: exam.autoSubmitOnLimit, awayThresholdSec: exam.awayThresholdSec, idleThresholdSec: exam.idleThresholdSec, idleNudge: exam.idleNudge,
-      singleDevice: exam.singleDevice, allowedCidrs: exam.allowedCidrs, editable: exam.status !== 'CLOSED',
+      singleDevice: exam.singleDevice, allowedCidrs: exam.allowedCidrs, editable: exam.status !== 'CLOSED', updatedAt: exam.updatedAt,
     };
   }
 
@@ -148,8 +150,14 @@ export class ProctoringService {
       idleNudge: dto.idleNudge, singleDevice: dto.singleDevice, allowedCidrs,
     };
     const updated = await this.prisma.$transaction(async (tx) => {
-      const saved = await tx.exam.update({ where: { id }, data });
-      await tx.auditLog.create({ data: { actorId: user.id, action: 'Cập nhật cấu hình giám sát', entityType: 'Kỳ thi', entityId: id, diff: JSON.parse(JSON.stringify(dto)) as Prisma.InputJsonValue } });
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
+      const current = await this.exam(id, user, tx);
+      if (current.status === 'CLOSED') throw new ConflictException('Kỳ thi đã đóng, không đổi được cấu hình giám sát');
+      const { expectedUpdatedAt, ...policy } = dto;
+      if (current.status === 'DRAFT' && !expectedUpdatedAt) throw new BadRequestException('Cần thời điểm cập nhật kỳ thi để lưu cấu hình giám sát');
+      if (expectedUpdatedAt && Date.parse(expectedUpdatedAt) !== current.updatedAt.getTime()) throw examChanged();
+      const saved = await tx.exam.update({ where: { id }, data: { ...data, updatedAt: nextUpdatedAt(current.updatedAt) } });
+      await tx.auditLog.create({ data: { actorId: user.id, action: 'Cập nhật cấu hình giám sát', entityType: 'Kỳ thi', entityId: id, diff: JSON.parse(JSON.stringify(policy)) as Prisma.InputJsonValue } });
       return saved;
     });
     return this.policyView(updated);

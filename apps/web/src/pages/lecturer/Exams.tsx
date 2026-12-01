@@ -129,7 +129,7 @@ export function Exams({ setError, user }: ErrorProp & { user: User }) {
     createInFlight.current = true;
     setSaving(true);
     try {
-      const exam = await api<{ id: string }>('/exams', {
+      const exam = await api<{ id: string; updatedAt: string }>('/exams', {
         method: 'POST',
         body: JSON.stringify({
           subjectId: createSubjectId,
@@ -151,7 +151,7 @@ export function Exams({ setError, user }: ErrorProp & { user: User }) {
           setError('Lớp học phần từ liên kết không còn phù hợp; kỳ thi đã được lưu nháp để bạn chọn lại lớp.');
           navigate(`${basePath}/${exam.id}?step=2`, { state: { wizardStart: 2 } }); return;
         }
-        try { await api(`/exams/${exam.id}/scope`, { method: 'PUT', body: JSON.stringify({ sectionIds: [sectionId] }) }); }
+        try { await api(`/exams/${exam.id}/scope`, { method: 'PUT', body: JSON.stringify({ sectionIds: [sectionId], expectedUpdatedAt: exam.updatedAt }) }); }
         // Chuyển trang trước: thông báo lỗi gắn với trang đang mở nên phải đặt sau khi đã sang trang chi tiết.
         catch (error) { navigate(`${basePath}/${exam.id}?step=2`, { state: { wizardStart: 2 } }); setError(`Kỳ thi đã được lưu nháp nhưng chưa giao lớp: ${(error as Error).message}`); return; }
         navigate(`${basePath}/${exam.id}?step=3`, { state: { wizardStart: 3 } }); return;

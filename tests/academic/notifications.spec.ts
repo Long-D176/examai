@@ -56,7 +56,7 @@ test('lecturer assignment appears in bell, opens the exam and clears badge', asy
   const f = await fixture();
   try {
     const admin = await f.apiUser(f.admin.email);
-    expect((await admin.context.put(`exams/${f.exam.id}/author`, { headers: admin.headers, data: { authorId: f.lecturer.id } })).ok()).toBe(true);
+    expect((await admin.context.put(`exams/${f.exam.id}/author`, { headers: admin.headers, data: { authorId: f.lecturer.id, expectedUpdatedAt: f.exam.updatedAt.toISOString() } })).ok()).toBe(true);
     await f.login(page, f.lecturer.email);
     const bell = page.getByRole('button', { name: 'Thông báo, 1 chưa đọc', exact: true }); await expect(bell).toBeVisible(); await bell.click();
     const dialog = page.getByRole('dialog', { name: 'Thông báo', exact: true });
@@ -73,7 +73,7 @@ test('student receives a newly published exam', async ({ page }) => {
   const f = await fixture();
   try {
     const admin = await f.apiUser(f.admin.email), lecturer = await f.apiUser(f.lecturer.email);
-    expect((await admin.context.put(`exams/${f.exam.id}/author`, { headers: admin.headers, data: { authorId: f.lecturer.id } })).ok()).toBe(true);
+    expect((await admin.context.put(`exams/${f.exam.id}/author`, { headers: admin.headers, data: { authorId: f.lecturer.id, expectedUpdatedAt: f.exam.updatedAt.toISOString() } })).ok()).toBe(true);
     const preview = await (await lecturer.context.get(`exams/${f.exam.id}/publish-preview`)).json();
     expect((await lecturer.context.post(`exams/${f.exam.id}/publish`, { headers: lecturer.headers, data: { previewToken: preview.token } })).ok()).toBe(true);
     await f.login(page, f.student.email);

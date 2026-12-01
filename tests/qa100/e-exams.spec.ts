@@ -63,10 +63,11 @@ test('E07 lịch SYNC chỉ admin được đóng, giảng viên khác không th
   const opensAt = new Date(Date.now() - 60000).toISOString();
   const created = await request.post(`${prefix}/exams`, { headers, data: { ...data, title: 'QA100 E07 SYNC', mode: 'SYNCHRONOUS', maxAttempts: 1, opensAt, closesAt: new Date(Date.parse(opensAt) + 3600000).toISOString(), durationSeconds: 3600 } });
   expect(created.status()).toBe(201); const sync = await created.json();
-  expect((await request.put(`${prefix}/exams/${sync.id}/scope`, { headers, data: { sectionIds: [section.id] } })).status()).toBe(200);
-  expect((await request.put(`${prefix}/exams/${sync.id}/questions`, { headers, data: { questions: sourceDetail.selections.map((s: { questionId: string }) => ({ questionId: s.questionId, weight: 1 })) } })).status()).toBe(200);
+  const scope = await request.put(`${prefix}/exams/${sync.id}/scope`, { headers, data: { sectionIds: [section.id], expectedUpdatedAt: sync.updatedAt } });
+  expect(scope.status()).toBe(200);
+  expect((await request.put(`${prefix}/exams/${sync.id}/questions`, { headers, data: { expectedUpdatedAt: (await scope.json()).updatedAt, questions: sourceDetail.selections.map((s: { questionId: string }) => ({ questionId: s.questionId, weight: 1 })) } })).status()).toBe(200);
   const preview = await (await request.get(`${prefix}/exams/${sync.id}/publish-preview`)).json();
-  expect((await request.post(`${prefix}/exams/${sync.id}/publish`, { headers, data: { previewToken: preview.token } })).status()).toBe(201);
+  expect((await request.post(`${prefix}/exams/${sync.id}/publish`, { headers, data: { previewToken: preview.token, confirmScheduleConflicts: true } })).status()).toBe(201);
   const reason = 'Kiểm quyền lịch đồng thời';
   for (const action of ['PAUSE', 'FORCE', 'DRAIN']) expect((await request.post(`${prefix}/exams/${sync.id}/lifecycle`, { headers, data: { action, reason } })).status()).toBe(403);
   const draftResponse = await request.post(`${prefix}/exams`, { headers, data });
@@ -99,8 +100,9 @@ test('E01 giảng viên tạo CLASS_BASED cho lớp mình, lớp khác và CENTR
   expect((await request.post(`${prefix}/exams`, { headers: lecturer.headers, data: { ...data, type: 'CENTRALIZED' } })).status()).toBe(403);
   const created = await request.post(`${prefix}/exams`, { headers: lecturer.headers, data });
   expect(created.status()).toBe(201); const exam = await created.json();
-  expect((await request.put(`${prefix}/exams/${exam.id}/scope`, { headers: lecturer.headers, data: { sectionIds: [section.id] } })).status()).toBe(200);
-  expect((await request.put(`${prefix}/exams/${exam.id}/scope`, { headers: lecturer.headers, data: { sectionIds: [otherSection.id] } })).status()).toBe(403);
+  const saved = await request.put(`${prefix}/exams/${exam.id}/scope`, { headers: lecturer.headers, data: { sectionIds: [section.id], expectedUpdatedAt: exam.updatedAt } });
+  expect(saved.status()).toBe(200);
+  expect((await request.put(`${prefix}/exams/${exam.id}/scope`, { headers: lecturer.headers, data: { sectionIds: [otherSection.id], expectedUpdatedAt: (await saved.json()).updatedAt } })).status()).toBe(403);
   const unchanged = await (await request.get(`${prefix}/exams/${exam.id}`)).json();
   expect(unchanged.scopes.map((s: { sectionId: string }) => s.sectionId)).toEqual([section.id]);
 });
@@ -112,20 +114,26 @@ test('E02 chọn tay và ma trận chỉ nhận APPROVED, không trùng và báo
   const created = await request.post(`${prefix}/exams`, { headers, data });
   expect(created.status()).toBe(201); const exam = await created.json();
   const selection = { questionId: published.selections[0].questionId, weight: 2 };
-  expect((await request.put(`${prefix}/exams/${exam.id}/questions`, { headers, data: { questions: [selection, selection] } })).status()).toBe(400);
-  expect((await request.put(`${prefix}/exams/${exam.id}/questions`, { headers, data: { questions: [selection] } })).status()).toBe(200);
+  let expectedUpdatedAt = exam.updatedAt;
+  async function edit(path: string, data: object, method: 'PUT' | 'POST' = 'PUT') {
+    const response = await request.fetch(`${prefix}/exams/${exam.id}/${path}`, { method, headers, data: { ...data, expectedUpdatedAt } });
+    if (response.ok()) expectedUpdatedAt = (await response.json()).updatedAt;
+    return response;
+  }
+  expect((await edit('questions', { questions: [selection, selection] })).status()).toBe(400);
+  expect((await edit('questions', { questions: [selection] })).status()).toBe(200);
   expect((await request.post(`${prefix}/questions/${selection.questionId}/archive`, { headers })).status()).toBe(201);
-  expect((await request.put(`${prefix}/exams/${exam.id}/questions`, { headers, data: { questions: [selection] } })).status()).toBe(400);
-  expect((await request.put(`${prefix}/exams/${exam.id}/rules`, { headers, data: { rules: [{ difficulty: 'HARD', count: 10000, weight: 1 }] } })).status()).toBe(200);
-  const shortage = await request.post(`${prefix}/exams/${exam.id}/generate`, { headers });
+  expect((await edit('questions', { questions: [selection] })).status()).toBe(400);
+  expect((await edit('rules', { rules: [{ difficulty: 'HARD', count: 10000, weight: 1 }] })).status()).toBe(200);
+  const shortage = await edit('generate', {}, 'POST');
   expect(shortage.status()).toBe(400);
   const details = await shortage.json();
   expect(details.code).toBe('INSUFFICIENT_QUESTIONS');
   expect(details.details.shortages[0]).toMatchObject({ difficulty: 'HARD', requested: 10000 });
   expect(details.details.shortages[0].available).toBeLessThan(10000);
   expect(details.message).toContain('Khó cần 10000, hiện có');
-  expect((await request.put(`${prefix}/exams/${exam.id}/rules`, { headers, data: { rules: [{ difficulty: 'EASY', count: 2, weight: 3 }] } })).status()).toBe(200);
-  expect((await request.post(`${prefix}/exams/${exam.id}/generate`, { headers })).status()).toBe(201);
+  expect((await edit('rules', { rules: [{ difficulty: 'EASY', count: 2, weight: 3 }] })).status()).toBe(200);
+  expect((await edit('generate', {}, 'POST')).status()).toBe(201);
   const final = await (await request.get(`${prefix}/exams/${exam.id}`)).json();
   expect(final.selections).toHaveLength(2);
   expect(new Set(final.selections.map((s: { questionId: string }) => s.questionId)).size).toBe(2);
@@ -155,11 +163,12 @@ test('E04 công bố chốt snapshot và candidate, chặn sửa nội dung tr�
   const candidates = await (await request.get(`${prefix}/exams/${source.id}/candidates`)).json();
   expect(before.status).toBe('PUBLISHED'); expect(before.questions).toHaveLength(3); expect(candidates.items.length).toBeGreaterThan(0);
   for (const q of before.questions) { expect(q.options).toHaveLength(4); expect(Number(q.weight)).toBeGreaterThan(0); }
+  const expectedUpdatedAt = before.updatedAt;
   const responses = [
-    await request.patch(`${prefix}/exams/${source.id}`, { headers, data: { ...data, title: 'Sửa trái phép' } }),
-    await request.put(`${prefix}/exams/${source.id}/questions`, { headers, data: { questions: [{ questionId: before.selections[0].questionId, weight: 99 }] } }),
-    await request.put(`${prefix}/exams/${source.id}/rules`, { headers, data: { rules: [{ difficulty: 'EASY', count: 1, weight: 99 }] } }),
-    await request.put(`${prefix}/exams/${source.id}/scope`, { headers, data: { sectionIds: [section.id] } }),
+    await request.patch(`${prefix}/exams/${source.id}`, { headers, data: { ...data, expectedUpdatedAt, title: 'Sửa trái phép' } }),
+    await request.put(`${prefix}/exams/${source.id}/questions`, { headers, data: { expectedUpdatedAt, questions: [{ questionId: before.selections[0].questionId, weight: 99 }] } }),
+    await request.put(`${prefix}/exams/${source.id}/rules`, { headers, data: { expectedUpdatedAt, rules: [{ difficulty: 'EASY', count: 1, weight: 99 }] } }),
+    await request.put(`${prefix}/exams/${source.id}/scope`, { headers, data: { expectedUpdatedAt, sectionIds: [section.id] } }),
   ];
   for (const response of responses) expect(response.status()).toBe(409);
   const after = await (await request.get(`${prefix}/exams/${source.id}`)).json();
@@ -175,7 +184,7 @@ test('E05 sửa nguồn và thay đăng ký sau công bố không đổi snapsho
   const roster = await (await request.get(`${prefix}/exams/${exam.id}/candidates`)).json();
   const id = before.selections[0].questionId;
   const original = before.selections[0].question;
-  expect((await request.patch(`${prefix}/questions/${id}`, { headers, data: { subjectId: original.subjectId, difficulty: original.difficulty, options: original.options.map((o: { content: string; isCorrect: boolean }) => ({ content: o.content, isCorrect: o.isCorrect })), content: 'Câu nguồn thay đổi sau thời điểm công bố đề thi?' } })).status()).toBe(200);
+  expect((await request.patch(`${prefix}/questions/${id}`, { headers, data: { version: original.version, subjectId: original.subjectId, difficulty: original.difficulty, options: original.options.map((o: { content: string; isCorrect: boolean }) => ({ content: o.content, isCorrect: o.isCorrect })), content: 'Câu nguồn thay đổi sau thời điểm công bố đề thi?' } })).status()).toBe(200);
   expect((await request.post(`${prefix}/questions/${id}/archive`, { headers })).status()).toBe(201);
   const admin = await authenticate(request);
   const created = await request.post(`${prefix}/users`, { headers: admin.headers, data: { email: 'e05-new@examai.local', displayName: 'Sinh viên thêm sau', role: 'STUDENT', password: `${password}Initial` } });

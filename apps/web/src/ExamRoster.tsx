@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from './api';
+import { api, ApiRequestError } from './api';
 import { useLatest } from './hooks';
 import { TableExportButton } from './DataTransfer';
 
@@ -29,7 +29,10 @@ export function ExamRoster({ examId, opensAt }: { examId: string; opensAt: strin
       });
       if (apply) { setPreview(null); await load(); }
       else setPreview(result);
-    } catch (e) { setPreview(null); setError((e as Error).message); }
+    } catch (e) {
+      if (e instanceof ApiRequestError && e.code === 'CANCELLED') return;
+      setPreview(null); setError((e as Error).message);
+    }
     finally { setBusy(false); }
   }
   return <>

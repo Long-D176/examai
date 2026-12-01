@@ -10,12 +10,14 @@ import type { AuthUser } from '../../shared/auth.types';
 import { CsrfGuard } from '../../shared/csrf.guard';
 import { RolesGuard } from '../../shared/roles.guard';
 import { QuestionsService } from '../questions/questions.service';
-import { CreateExamDto, DeleteExamDto, ExamLifecycleDto, ExportExamQueryDto, ExportTableQueryDto, GenerateExamDto, PublishExamDto, ReconcileCandidatesDto, ReplaceQuestionDto, SetAssignmentsDto, SetAuthorDto, SetQuestionsDto, SetRulesDto } from './dto';
+import { CreateExamDto, DeleteExamDto, ExamLifecycleDto, ExportExamQueryDto, ExportTableQueryDto, GenerateExamDto, PublishExamDto, ReconcileCandidatesDto, ReplaceQuestionDto, SetAssignmentsDto, SetAuthorDto, SetQuestionsDto, SetRulesDto, UpdateExamDto } from './dto';
 import { downloadHeaders, renderExam, renderTable } from '../../shared/documents/write';
 import { validateExamSchedule } from './exam-schedule';
 import { notifyAuthorChanged } from '../notifications/notices';
-import { ExamsService } from './exams.service';
+import { examChanged, ExamsService } from './exams.service';
 import { planAutoFill, selectRandomQuestions } from './question-selection';
+import { nextUpdatedAt } from '../../shared/edit-version';
+import { checkScheduleConflicts } from './schedule-conflicts';
 
 @ApiTags('exams')
 @Controller('exams')
@@ -53,14 +55,19 @@ export class ExamsController {
   /** Admin giao (hoặc gỡ) giảng viên ra đề cho kỳ thi tập trung còn nháp. Đề đã soạn được giữ để người mới tiếp tục. */
   @Put(':id/author') @Roles('TECHNICIAN') @UseGuards(CsrfGuard)
   async setAuthor(@Param('id') id: string, @Body() dto: SetAuthorDto, @CurrentUser() user: AuthUser) {
-    const exam = await this.exams.assertDraft(id, user.id);
+    const exam = await this.exams.assertDraft(id, user.id, dto.expectedUpdatedAt);
     ExamsService.assertOrganizer(exam, user);
+    this.assertDraftVersion(exam, dto.expectedUpdatedAt);
     if (exam.type !== 'CENTRALIZED' || !exam.semesterId) throw new BadRequestException('Chỉ kỳ thi tập trung mới giao giảng viên ra đề');
     const authorId = dto.authorId ?? null;
-    if (authorId) await ExamsService.assertAuthorTeaches(this.prisma, authorId, exam.subjectId, exam.semesterId);
-    return this.mutateDraft(id, user.id, async (tx) => {
-      const previous = (await tx.exam.findUniqueOrThrow({ where: { id }, select: { authorId: true } })).authorId;
-      const updated = await tx.exam.update({ where: { id }, data: { authorId }, select: { id: true, title: true, authorId: true, author: { select: { id: true, displayName: true, email: true } } } });
+    return this.mutateDraft(id, user.id, dto.expectedUpdatedAt, async (tx, updatedAt) => {
+      const latest = await tx.exam.findUniqueOrThrow({ where: { id } });
+      const previous = latest.authorId;
+      if (authorId) {
+        await ExamsService.assertAuthorTeaches(tx, authorId, latest.subjectId, latest.semesterId!);
+        await checkScheduleConflicts(tx, latest, user.id, dto.confirmScheduleConflicts, [], [authorId]);
+      }
+      const updated = await tx.exam.update({ where: { id }, data: { authorId, updatedAt }, select: { id: true, title: true, authorId: true, author: { select: { id: true, displayName: true, email: true } } } });
       await tx.auditLog.create({ data: { actorId: user.id, action: authorId ? 'Giao giảng viên ra đề' : 'Gỡ giảng viên ra đề', entityType: 'Kỳ thi', entityId: id, diff: { previousAuthorId: previous, authorId } } });
       await notifyAuthorChanged(tx, updated, previous, authorId, undefined, user.id);
       return updated;
@@ -69,7 +76,7 @@ export class ExamsController {
 
   @Post(':id/lifecycle') @UseGuards(CsrfGuard)
   lifecycle(@Param('id') id: string, @Body() dto: ExamLifecycleDto, @CurrentUser() user: AuthUser) {
-    return this.exams.lifecycle(id, user, dto.action, dto.reason);
+    return this.exams.lifecycle(id, user, dto.action, dto.reason, undefined, dto.confirmScheduleConflicts);
   }
 
   @Delete(':id') @Roles('TECHNICIAN') @UseGuards(CsrfGuard)
@@ -105,14 +112,16 @@ export class ExamsController {
   }
 
   @Patch(':id') @UseGuards(CsrfGuard)
-  async update(@Param('id') id: string, @Body() dto: CreateExamDto, @CurrentUser() user: AuthUser) {
-    ExamsService.assertOrganizer(await this.exams.assertDraft(id, user.id), user);
+  async update(@Param('id') id: string, @Body() { expectedUpdatedAt, ...dto }: UpdateExamDto, @CurrentUser() user: AuthUser) {
+    const draft = await this.exams.assertDraft(id, user.id, expectedUpdatedAt);
+    ExamsService.assertOrganizer(draft, user);
+    this.assertDraftVersion(draft, expectedUpdatedAt);
     await this.ensureVerifiedSemester(dto.semesterId);
     await this.assertTypePermission(user, dto.type, dto.subjectId, dto.semesterId);
     await this.ensureSubjectAccess(user, dto.subjectId);
     const opensAt = new Date(dto.opensAt); const closesAt = new Date(dto.closesAt);
     validateExamSchedule({ ...dto, opensAt, closesAt });
-    return this.mutateDraft(id, user.id, async (tx) => {
+    return this.mutateDraft(id, user.id, expectedUpdatedAt, async (tx, updatedAt) => {
       const latest = await tx.exam.findUniqueOrThrow({ where: { id } });
       if (latest.subjectId !== dto.subjectId || latest.semesterId !== dto.semesterId || latest.type !== dto.type) {
         const [selected, scoped] = await Promise.all([tx.examSelection.count({ where: { examId: id } }), tx.examScope.count({ where: { examId: id } })]);
@@ -120,7 +129,7 @@ export class ExamsController {
       }
       // Đổi môn/học kỳ thì giảng viên ra đề cũ có thể không còn dạy lớp phù hợp: gỡ để Admin giao lại.
       const resetAuthor = latest.authorId && (latest.subjectId !== dto.subjectId || latest.semesterId !== dto.semesterId);
-      const updated = await tx.exam.update({ where: { id }, data: { ...dto, opensAt, closesAt, ...(resetAuthor ? { authorId: null } : {}) } });
+      const updated = await tx.exam.update({ where: { id }, data: { ...dto, opensAt, closesAt, updatedAt, ...(resetAuthor ? { authorId: null } : {}) } });
       if (resetAuthor) await notifyAuthorChanged(tx, updated, latest.authorId, null, 'scope-changed', user.id);
       return updated;
     });
@@ -128,16 +137,19 @@ export class ExamsController {
 
   @Put(':id/rules') @UseGuards(CsrfGuard)
   async rules(@Param('id') id: string, @Body() dto: SetRulesDto, @CurrentUser() user: AuthUser) {
-    await this.assertPaperDraft(id, user);
+    await this.assertPaperDraft(id, user, dto.expectedUpdatedAt);
     if (dto.rules.some((rule) => rule.difficulty === 'UNKNOWN')) throw new BadRequestException('Ma trận chỉ dùng độ khó Dễ, Trung bình hoặc Khó');
     if (new Set(dto.rules.map((rule) => rule.difficulty)).size !== dto.rules.length) throw new BadRequestException('Mỗi độ khó chỉ được cấu hình một lần');
-    await this.mutateDraft(id, user.id, async (tx) => { await tx.examRule.deleteMany({ where: { examId: id } }); await tx.examRule.createMany({ data: dto.rules.map((rule) => ({ ...rule, examId: id, weight: new Prisma.Decimal(rule.weight) })) }); });
-    return { success: true };
+    return this.mutateDraft(id, user.id, dto.expectedUpdatedAt, async (tx) => {
+      await tx.examRule.deleteMany({ where: { examId: id } });
+      await tx.examRule.createMany({ data: dto.rules.map((rule) => ({ ...rule, examId: id, weight: new Prisma.Decimal(rule.weight) })) });
+      return { success: true };
+    });
   }
 
   @Post(':id/generate') @UseGuards(CsrfGuard)
   async generate(@Param('id') id: string, @Body() dto: GenerateExamDto, @CurrentUser() user: AuthUser) {
-    const exam = await this.assertPaperDraft(id, user);
+    const exam = await this.assertPaperDraft(id, user, dto.expectedUpdatedAt);
     const rules = await this.prisma.examRule.findMany({ where: { examId: id } });
     if (!rules.length) throw new BadRequestException('Chưa cấu hình ma trận đề');
     // Câu ghim (chọn tay) được giữ; câu ghim không còn được duyệt hoặc sai môn bị bỏ và báo lại.
@@ -155,15 +167,15 @@ export class ExamsController {
         details: { shortages },
       });
     }
-    await this.replaceSelections(id, user.id, picks.map((pick) => ({ questionId: pick.questionId, weight: new Prisma.Decimal(pick.weight), pinned: pick.pinned })));
-    return { count: picks.length, pinned: pinned.length, droppedPinned: pinnedRows.length - usable.length };
+    const { updatedAt } = await this.replaceSelections(id, user.id, dto.expectedUpdatedAt, picks.map((pick) => ({ questionId: pick.questionId, weight: new Prisma.Decimal(pick.weight), pinned: pick.pinned })));
+    return { count: picks.length, pinned: pinned.length, droppedPinned: pinnedRows.length - usable.length, updatedAt };
   }
 
   /** Đổi một câu trong đề nháp lấy câu ngẫu nhiên khác cùng mức độ khó (giữ vị trí và trọng số). */
   @Post(':id/questions/replace') @UseGuards(CsrfGuard)
   async replaceQuestion(@Param('id') id: string, @Body() dto: ReplaceQuestionDto, @CurrentUser() user: AuthUser) {
-    const exam = await this.assertPaperDraft(id, user);
-    return this.mutateDraft(id, user.id, async (tx) => {
+    const exam = await this.assertPaperDraft(id, user, dto.expectedUpdatedAt);
+    return this.mutateDraft(id, user.id, dto.expectedUpdatedAt, async (tx) => {
       const current = await tx.examSelection.findUnique({ where: { examId_questionId: { examId: id, questionId: dto.questionId } }, include: { question: { select: { difficulty: true } } } });
       if (!current) throw new NotFoundException('Câu hỏi không có trong đề');
       const used = (await tx.examSelection.findMany({ where: { examId: id }, select: { questionId: true } })).map((row) => row.questionId);
@@ -220,13 +232,13 @@ export class ExamsController {
 
   @Put(':id/questions') @UseGuards(CsrfGuard)
   async questions(@Param('id') id: string, @Body() dto: SetQuestionsDto, @CurrentUser() user: AuthUser) {
-    const exam = await this.assertPaperDraft(id, user);
+    const exam = await this.assertPaperDraft(id, user, dto.expectedUpdatedAt);
     const ids = dto.questions.map((item) => item.questionId);
     if (new Set(ids).size !== ids.length) throw new BadRequestException('Một câu hỏi không thể được chọn hai lần');
     const count = await this.prisma.question.count({ where: { id: { in: ids }, subjectId: exam.subjectId, status: 'APPROVED' } });
     if (count !== ids.length) throw new BadRequestException('Có câu hỏi chưa duyệt hoặc sai môn');
-    await this.replaceSelections(id, user.id, dto.questions.map((item) => ({ questionId: item.questionId, weight: new Prisma.Decimal(item.weight), pinned: Boolean(item.pinned) })));
-    return { count };
+    const { updatedAt } = await this.replaceSelections(id, user.id, dto.expectedUpdatedAt, dto.questions.map((item) => ({ questionId: item.questionId, weight: new Prisma.Decimal(item.weight), pinned: Boolean(item.pinned) })));
+    return { count, updatedAt };
   }
 
   @Get(':id/scope-preview')
@@ -252,13 +264,15 @@ export class ExamsController {
 
   @Put([':id/scope', ':id/assignments']) @UseGuards(CsrfGuard)
   async scope(@Param('id') id: string, @Body() dto: SetAssignmentsDto, @CurrentUser() user: AuthUser) {
-    const exam = await this.exams.assertDraft(id, user.id); const sectionIds = dto.sectionIds ?? dto.classIds ?? [];
+    const exam = await this.exams.assertDraft(id, user.id, dto.expectedUpdatedAt); const sectionIds = dto.sectionIds ?? dto.classIds ?? [];
     ExamsService.assertOrganizer(exam, user);
+    this.assertDraftVersion(exam, dto.expectedUpdatedAt);
     if (!exam.semesterId || !exam.type) throw new BadRequestException('Kỳ thi chưa được xác nhận loại và học kỳ');
     if (exam.type === 'CENTRALIZED') {
       if (sectionIds.length) throw new BadRequestException('Kỳ thi tập trung tự động lấy toàn bộ lớp học phần, không nhận danh sách thủ công');
       const sections = await this.prisma.courseSection.findMany({ where: { subjectId: exam.subjectId, semesterId: exam.semesterId! }, select: { id: true } });
-      await this.replaceScope(id, user.id, sections.map((item) => item.id)); return { count: sections.length };
+      const { updatedAt } = await this.replaceScope(id, user.id, dto.expectedUpdatedAt, sections.map((item) => item.id));
+      return { count: sections.length, updatedAt };
     }
     if (!sectionIds.length) throw new BadRequestException('Cần chọn ít nhất một lớp học phần');
     if (sectionIds.length > 1) throw new BadRequestException('Mỗi kỳ thi theo lớp chỉ được giao cho một lớp học phần');
@@ -266,7 +280,8 @@ export class ExamsController {
     if (ownedCount !== sectionIds.length) throw new ForbiddenException('Bạn không phụ trách lớp học phần này');
     const count = await this.prisma.courseSection.count({ where: { id: { in: sectionIds }, subjectId: exam.subjectId, semesterId: exam.semesterId!, lecturerId: user.id } });
     if (count !== sectionIds.length) throw new BadRequestException('Có lớp học phần sai môn hoặc học kỳ');
-    await this.replaceScope(id, user.id, sectionIds); return { count };
+    const { updatedAt } = await this.replaceScope(id, user.id, dto.expectedUpdatedAt, sectionIds);
+    return { count, updatedAt };
   }
 
   @Get(':id/candidates')
@@ -279,7 +294,7 @@ export class ExamsController {
   reconcile(@Param('id') id: string, @Body() dto: ReconcileCandidatesDto, @CurrentUser() user: AuthUser) { return this.exams.reconcileCandidates(id, user, dto); }
 
   @Post(':id/publish') @UseGuards(CsrfGuard)
-  async publish(@Param('id') id: string, @Body() body: PublishExamDto, @CurrentUser() user: AuthUser) { await this.assertPaperDraft(id, user); if (!body?.previewToken) throw new BadRequestException('Hãy xem trước danh sách thí sinh trước khi công bố'); return this.exams.publish(id, user, body.previewToken); }
+  async publish(@Param('id') id: string, @Body() body: PublishExamDto, @CurrentUser() user: AuthUser) { await this.assertPaperDraft(id, user); if (!body?.previewToken) throw new BadRequestException('Hãy xem trước danh sách thí sinh trước khi công bố'); return this.exams.publish(id, user, body.previewToken, body.confirmScheduleConflicts); }
 
   @Get(':id/publish-preview')
   async publishPreview(@Param('id') id: string, @CurrentUser() user: AuthUser) { await this.assertPaperDraft(id, user); return this.exams.previewPublish(id, user); }
@@ -296,22 +311,42 @@ export class ExamsController {
   }
 
   /** Kỳ thi nháp mà người gọi được soạn đề (xem `ExamsService.assertPaperEditor`). */
-  private async assertPaperDraft(id: string, user: AuthUser) {
-    const exam = await this.exams.assertDraft(id, user.id);
+  private async assertPaperDraft(id: string, user: AuthUser, expectedUpdatedAt?: string) {
+    const exam = await this.exams.assertDraft(id, user.id, expectedUpdatedAt);
     ExamsService.assertPaperEditor(exam, user);
     await this.ensureSubjectAccess(user, exam.subjectId);
+    if (expectedUpdatedAt !== undefined) this.assertDraftVersion(exam, expectedUpdatedAt);
     return exam;
   }
 
+  private assertDraftVersion(exam: { updatedAt: Date }, expectedUpdatedAt: string) {
+    if (Date.parse(expectedUpdatedAt) !== exam.updatedAt.getTime()) throw examChanged();
+  }
+
   private async ensureSubjectAccess(user: AuthUser, subjectId: string) { return user.role === 'TECHNICIAN' ? this.questionsService.ensureSubject(subjectId) : this.questionsService.ensureSubjectAccess(user.id, subjectId); }
-  private async mutateDraft<T>(examId: string, userId: string, action: (tx: Prisma.TransactionClient) => Promise<T>) {
+  private async mutateDraft<T extends object>(examId: string, userId: string, expectedUpdatedAt: string, action: (tx: Prisma.TransactionClient, updatedAt: Date) => Promise<T>) {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${examId}))`;
-      const exam = await tx.exam.findFirst({ where: { id: examId, ...ExamsService.accessWhere(userId), status: 'DRAFT' }, select: { id: true } });
-      if (!exam) throw new ConflictException('Kỳ thi không còn ở trạng thái nháp');
-      return action(tx);
+      const previous = new Date(expectedUpdatedAt);
+      const updatedAt = nextUpdatedAt(previous);
+      const result = await tx.exam.updateMany({
+        where: { id: examId, ...ExamsService.accessWhere(userId), status: 'DRAFT', updatedAt: previous },
+        data: { updatedAt },
+      });
+      if (!result.count) throw examChanged();
+      return { ...await action(tx, updatedAt), updatedAt };
     });
   }
-  private async replaceSelections(examId: string, userId: string, items: { questionId: string; weight: Prisma.Decimal; pinned?: boolean }[]) { await this.mutateDraft(examId, userId, async (tx) => { await tx.examSelection.deleteMany({ where: { examId } }); await tx.examSelection.createMany({ data: items.map((item, baseOrder) => ({ examId, questionId: item.questionId, weight: item.weight, baseOrder, pinned: item.pinned ?? false })) }); }); }
-  private async replaceScope(examId: string, userId: string, sectionIds: string[]) { await this.mutateDraft(examId, userId, async (tx) => { await tx.examScope.deleteMany({ where: { examId } }); await tx.examScope.createMany({ data: sectionIds.map((sectionId) => ({ examId, sectionId })) }); }); }
+  private replaceSelections(examId: string, userId: string, expectedUpdatedAt: string, items: { questionId: string; weight: Prisma.Decimal; pinned?: boolean }[]) {
+    return this.mutateDraft(examId, userId, expectedUpdatedAt, async (tx) => {
+      await tx.examSelection.deleteMany({ where: { examId } });
+      return tx.examSelection.createMany({ data: items.map((item, baseOrder) => ({ examId, questionId: item.questionId, weight: item.weight, baseOrder, pinned: item.pinned ?? false })) });
+    });
+  }
+  private replaceScope(examId: string, userId: string, expectedUpdatedAt: string, sectionIds: string[]) {
+    return this.mutateDraft(examId, userId, expectedUpdatedAt, async (tx) => {
+      await tx.examScope.deleteMany({ where: { examId } });
+      return tx.examScope.createMany({ data: sectionIds.map((sectionId) => ({ examId, sectionId })) });
+    });
+  }
 }

@@ -428,7 +428,7 @@ export function AiQuestions({ setError }: ErrorProp) {
                       )}
                       {(c.payload.sources?.length || c.payload.context) ? <div className="candidate-source">
                         {c.payload.sources?.length ? <p className="candidate-source-line"><FileText size={14} aria-hidden="true" /><span>Nguồn: {Array.from(c.payload.sources.reduce((byDoc, s) => byDoc.set(s.sourceName, [...new Set([...(byDoc.get(s.sourceName) ?? []), s.page])]), new Map<string, number[]>())).map(([name, pages]) => `${name}, trang ${pages.join(', ')}`).join('; ')}</span></p> : null}
-                        {c.payload.context && <details><summary>Trích đoạn nguồn</summary><blockquote>{c.payload.context}</blockquote></details>}
+                        {c.payload.context && <details><summary>Trích đoạn nguồn</summary><blockquote tabIndex={0} aria-label="Trích đoạn nguồn">{c.payload.context.replace(/\n{3,}/g, '\n\n').trim()}</blockquote></details>}
                       </div> : null}
                       <SimilarQuestions key={JSON.stringify(c.payload)} endpoint={`/ai/candidates/${c.id}/similar`} />
                       {Array.isArray(c.validationErrors) && c.validationErrors.length > 0 && <Notice tone="error">{c.validationErrors.map(aiCandidateErrorText).join(' · ')} Sửa câu rồi lưu để có thể đưa vào ngân hàng.</Notice>}

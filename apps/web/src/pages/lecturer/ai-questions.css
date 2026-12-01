@@ -101,7 +101,7 @@
 .candidate-source-line svg { flex: none; margin-top: 2px; }
 .candidate-source details summary { width: fit-content; color: var(--primary); font-size: 0.8125rem; font-weight: 600; cursor: pointer; list-style-position: inside; }
 .candidate-source details summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
-.candidate-source blockquote { margin: 8px 0 0; padding: 8px 12px; border-left: 3px solid var(--cc-line); color: color-mix(in srgb, var(--text) 82%, transparent); font-size: 0.8125rem; line-height: 1.55; white-space: pre-wrap; }
+.candidate-source blockquote { margin: 8px 0 0; padding: 8px 12px; border-left: 3px solid var(--cc-line); color: color-mix(in srgb, var(--text) 82%, transparent); font-size: 0.8125rem; line-height: 1.55; white-space: pre-line; max-height: 11rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 
 .candidate-card .question-similar { margin: -6px 0 0; }
 .candidate-card .question-similar > .button { min-height: 32px; padding: 4px 10px; border-color: transparent; background: transparent; color: var(--primary); font-size: 0.8125rem; }

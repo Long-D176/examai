@@ -7,7 +7,7 @@ import type { AuthUser } from '../../shared/auth.types';
 import { CsrfGuard } from '../../shared/csrf.guard';
 import { RolesGuard } from '../../shared/roles.guard';
 import { HeartbeatDto, ProctorBatchDto, ProctorEventDto, ProctoringPolicyDto, ReviewDto } from './dto';
-import { requestMeta } from './net';
+import { attemptRequest } from '../attempts/attempt-device';
 import { ProctoringService } from './proctoring.service';
 
 @ApiTags('proctoring')
@@ -19,18 +19,18 @@ export class ProctoringController {
   /** Một sự kiện (giữ tương thích); client mới gửi theo lô. */
   @Post('attempts/:id/events') @Roles('STUDENT') @UseGuards(CsrfGuard)
   async ingestOne(@Param('id') id: string, @Body() dto: ProctorEventDto, @CurrentUser() user: AuthUser, @Req() request: Request) {
-    const result = await this.proctoring.ingest(id, user.id, [dto], requestMeta(request));
+    const result = await this.proctoring.ingest(id, user.id, [dto], attemptRequest(request));
     return { ...result, accepted: true, accepted_count: result.accepted };
   }
 
   @Post('attempts/:id/events/batch') @Roles('STUDENT') @UseGuards(CsrfGuard)
   ingest(@Param('id') id: string, @Body() dto: ProctorBatchDto, @CurrentUser() user: AuthUser, @Req() request: Request) {
-    return this.proctoring.ingest(id, user.id, dto.events, requestMeta(request));
+    return this.proctoring.ingest(id, user.id, dto.events, attemptRequest(request));
   }
 
   @Post('attempts/:id/heartbeat') @Roles('STUDENT') @UseGuards(CsrfGuard)
   heartbeat(@Param('id') id: string, @Body() dto: HeartbeatDto, @CurrentUser() user: AuthUser, @Req() request: Request) {
-    return this.proctoring.heartbeat(id, user.id, dto, requestMeta(request));
+    return this.proctoring.heartbeat(id, user.id, dto, attemptRequest(request));
   }
 
   @Get('exams/:id/events') @Roles('TECHNICIAN', 'LECTURER')

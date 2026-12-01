@@ -19,9 +19,7 @@ test('student preflight, save, reload, submit and publication against the test d
     const exam = await prisma.exam.create({ data: {
       creatorId: lecturerId, subjectId, title: `Kỳ thi kiểm thử ${suffix}`, type: 'CLASS_BASED', mode: 'ASYNCHRONOUS', status: 'PUBLISHED', publishedAt: new Date(),
       opensAt: new Date(Date.now() - 60_000), closesAt: new Date(Date.now() + 7_200_000), durationSeconds: 1_800, maxAttempts: 1, shuffleQuestions: false, shuffleOptions: false,
-      // Test này kiểm tra lưu, tải lại, mở tab thứ hai và đồng bộ khi mất mạng. Khóa một tab/thiết bị (mặc định bật) làm tab đầu bị
-      // khóa khi mở tab thứ hai nên tắt ở đây; hành vi khóa đã có trong tests/e2e/anti-cheat.spec.ts.
-      singleDevice: false,
+      proctoringLevel: 'OFF',
       candidates: { create: { studentId } },
       questions: { create: { originalQuestionId: questionId, originalQuestionVersion: 1, content: 'Câu hỏi kiểm thử', difficultySnapshot: 'EASY', weight: 1, baseOrder: 0, shuffleOptions: false, source: 'student-flow-test', options: { create: [{ position: 0, content: 'Lựa chọn đúng', isCorrect: true }, { position: 1, content: 'Lựa chọn sai', isCorrect: false }, { position: 2, content: 'Lựa chọn khác', isCorrect: false }, { position: 3, content: 'Lựa chọn cuối', isCorrect: false }] } } },
     } });
@@ -57,7 +55,10 @@ test('student preflight, save, reload, submit and publication against the test d
     const secondTab = await page.context().newPage();
     await secondTab.goto(page.url());
     await expect(secondTab.locator('.answer-option').first()).toHaveClass(/selected/);
+    await expect(page.getByText('Bài thi đang mở ở tab khác')).toBeVisible();
     await secondTab.close();
+    await page.reload();
+    await expect(page.locator('.answer-option').first()).toHaveClass(/selected/);
     await page.context().setOffline(true);
     await page.locator('.answer-option').nth(1).click();
     await page.waitForTimeout(500);

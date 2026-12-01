@@ -22,6 +22,7 @@ export type ProctorState = {
 
 type Options = {
   attemptId: string | undefined;
+  client: string;
   policy: AttemptProctoring | undefined;
   active: boolean;
   /** câu đang xem và số từ (ngưỡng đứng yên theo độ dài câu) */
@@ -60,14 +61,14 @@ export function requestExamFullscreen() {
   return document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => true, () => false);
 }
 
-function instanceId() {
+export function instanceId() {
   return typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-export function useProctor({ attemptId, policy, active, question, modalOpen, onEnded }: Options) {
+export function useProctor({ attemptId, client, policy, active, question, modalOpen, onEnded }: Options) {
   const enabled = Boolean(attemptId && policy && policy.level !== 'OFF' && active);
   const [state, setState] = useState<ProctorState>({ leaveCount: policy?.leave_count ?? 0, maxTabSwitches: policy?.max_tab_switches ?? null, superseded: false, nudge: false, fullscreenNeeded: false, warning: null });
-  const client = useRef(instanceId()).current;
+
   const queue = useRef<QueuedEvent[]>([]);
   const lastSent = useRef(new Map<string, number>());
   const flushing = useRef<Promise<void> | null>(null);
@@ -90,7 +91,7 @@ export function useProctor({ attemptId, policy, active, question, modalOpen, onE
   const flush = useCallback((keepalive = false) => {
     if (!attemptId || !queue.current.length || flushing.current || !navigator.onLine) return flushing.current ?? Promise.resolve();
     const batch = queue.current.splice(0, BATCH);
-    flushing.current = api<IngestResult>(`/attempts/${attemptId}/events/batch`, { method: 'POST', keepalive, body: JSON.stringify({ events: batch }) })
+    flushing.current = api<IngestResult>(`/attempts/${attemptId}/events/batch`, { method: 'POST', headers: { 'x-exam-client': client }, keepalive, body: JSON.stringify({ events: batch }) })
       .then((result) => {
         setState((s) => ({ ...s, leaveCount: result.leave_count ?? s.leaveCount, maxTabSwitches: result.max_tab_switches ?? s.maxTabSwitches }));
         if (result.auto_submitted) onEndedRef.current();
@@ -101,15 +102,15 @@ export function useProctor({ attemptId, policy, active, question, modalOpen, onE
       })
       .finally(() => { flushing.current = null; });
     return flushing.current;
-  }, [attemptId]);
+  }, [attemptId, client]);
 
-  const heartbeat = useCallback(async (claim = false) => {
+  const heartbeat = useCallback(async () => {
     if (!attemptId) return;
     try {
-      const result = await api<HeartbeatResult>(`/attempts/${attemptId}/heartbeat`, { method: 'POST', body: JSON.stringify({ clientInstanceId: client, claim, visible: document.visibilityState === 'visible', focused: document.hasFocus() }) });
+      const result = await api<HeartbeatResult>(`/attempts/${attemptId}/heartbeat`, { method: 'POST', body: JSON.stringify({ clientInstanceId: client, visible: document.visibilityState === 'visible', focused: document.hasFocus() }) });
       setState((s) => ({ ...s, superseded: Boolean(result.superseded), leaveCount: result.leave_count ?? s.leaveCount }));
       if (result.status && result.status !== 'IN_PROGRESS') onEndedRef.current();
-      if (result.frozen) onEndedRef.current();
+      if (result.frozen || result.superseded) onEndedRef.current();
     } catch { /* heartbeat lỗi không làm gián đoạn bài thi; server ghi HEARTBEAT_GAP */ }
   }, [attemptId, client]);
 
@@ -282,7 +283,7 @@ export function useProctor({ attemptId, policy, active, question, modalOpen, onE
     const flushTimer = window.setInterval(() => void flush(), FLUSH_MS);
     const beat = window.setInterval(() => void heartbeat(), HEARTBEAT_MS);
     const devtools = window.setInterval(checkDevtools, 5_000);
-    void heartbeat(true);
+    void heartbeat();
     return () => {
       for (const [target, type, listener, options] of listeners) target.removeEventListener(type, listener, options);
       observer.disconnect();
@@ -301,7 +302,7 @@ export function useProctor({ attemptId, policy, active, question, modalOpen, onE
   const enterFullscreen = useCallback(async () => {
     if (!(await requestExamFullscreen())) emit('FULLSCREEN_DENIED', { reason: 'rejected' });
   }, [emit]);
-  const claim = useCallback(async () => { await heartbeat(true); }, [heartbeat]);
 
-  return { state, enabled, clientInstanceId: client, noteAnswer, dismissNudge, dismissWarning, enterFullscreen, claim, flush };
+
+  return { state, enabled, clientInstanceId: client, noteAnswer, dismissNudge, dismissWarning, enterFullscreen, flush };
 }

@@ -554,6 +554,7 @@ model ExamQuestionOption {
 }
 
 model Attempt {
+  deviceHash String?
   id               String             @id @default(uuid()) @db.Uuid
   examId           String             @db.Uuid
   studentId        String             @db.Uuid

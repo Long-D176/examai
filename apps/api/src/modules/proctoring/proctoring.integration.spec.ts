@@ -81,7 +81,7 @@ describe('proctoring', () => {
     const stored = await prisma.attempt.findUniqueOrThrow({ where: { id: view.attempt_id } });
     expect(stored).toMatchObject({ startIp: '10.0.0.10', startUserAgent: CHROME });
     const q = view.questions[0];
-    await service.heartbeat(view.attempt_id, ids.students[0], { clientInstanceId: 'tab-1', claim: true }, meta('10.0.0.10'));
+    await service.heartbeat(view.attempt_id, ids.students[0], { clientInstanceId: 'tab-1' }, meta('10.0.0.10'));
     await attempts.save(view.attempt_id, q.attempt_question_id, ids.students[0], { selected_option_id: q.options[0].id, flagged: false, revision: 1 }, meta('10.0.0.10'), 'tab-1');
     await attempts.save(view.attempt_id, q.attempt_question_id, ids.students[0], { selected_option_id: q.options[1].id, flagged: false, revision: 2 }, meta('10.9.9.9', IPHONE), 'tab-1');
     await attempts.save(view.attempt_id, q.attempt_question_id, ids.students[0], { selected_option_id: q.options[2].id, flagged: false, revision: 3 }, meta('10.9.9.9', IPHONE), 'tab-1');
@@ -134,11 +134,12 @@ describe('proctoring', () => {
   it('single device: a second tab takes over, the old tab is locked out of saving', async () => {
     const view = await attempts.start(ids.exam!, ids.students[3], meta());
     const q = view.questions[0];
-    expect(await service.heartbeat(view.attempt_id, ids.students[3], { clientInstanceId: 'tab-A', claim: true }, meta())).toMatchObject({ superseded: false });
-    expect(await service.heartbeat(view.attempt_id, ids.students[3], { clientInstanceId: 'tab-B', claim: true }, meta())).toMatchObject({ superseded: false });
+    await attempts.view(view.attempt_id, ids.students[3], { ...meta(), tabId: 'tab-A' });
+    await attempts.view(view.attempt_id, ids.students[3], { ...meta(), tabId: 'tab-B' });
+    expect(await service.heartbeat(view.attempt_id, ids.students[3], { clientInstanceId: 'tab-B' }, meta())).toMatchObject({ superseded: false });
     expect(await service.heartbeat(view.attempt_id, ids.students[3], { clientInstanceId: 'tab-A' }, meta())).toMatchObject({ superseded: true });
     await expect(attempts.save(view.attempt_id, q.attempt_question_id, ids.students[3], { selected_option_id: q.options[0].id, flagged: false, revision: 1 }, meta(), 'tab-A')).rejects.toBeInstanceOf(ConflictException);
-    // Bỏ header x-exam-client (gọi API bằng script ở thiết bị khác) cũng bị chặn như tab cũ.
+    // Bỏ header x-exam-client cũng bị chặn khi đã có tab đang làm.
     await expect(attempts.save(view.attempt_id, q.attempt_question_id, ids.students[3], { selected_option_id: q.options[0].id, flagged: false, revision: 1 }, meta())).rejects.toBeInstanceOf(ConflictException);
     await expect(attempts.save(view.attempt_id, q.attempt_question_id, ids.students[3], { selected_option_id: q.options[0].id, flagged: false, revision: 1 }, meta(), 'tab-B')).resolves.toMatchObject({ revision: 1 });
     expect(await types(view.attempt_id)).toContain('CONCURRENT_CLIENT');
@@ -146,13 +147,13 @@ describe('proctoring', () => {
 
   it('records heartbeat gaps, resumed sessions and saves without telemetry', async () => {
     const view = await attempts.start(ids.exam!, ids.students[4], meta());
-    await service.heartbeat(view.attempt_id, ids.students[4], { clientInstanceId: 'h-1', claim: true }, meta());
+    await attempts.view(view.attempt_id, ids.students[4], { ...meta(), tabId: 'h-1' });
     await prisma.attempt.update({ where: { id: view.attempt_id }, data: { lastHeartbeatAt: new Date(Date.now() - 5 * 60_000) } });
     const q = view.questions[0];
     await attempts.save(view.attempt_id, q.attempt_question_id, ids.students[4], { selected_option_id: q.options[0].id, flagged: false, revision: 1 }, meta(), 'h-1');
     await service.heartbeat(view.attempt_id, ids.students[4], { clientInstanceId: 'h-1' }, meta());
     await prisma.attempt.update({ where: { id: view.attempt_id }, data: { lastHeartbeatAt: new Date(Date.now() - 5 * 60_000) } });
-    await service.heartbeat(view.attempt_id, ids.students[4], { clientInstanceId: 'h-2', claim: true }, meta());
+    await attempts.view(view.attempt_id, ids.students[4], { ...meta(), tabId: 'h-2' });
     expect(await types(view.attempt_id)).toEqual(expect.arrayContaining(['NO_TELEMETRY', 'HEARTBEAT_GAP', 'RESUMED_SESSION']));
   });
 
@@ -192,7 +193,7 @@ describe('proctoring', () => {
 
   it('integrity report ranks risky attempts, timeline merges events and answers, review is audited', async () => {
     const view = await attempts.start(ids.exam!, ids.students[7], meta('10.0.0.77'));
-    await service.heartbeat(view.attempt_id, ids.students[7], { clientInstanceId: 'r-1', claim: true }, meta('10.0.0.77'));
+    await service.heartbeat(view.attempt_id, ids.students[7], { clientInstanceId: 'r-1' }, meta('10.0.0.77'));
     await service.ingest(view.attempt_id, ids.students[7], [event('COPY'), event('DEVTOOLS_KEY'), event('TAB_HIDDEN'), event('INPUT_IDLE', { idleMs: 80_000 })], meta('10.0.0.77'));
     for (const [index, q] of view.questions.entries()) await attempts.save(view.attempt_id, q.attempt_question_id, ids.students[7], { selected_option_id: q.options[index % 2].id, flagged: false, revision: 1 }, meta('10.0.0.77'), 'r-1');
     await attempts.submit(view.attempt_id, ids.students[7]);

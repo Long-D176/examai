@@ -259,7 +259,7 @@ describe('academic exam roster', () => {
     expect(await attempts.submit(first.attempt_id, ids.an)).toMatchObject({ status: 'SUBMITTED', submitted_at: submitted.submitted_at });
     expect((await prisma.attempt.findUniqueOrThrow({ where: { id: first.attempt_id } })).score?.toString()).toBe('10');
     const student = { id: ids.an, email: 'an@test', displayName: 'An', role: 'STUDENT' as const, canReviewQuestions: false };
-    const history = await new StudentExamsController(prisma as PrismaService).list(student);
+    const history = await new StudentExamsController(prisma as PrismaService).list(student, {} as never);
     expect(history.items.some((item) => item.id === exam.id)).toBe(true);
   });
 

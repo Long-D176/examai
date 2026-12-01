@@ -13,7 +13,7 @@ it.each(['false', 'true'])('cookie và xóa cookie dùng cùng chính sách Secu
   const logout = vi.fn();
   const controller = new AuthController({ login: vi.fn().mockResolvedValue({ token: 'token', csrf: 'csrf', user: {}, expiresAt: new Date() }), logout } as never);
   const response = { cookie: vi.fn(), clearCookie: vi.fn() };
-  await controller.login({ email: 'test@example.local', password: 'test' }, response as never);
+  await controller.login({ email: 'test@example.local', password: 'test' }, {} as never, response as never);
   expect(response.cookie).toHaveBeenCalledWith(names.session, 'token', expect.objectContaining({ ...cookieOptions(), httpOnly: true }));
   expect(response.cookie.mock.calls[0][2]).not.toHaveProperty('domain');
   await controller.logout({ cookies: { [names.session]: 'token' } } as never, response as never);

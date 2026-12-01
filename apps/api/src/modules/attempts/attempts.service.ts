@@ -18,6 +18,7 @@ import { notifyAttemptRecorded } from '../notifications/notices';
 import { retryOnTransactionConflict } from '../../shared/transaction-conflict';
 import { AttemptSignals } from '../proctoring/attempt-signals';
 import type { RequestMeta } from '../proctoring/net';
+import { assertAttemptTab, otherDevice, requireDeviceCookie } from './attempt-device';
 
 const NO_META: RequestMeta = { ip: null, userAgent: null };
 
@@ -28,6 +29,7 @@ type LockedAttempt = {
   studentId: string;
   examId: string;
   frozenAt?: Date | null;
+  clientInstanceId?: string | null;
 };
 
 // Mọi thao tác ghi trên một bài làm (lưu đáp án, ghi thời gian, nộp/chấm, đóng hoặc xóa kỳ thi) đều khóa dòng Attempt
@@ -47,7 +49,7 @@ export class AttemptsService {
   async start(examId: string, studentId: string, meta: RequestMeta = NO_META) {
     const activeStudent = await this.prisma.user.findFirst({ where: { id: studentId, role: 'STUDENT', status: 'ACTIVE' }, select: { id: true } });
     if (!activeStudent) throw new ForbiddenException('Tài khoản sinh viên không hoạt động');
-    const resumed = await this.inProgressView(examId, studentId, meta, true);
+    const resumed = await this.inProgressView(examId, studentId, meta);
     if (resumed) return resumed;
     const exam = await this.prisma.exam.findFirst({
       where: {
@@ -72,19 +74,7 @@ export class AttemptsService {
           : 'Kỳ thi đã đóng',
       );
     }
-    const previousAttempts = await this.prisma.attempt.findMany({
-      where: { examId, studentId },
-      select: { attemptNumber: true },
-      orderBy: { attemptNumber: 'desc' },
-    });
-    if (previousAttempts.length >= exam.maxAttempts) {
-      // Hai lượt bắt đầu đồng thời (bấm đúp, client gửi lại): request kia có thể vừa tạo lượt sau lần kiểm tra ở đầu hàm.
-      // Lượt đó là lượt của chính sinh viên này nên trả lại nó thay vì báo hết lượt (ARCHITECTURE: "race trả lại attempt có sẵn").
-      const raced = await this.inProgressView(examId, studentId, meta, false);
-      if (raced) return raced;
-      throw new ForbiddenException('Bạn đã sử dụng hết số lượt làm bài');
-    }
-    const attemptNumber = (previousAttempts[0]?.attemptNumber ?? 0) + 1;
+    if (meta.deviceHash === null) throw requireDeviceCookie();
     const questions = exam.shuffleQuestions ? this.shuffle([...exam.questions]) : exam.questions;
     try {
       const attempt = await this.prisma.$transaction(async (tx) => {
@@ -92,15 +82,24 @@ export class AttemptsService {
         // nhưng vẫn loại trừ với đóng/tạm dừng/công bố kỳ thi vốn lấy khóa độc quyền cùng khóa này.
         // Khóa độc quyền cũ xếp hàng mọi lượt bắt đầu: 300 sinh viên mở đề cùng lúc mất p95 khoảng 9 giây.
         await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtext(${examId}))`;
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${examId}), hashtext(${studentId}))`;
+        const previous = await tx.attempt.findMany({
+          where: { examId, studentId }, select: { id: true, status: true, attemptNumber: true },
+          orderBy: { attemptNumber: 'desc' },
+        });
+        const active = previous.find((item) => item.status === 'IN_PROGRESS');
+        if (active) return active;
         const current = await tx.exam.findFirst({ where: { id: examId, status: 'PUBLISHED' } });
         if (current) this.assertNotFrozen(current);
         const startNow = await this.dbNow(tx);
         if (!current || current.admissionPaused || isExpired(latestStartAt(current), current, startNow)) throw new ForbiddenException('Kỳ thi đã đóng hoặc đang tạm dừng cho vào thi');
+        if (previous.length >= current.maxAttempts) throw new ForbiddenException('Bạn đã sử dụng hết số lượt làm bài');
         return tx.attempt.create({
         data: {
           examId,
           studentId,
-          attemptNumber,
+          attemptNumber: (previous[0]?.attemptNumber ?? 0) + 1,
+          deviceHash: meta.deviceHash,
           startedAt: startNow,
           deadlineAt: attemptDeadlineAt(current, startNow),
           startIp: meta.ip,
@@ -124,14 +123,14 @@ export class AttemptsService {
         },
         });
       });
-      return this.view(attempt.id, studentId);
+      return this.view(attempt.id, studentId, meta);
     } catch (error) {
       if (String(error).includes('Unique constraint')) {
         const raced = await this.prisma.attempt.findFirst({
           where: { examId, studentId, status: 'IN_PROGRESS' },
           orderBy: { attemptNumber: 'desc' },
         });
-        if (raced) return this.view(raced.id, studentId);
+        if (raced) return this.view(raced.id, studentId, meta);
       }
       throw error;
     }
@@ -139,9 +138,8 @@ export class AttemptsService {
 
   /**
    * Lượt đang làm của sinh viên trong kỳ thi (sau khi chốt nếu quá hạn), hoặc null.
-   * `recordResume`: ghi tín hiệu mở lại bài; tắt khi đây chỉ là request trùng đua với request vừa tạo lượt.
    */
-  private async inProgressView(examId: string, studentId: string, meta: RequestMeta, recordResume: boolean) {
+  private async inProgressView(examId: string, studentId: string, meta: RequestMeta) {
     const existing = await this.prisma.attempt.findFirst({
       where: { examId, studentId, status: 'IN_PROGRESS' },
       orderBy: { attemptNumber: 'desc' },
@@ -150,18 +148,63 @@ export class AttemptsService {
     await this.finalizeIfExpired(existing.id, studentId);
     const active = await this.prisma.attempt.findUnique({ where: { id: existing.id }, include: { exam: { select: { allowedCidrs: true, frozenAt: true } } } });
     if (active?.status !== 'IN_PROGRESS') return null;
+    await this.checkDevice(existing.id, studentId, meta, 'read');
     this.assertNotFrozen(active.exam);
     this.signals.assertAdmission(active.exam, meta);
-    if (recordResume) await this.signals.onResume(existing.id, meta);
-    return this.view(existing.id, studentId);
+    await this.signals.onResume(existing.id, meta);
+    return this.view(existing.id, studentId, meta);
   }
 
-  async view(id: string, studentId: string) {
+  /** Kiểm tra ngoài giao dịch ghi bài để tín hiệu bị chặn vẫn được lưu khi trả 409. */
+  async checkDevice(id: string, studentId: string, meta: RequestMeta, mode: 'read' | 'open' | 'write') {
+    // Lời gọi nội bộ không có HTTP request. Controller luôn truyền hash hoặc null.
+    if (meta.deviceHash === undefined) return;
+    const select = { id: true, status: true, deviceHash: true, startedAt: true, startUserAgent: true } as const;
+    const where = { id, studentId };
+    let attempt = await this.prisma.attempt.findFirst({ where, select });
+    if (!attempt) throw new NotFoundException('Không tìm thấy bài làm');
+    if (mode !== 'write' && attempt.status !== 'IN_PROGRESS') return;
+    if (mode === 'open' && !attempt.deviceHash) {
+      if (!meta.deviceHash) throw requireDeviceCookie();
+      await this.prisma.attempt.updateMany({
+        where: { ...where, status: 'IN_PROGRESS', deviceHash: null },
+        data: { deviceHash: meta.deviceHash, clientInstanceId: null },
+      });
+      attempt = await this.prisma.attempt.findFirstOrThrow({ where, select });
+      if (attempt.status !== 'IN_PROGRESS') return;
+    }
+    if (attempt.deviceHash && attempt.deviceHash === meta.deviceHash) return;
+    if (!attempt.deviceHash) {
+      if (mode === 'read') return;
+      throw requireDeviceCookie();
+    }
+    if (attempt.status === 'IN_PROGRESS') await this.signals.record(this.prisma, id, 'CONCURRENT_CLIENT', 'other-device', meta, { reason: 'OTHER_DEVICE' });
+    throw otherDevice(attempt);
+  }
+
+  private async openTab(id: string, studentId: string, meta: RequestMeta) {
+    if (!meta.tabId) return;
+    const tabId = meta.tabId;
+    await this.prisma.$transaction(async (tx) => {
+      const locked = await this.lock(tx, id, studentId);
+      if (locked.status !== 'IN_PROGRESS' || locked.clientInstanceId === tabId) return;
+      const current = await tx.attempt.findUniqueOrThrow({ where: { id }, select: { lastHeartbeatAt: true, exam: { select: { proctoringLevel: true } } } });
+      if (locked.clientInstanceId && current.exam.proctoringLevel !== 'OFF') {
+        const live = current.lastHeartbeatAt && Date.now() - current.lastHeartbeatAt.getTime() < 30_000;
+        await this.signals.record(tx, id, live ? 'CONCURRENT_CLIENT' : 'RESUMED_SESSION', `tab:${tabId}`, meta);
+      }
+      await tx.attempt.update({ where: { id }, data: { clientInstanceId: tabId, lastHeartbeatAt: new Date() } });
+    });
+  }
+
+  async view(id: string, studentId: string, meta: RequestMeta = NO_META) {
     await this.finalizeIfExpired(id, studentId);
+    await this.checkDevice(id, studentId, meta, 'open');
+    await this.openTab(id, studentId, meta);
     const attempt = await this.prisma.attempt.findFirst({
       where: { id, studentId },
       include: {
-        exam: { select: { frozenAt: true, title: true, proctoringLevel: true, requireFullscreen: true, blockCopyPaste: true, maxTabSwitches: true, autoSubmitOnLimit: true, awayThresholdSec: true, idleThresholdSec: true, idleNudge: true, singleDevice: true } },
+        exam: { select: { frozenAt: true, title: true, proctoringLevel: true, requireFullscreen: true, blockCopyPaste: true, maxTabSwitches: true, autoSubmitOnLimit: true, awayThresholdSec: true, idleThresholdSec: true, idleNudge: true } },
         student: { select: { displayName: true } },
         questions: {
           orderBy: { displayOrder: 'asc' },
@@ -198,7 +241,7 @@ export class AttemptsService {
         away_threshold_sec: attempt.exam.awayThresholdSec,
         idle_threshold_sec: attempt.exam.idleThresholdSec,
         idle_nudge: attempt.exam.idleNudge,
-        single_device: attempt.exam.singleDevice,
+        single_device: true,
         leave_count: attempt.leaveCount,
       },
       questions: attempt.questions.map((item) => ({
@@ -225,11 +268,14 @@ export class AttemptsService {
     attemptQuestionId: string,
     studentId: string,
     seconds: number,
+    meta: RequestMeta = NO_META,
   ) {
+    await this.checkDevice(attemptId, studentId, meta, 'write');
     // Thường chạy song song với lưu đáp án/nộp bài trên cùng bài làm: thử lại khi giao dịch bị xung đột.
     return retryOnTransactionConflict(() => this.prisma.$transaction(
       async (tx) => {
         const attempt = await this.lock(tx, attemptId, studentId);
+        if (meta.deviceHash !== undefined) assertAttemptTab(attempt.clientInstanceId ?? null, meta.tabId);
         this.assertNotFrozen(attempt);
         const now = await this.dbNow(tx);
         if (attempt.status !== 'IN_PROGRESS' || isExpired(attempt.deadlineAt, attempt, now)) {
@@ -252,6 +298,7 @@ export class AttemptsService {
   }
 
   async save(attemptId: string, attemptQuestionId: string, studentId: string, dto: SaveAnswerDto, meta: RequestMeta = NO_META, clientInstanceId?: string) {
+    await this.checkDevice(attemptId, studentId, meta, 'write');
     // Lưu đáp án chạy liên tục và tranh chấp với ghi thời gian/nộp bài: thử lại khi giao dịch xung đột.
     const result = await retryOnTransactionConflict(() => this.prisma.$transaction(
       async (tx) => {
@@ -259,11 +306,7 @@ export class AttemptsService {
         this.assertNotFrozen(attempt);
         const now = await this.dbNow(tx);
         if (attempt.status !== 'IN_PROGRESS') throw new ConflictException('Bài thi đã được nộp');
-        // Một thiết bị: khi một tab đã giành quyền (heartbeat), tab/thiết bị khác không được ghi đáp án nữa.
-        // Thiếu header x-exam-client cũng là "thiết bị khác": trước đây bỏ header là lách được kiểm tra này.
-        const owner = await tx.attempt.findUnique({ where: { id: attemptId }, select: { clientInstanceId: true, exam: { select: { singleDevice: true } } } });
-        if (owner?.exam.singleDevice && owner.clientInstanceId && owner.clientInstanceId !== clientInstanceId)
-          throw new ConflictException('Bài thi đang được mở ở tab hoặc thiết bị khác');
+        assertAttemptTab(attempt.clientInstanceId ?? null, meta.tabId ?? clientInstanceId);
         if (isExpired(attempt.deadlineAt, attempt, now)) {
           // Trả về thay vì ném lỗi: ném lỗi trong callback sẽ rollback luôn việc chốt bài vừa làm.
           await this.finalizeLocked(tx, attempt, 'AUTO_SUBMITTED', now);
@@ -315,11 +358,13 @@ export class AttemptsService {
   }
 
   /** forced: thu bài do vi phạm giới hạn rời bài thi (luôn AUTO_SUBMITTED). */
-  async submit(id: string, studentId: string, forced = false) {
+  async submit(id: string, studentId: string, forced = false, meta: RequestMeta = NO_META) {
+    if (!forced) await this.checkDevice(id, studentId, meta, 'write');
     // Nộp bài không được thất bại chỉ vì trùng thời điểm với lần ghi thời gian/lưu đáp án: thử lại khi xung đột.
     return retryOnTransactionConflict(() => this.prisma.$transaction(
       async (tx) => {
         const attempt = await this.lock(tx, id, studentId);
+        if (!forced && meta.deviceHash !== undefined && attempt.status === 'IN_PROGRESS') assertAttemptTab(attempt.clientInstanceId ?? null, meta.tabId);
         this.assertNotFrozen(attempt);
         if (attempt.status !== 'IN_PROGRESS')
           return {
@@ -398,17 +443,18 @@ export class AttemptsService {
     if (isFrozen(exam)) throw new HttpException({ code: 'EXAM_FROZEN', message: 'Kỳ thi đang tạm dừng. Hãy chờ kỳ thi tiếp tục.' }, 423);
   }
 
-  async state(id: string, studentId: string) {
+  async state(id: string, studentId: string, meta: RequestMeta = NO_META) {
     await this.finalizeIfExpired(id, studentId);
+    await this.checkDevice(id, studentId, meta, 'read');
     const attempt = await this.prisma.attempt.findFirst({ where: { id, studentId }, include: { exam: { select: { frozenAt: true } } } });
     if (!attempt) throw new NotFoundException('Không tìm thấy bài làm');
-    return { status: attempt.status, frozen: isFrozen(attempt.exam), frozen_at: attempt.exam.frozenAt, deadline_at: attempt.deadlineAt, frozen_seconds_total: attempt.frozenSecondsTotal, server_time: (await this.dbNow(this.prisma)).toISOString() };
+    return { status: attempt.status, superseded: attempt.status === 'IN_PROGRESS' && !!attempt.clientInstanceId && !!meta.tabId && attempt.clientInstanceId !== meta.tabId, frozen: isFrozen(attempt.exam), frozen_at: attempt.exam.frozenAt, deadline_at: attempt.deadlineAt, frozen_seconds_total: attempt.frozenSecondsTotal, server_time: (await this.dbNow(this.prisma)).toISOString() };
   }
 
   private async lock(tx: Prisma.TransactionClient, id: string, studentId: string) {
     const rows = await tx.$queryRaw<
       LockedAttempt[]
-    >`SELECT "id", "status", "deadlineAt", "studentId", "examId" FROM "Attempt" WHERE "id" = ${id}::uuid AND "studentId" = ${studentId}::uuid FOR UPDATE`;
+    >`SELECT "id", "status", "deadlineAt", "studentId", "examId", "clientInstanceId" FROM "Attempt" WHERE "id" = ${id}::uuid AND "studentId" = ${studentId}::uuid FOR UPDATE`;
     if (!rows[0]) throw new NotFoundException('Không tìm thấy bài làm');
     const exam = await tx.exam.findUniqueOrThrow({ where: { id: rows[0].examId }, select: { frozenAt: true } });
     return { ...rows[0], frozenAt: exam.frozenAt };

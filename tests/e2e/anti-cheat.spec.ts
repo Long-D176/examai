@@ -151,15 +151,24 @@ test('student: opening the attempt in a second tab locks the first one', async (
   await second.goto(url);
   await expect(second.locator('.question-stage')).toBeVisible();
   await expect(second.locator('.proctor-overlay')).toHaveCount(0);
-  // Tab đầu gửi heartbeat khi quay lại => bị khóa.
+  // Tab đầu nhận trạng thái bị thay thế khi quay lại.
   await setVisibility(page, 'hidden');
   await setVisibility(page, 'visible');
-  await expect(page.getByText('Bài thi đang mở ở tab hoặc thiết bị khác')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('Bài thi đang mở ở tab khác')).toBeVisible({ timeout: 10_000 });
   await waitForEvents(['CONCURRENT_CLIENT']); // tab mới có sessionStorage riêng nên không phải PAGE_RELOAD; máy chủ ghi mở song song
-  // Giành lại quyền ở tab đầu.
-  await page.getByRole('button', { name: 'Tiếp tục làm ở đây' }).click();
-  await expect(page.locator('.proctor-overlay')).toHaveCount(0);
+  // Tab thứ hai trả lời câu 1 trong lúc giữ quyền.
+  const saved = second.waitForResponse((response) => response.url().includes('/answers/') && response.ok());
+  await second.locator('.answer-option').nth(1).click();
+  await saved;
+  // Mở lại bài bằng chính trình duyệt này: tải đáp án mới nhất rồi lưu tiếp với revision đúng.
   await second.close();
+  await page.reload();
+  await expect(page.locator('.proctor-overlay')).toHaveCount(0);
+  await expect(page.locator('.answer-option').nth(1)).toHaveClass(/selected/);
+  const resaved = page.waitForResponse((response) => response.url().includes('/answers/') && response.ok());
+  await page.locator('.answer-option').nth(0).click();
+  await resaved;
+  await expect(page.getByText('Còn đáp án chưa lưu.')).toHaveCount(0);
 });
 
 test('lecturer: integrity report, timeline and review', async ({ page }) => {
@@ -193,4 +202,55 @@ test('lecturer: integrity report, timeline and review', async ({ page }) => {
   await panel.getByRole('button', { name: 'Lưu cấu hình giám sát' }).click();
   await expect(panel.getByText('Đã lưu cấu hình giám sát.')).toBeVisible();
   expect((await prisma.exam.findUniqueOrThrow({ where: { id: exam.id } })).maxTabSwitches).toBe(4);
+});
+
+test('student: a second browser is blocked and the original cookie survives a new login', async ({ browser, baseURL }) => {
+  await resetStudentAttempts(EXAM);
+  await setPolicy({ proctoringLevel: 'OFF', requireFullscreen: false });
+  const original = await browser.newContext({ baseURL });
+  const other = await browser.newContext({ baseURL });
+  try {
+    const page = await original.newPage();
+    await login(page, 'student@examai.local');
+    await openStudentExam(page, EXAM);
+    const url = page.url();
+    const saved = page.waitForResponse((response) => response.url().includes('/answers/') && response.ok());
+    await page.locator('.answer-option').nth(1).click();
+    await saved;
+    const attempt = await latestAttempt();
+
+    const stranger = await other.newPage();
+    await login(stranger, 'student@examai.local');
+    const card = stranger.locator('.student-exam-card').filter({ hasText: EXAM });
+    await expect(card.getByRole('button', { name: 'Tiếp tục làm bài' })).toHaveCount(0);
+    await card.getByRole('button', { name: 'Xem thông tin thiết bị' }).click();
+    await expect(stranger.getByRole('heading', { name: 'Bài thi đang được làm trên thiết bị khác' })).toBeVisible();
+    await expect(stranger.getByText(/Giờ bắt đầu:/)).toBeVisible();
+    await expect(stranger.locator('.question-stage')).toHaveCount(0);
+
+    const state = await original.storageState();
+    const device = state.cookies.find((cookie) => cookie.name === 'examai_device')!;
+    expect(device).toMatchObject({ httpOnly: true, path: '/api', sameSite: 'Lax' });
+    const csrf = state.cookies.find((cookie) => cookie.name === 'examai_csrf')!;
+    const logout = await original.request.post('/api/v1/auth/logout', { headers: { 'x-csrf-token': csrf.value } });
+    expect(logout.ok()).toBe(true);
+    expect((await original.cookies()).find((cookie) => cookie.name === device.name)?.value).toBe(device.value);
+    await original.close();
+    const restarted = await browser.newContext({ baseURL, storageState: { cookies: [device], origins: [] } });
+    try {
+      const response = await restarted.request.post('/api/v1/auth/login', { data: { email: 'student@examai.local', password: 'Demo123!' } });
+      expect(response.ok()).toBe(true);
+      expect((await restarted.cookies()).find((cookie) => cookie.name === device.name)?.value).toBe(device.value);
+      const resumed = await restarted.newPage();
+      await resumed.goto(url);
+      await expect(resumed.locator('.answer-option').nth(1)).toHaveClass(/selected/);
+      const resaved = resumed.waitForResponse((entry) => entry.url().includes('/answers/') && entry.ok());
+      await resumed.locator('.answer-option').nth(0).click();
+      await resaved;
+      expect((await latestAttempt()).deadlineAt).toEqual(attempt.deadlineAt);
+    } finally { await restarted.close(); }
+  } finally {
+    await other.close();
+    await original.close();
+  }
 });

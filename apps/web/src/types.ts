@@ -110,7 +110,7 @@ export type Exam = {
   candidates?: { status: string }[];
   subject?: { name: string };
   semester?: Semester;
-  attempts?: { id: string; status: string; deadlineAt?: string; submittedAt?: string | null; attemptNumber?: number }[];
+  attempts?: { id: string; status: string; deadlineAt?: string; submittedAt?: string | null; attemptNumber?: number; onOtherDevice?: boolean }[];
   rules?: ExamRule[];
   selections?: { questionId: string; weight: number; pinned?: boolean; question: Question }[];
   questions?: { id: string; content: string; contentHtml?: string | null; weight: number; difficultySnapshot: string; options: { id: string; content: string; contentHtml?: string | null; isCorrect: boolean; fixedPosition?: boolean }[] }[];

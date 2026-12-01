@@ -43,7 +43,7 @@ export function ProctoringPolicyEditor({ examId, setError, onSaved }: { examId: 
         expectedUpdatedAt: policy?.updatedAt,
         level: draft.level, requireFullscreen: draft.requireFullscreen, blockCopyPaste: draft.blockCopyPaste, maxTabSwitches: draft.maxTabSwitches ?? 0,
         autoSubmitOnLimit: draft.autoSubmitOnLimit, awayThresholdSec: draft.awayThresholdSec, idleThresholdSec: draft.idleThresholdSec, idleNudge: draft.idleNudge,
-        singleDevice: draft.singleDevice, allowedCidrs: cidrText.split(/[\s,;]+/).filter(Boolean),
+        allowedCidrs: cidrText.split(/[\s,;]+/).filter(Boolean),
       }) });
       if (policy) onSaved?.(policy.updatedAt, saved.updatedAt);
       setPolicy(saved); setDraft(saved); setCidrText(saved.allowedCidrs.join('\n')); setNotice('Đã lưu cấu hình giám sát.');
@@ -64,7 +64,6 @@ export function ProctoringPolicyEditor({ examId, setError, onSaved }: { examId: 
       <label className="check"><input type="checkbox" disabled={disabled || off || !draft.maxTabSwitches} checked={draft.autoSubmitOnLimit} onChange={(e) => set('autoSubmitOnLimit', e.target.checked)} /><span>Tự động thu bài khi vượt số lần rời bài</span></label>
       <label className="check"><input type="checkbox" disabled={disabled || off} checked={draft.blockCopyPaste} onChange={(e) => set('blockCopyPaste', e.target.checked)} /><span>Chặn sao chép, dán, chuột phải, bôi đen đề</span></label>
       <label className="check"><input type="checkbox" disabled={disabled || off} checked={draft.requireFullscreen} onChange={(e) => set('requireFullscreen', e.target.checked)} /><span>Bắt buộc toàn màn hình</span></label>
-      <label className="check"><input type="checkbox" disabled={disabled || off} checked={draft.singleDevice} onChange={(e) => set('singleDevice', e.target.checked)} /><span>Chỉ cho làm trên một tab/thiết bị</span></label>
       <label className="check"><input type="checkbox" disabled={disabled || off} checked={draft.idleNudge} onChange={(e) => set('idleNudge', e.target.checked)} /><span>Nhắc "Bạn còn đang làm bài?" khi không thao tác lâu</span></label>
     </div>
     <Field label="Chỉ cho thi từ dải IP (mỗi dòng một dải, ví dụ 192.168.10.0/24; để trống = mọi mạng)"><textarea rows={3} disabled={disabled} value={cidrText} onChange={(e) => setCidrText(e.target.value)} placeholder="192.168.10.0/24" /></Field>

@@ -16,7 +16,6 @@ export class ProctorBatchDto {
 
 export class HeartbeatDto {
   @IsString() @MaxLength(64) clientInstanceId!: string;
-  @IsOptional() @IsBoolean() claim?: boolean;
   @IsOptional() @IsBoolean() visible?: boolean;
   @IsOptional() @IsBoolean() focused?: boolean;
 }

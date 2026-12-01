@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { TimerOff, Award, Ban, CalendarClock, CalendarX2, ChevronRight, CirclePause, CirclePlay, ClipboardCheck, Clock3, Hourglass, Repeat, Timer, type LucideIcon } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getExamStartStatus, getStudentExamState, studentExamStateLabel, type StudentExamState } from '../../exam-status';
-import { api } from '../../api';
+import { api, ApiRequestError } from '../../api';
 import { formatDate, formatTime, scheduleModeLabel, statusLabel } from '../../format';
 import type { Attempt, ErrorProp, Exam } from '../../types';
 import { Empty, Notice, PageIntro, PageLoading, Panel, Rows, TableSkeleton } from '../../ui';
@@ -106,10 +106,7 @@ export function StudentExams({ setError }: ErrorProp) {
       const attempts = exam.attempts ?? [];
       const active = attempts.find((item) => item.status === 'IN_PROGRESS');
       const latest = attempts[0];
-      const attempt = active
-        ? await api<Attempt>(`/attempts/${active.id}`)
-        : await api<Attempt>(`/attempts/${latest!.id}`);
-      navigate(`/student/attempts/${attempt.attempt_id}`);
+      navigate(`/student/attempts/${(active ?? latest)!.id}`);
     } catch (e) {
       setError((e as Error).message);
     } finally { setBusyId(''); }
@@ -172,7 +169,7 @@ function StudentExamCard({ exam: e, now, busy, onOpenAttempt, onOpenInfo }: { ex
   const Icon = STATE_ICON[state];
   const hint = stateHint(e, state, now);
   const opensAttempt = Boolean(active || (latest && (state === 'SUBMITTED' || state === 'RESULT_AVAILABLE')));
-  const leading = state === 'IN_PROGRESS' || state === 'AVAILABLE';
+  const leading = !active?.onOtherDevice && (state === 'IN_PROGRESS' || state === 'AVAILABLE');
   return (
     <article className="student-exam-card" data-state={state}>
       <div className="student-exam-main">
@@ -203,7 +200,7 @@ function StudentExamCard({ exam: e, now, busy, onOpenAttempt, onOpenInfo }: { ex
           <span>{hint.caption}</span>
         </div>
         <button className={`button wide ${leading ? 'primary exam-card-cta' : 'secondary'}`} disabled={busy} onClick={opensAttempt ? onOpenAttempt : onOpenInfo}>
-          {state === 'RESULT_AVAILABLE' ? 'Xem kết quả' : state === 'SUBMITTED' ? 'Xem bài làm' : state === 'IN_PROGRESS' ? 'Tiếp tục làm bài' : 'Xem thông tin'}
+          {active?.onOtherDevice ? 'Xem thông tin thiết bị' : state === 'RESULT_AVAILABLE' ? 'Xem kết quả' : state === 'SUBMITTED' ? 'Xem bài làm' : state === 'IN_PROGRESS' ? 'Tiếp tục làm bài' : 'Xem thông tin'}
           <ChevronRight size={18} aria-hidden="true" />
         </button>
         {canStartNext && <button className="button wide secondary exam-card-next" disabled={busy} onClick={onOpenInfo} title="Xem thông tin kỳ thi rồi bắt đầu lượt tiếp theo">Làm lượt tiếp theo<ChevronRight size={18} aria-hidden="true" /></button>}
@@ -220,7 +217,7 @@ function ProctoringRules({ exam }: { exam: Exam }) {
       <li>Chuyển tab, thu nhỏ hoặc rời khỏi cửa sổ bài thi{exam.maxTabSwitches ? ` — tối đa ${exam.maxTabSwitches} lần${exam.autoSubmitOnLimit ? ', vượt quá bài sẽ bị thu tự động' : ''}` : ''}.</li>
       <li>Sao chép, dán, chuột phải, in, lưu trang, phím chụp màn hình và phím mở công cụ nhà phát triển{exam.blockCopyPaste ? ' (sao chép/dán bị chặn)' : ''}.</li>
       <li>Thời gian không thao tác chuột/bàn phím quá lâu khi đang xem đề.</li>
-      <li>Đổi mạng, đổi thiết bị{exam.singleDevice ? ', mở bài thi ở nhiều tab/thiết bị cùng lúc (chỉ được làm trên một nơi)' : ''}.</li>
+      <li>Đổi mạng và mở bài thi ở nhiều tab.</li>
       {exam.requireFullscreen && <li>Bắt buộc làm bài ở chế độ toàn màn hình: bài thi tự vào toàn màn hình khi bắt đầu; thoát ra thì đề bị che cho tới khi bật lại, và thời gian ở ngoài được ghi nhận.</li>}
     </ul>
     <p className="muted">Các tín hiệu chỉ để giảng viên xem xét; hệ thống không tự kết luận vi phạm.</p>
@@ -265,6 +262,10 @@ export function StudentPreflight({ setError }: ErrorProp) {
       const attempt = await api<Attempt>(`/exams/${exam.id}/attempts`, { method: 'POST' });
       navigate(`/student/attempts/${attempt.attempt_id}`);
     } catch (cause) {
+      if (cause instanceof ApiRequestError && cause.code === 'ATTEMPT_ON_OTHER_DEVICE') {
+        const id = (cause.details as { attempt_id?: string } | undefined)?.attempt_id;
+        if (id) { navigate(`/student/attempts/${id}`); return; }
+      }
       try {
         const listed = await api<{ items: Exam[] }>('/my/exams');
         const active = listed.items.find((item) => item.id === exam.id)?.attempts?.find((item) => item.status === 'IN_PROGRESS');
@@ -290,7 +291,8 @@ export function StudentPreflight({ setError }: ErrorProp) {
       <p><strong>Đóng</strong><span>{formatDate(exam.closesAt)} (GMT+7)</span></p>
       <p><strong>Thời lượng</strong><span>{Math.round((exam.durationSeconds ?? 0) / 60)} phút</span></p>
     </div></Panel>
-    {studentState === 'AVAILABLE' ? <><Panel title="Hướng dẫn làm bài"><Notice tone="info">Xem trang này chưa bắt đầu tính giờ. Máy chủ xác định hạn bài làm khi bạn bắt đầu.</Notice><p>Đáp án chỉ được ghi nhận khi máy chủ xác nhận lưu. Giữ kết nối Internet ổn định. Sau khi nộp, bạn không thể sửa bài.</p>{exam.proctoringLevel !== 'OFF' && <ProctoringRules exam={exam} />}</Panel><Panel title="Sẵn sàng làm bài"><label className="preflight-check"><input type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} /> Tôi đã đọc hướng dẫn và hiểu quy định làm bài.</label><button className="button primary" disabled={!checked || busy} onClick={() => void start()}>{busy ? 'Đang xác nhận...' : 'Bắt đầu làm bài'}</button></Panel></> : <Panel title={studentState === 'RESULT_AVAILABLE' ? 'Đã có kết quả' : studentState === 'SUBMITTED' ? 'Đã nộp' : studentState === 'IN_PROGRESS' ? 'Đang làm bài' : studentState === 'SCHEDULED' ? 'Chưa mở' : studentState === 'NOT_ELIGIBLE' ? 'Không có quyền dự thi' : studentState === 'PAUSED' ? 'Tạm dừng cho vào thi' : 'Kỳ thi đã đóng'}><p>{studentState === 'RESULT_AVAILABLE' || studentState === 'SUBMITTED' ? `Bạn đã nộp bài${latestAttempt?.submittedAt ? ` lúc ${formatDate(latestAttempt.submittedAt)}` : ''}. ${studentState === 'SUBMITTED' ? 'Kết quả chưa được công bố.' : 'Kết quả đã được công bố theo quyền xem.'}` : studentState === 'CLOSED_UNTAKEN' ? 'Thời hạn bắt đầu đã qua; bạn chưa làm bài thi này.' : studentState === 'SCHEDULED' ? `Kỳ thi mở lúc ${formatDate(exam.opensAt)} · còn ${formatTime(Math.max(0, Math.ceil((opensAtMs - now) / 1000)))}. Trang sẽ tự cho phép bắt đầu khi đến giờ.` : studentState === 'NOT_ELIGIBLE' ? 'Bạn không nằm trong danh sách thí sinh đủ điều kiện.' : studentState === 'PAUSED' ? 'Kỳ thi đang tạm dừng cho vào thi. Hãy quay lại sau.' : 'Bạn có bài đang làm.'}</p>{((activeAttempt || latestAttempt) || canStartNext) && <div className="form-actions student-preflight-actions">{(activeAttempt || latestAttempt) && <button className="button primary" onClick={() => { if (studentState === 'IN_PROGRESS' && exam.requireFullscreen && exam.proctoringLevel !== 'OFF') void requestExamFullscreen(); navigate(`/student/attempts/${(activeAttempt ?? latestAttempt)!.id}`); }}>{studentState === 'RESULT_AVAILABLE' ? 'Xem kết quả' : studentState === 'IN_PROGRESS' ? 'Tiếp tục làm bài' : 'Xem bài làm'}</button>}{canStartNext && <button className="button secondary" disabled={busy} onClick={() => void start()}>{busy ? 'Đang bắt đầu...' : 'Bắt đầu lượt tiếp theo'}</button>}</div>}</Panel>}
+    {(studentState === 'AVAILABLE' || canStartNext) && <Notice tone="info">Khi bắt đầu, bài làm sẽ gắn với thiết bị và trình duyệt này đến khi kết thúc. Bạn không thể đổi máy. Không dùng cửa sổ ẩn danh hoặc xóa dữ liệu trình duyệt khi đang thi. Khi mất mạng hoặc máy gặp sự cố, hãy mở lại bằng chính trình duyệt này. Đồng hồ vẫn chạy trong lúc gián đoạn.</Notice>}
+    {studentState === 'AVAILABLE' ? <><Panel title="Hướng dẫn làm bài"><Notice tone="info">Xem trang này chưa bắt đầu tính giờ. Máy chủ xác định hạn bài làm khi bạn bắt đầu.</Notice><p>Đáp án chỉ được ghi nhận khi máy chủ xác nhận lưu. Giữ kết nối Internet ổn định. Sau khi nộp, bạn không thể sửa bài.</p>{exam.proctoringLevel !== 'OFF' && <ProctoringRules exam={exam} />}</Panel><Panel title="Sẵn sàng làm bài"><label className="preflight-check"><input type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} /> Tôi đã đọc hướng dẫn và hiểu quy định làm bài.</label><button className="button primary" disabled={!checked || busy} onClick={() => void start()}>{busy ? 'Đang xác nhận...' : 'Bắt đầu làm bài'}</button></Panel></> : <Panel title={studentState === 'RESULT_AVAILABLE' ? 'Đã có kết quả' : studentState === 'SUBMITTED' ? 'Đã nộp' : studentState === 'IN_PROGRESS' ? 'Đang làm bài' : studentState === 'SCHEDULED' ? 'Chưa mở' : studentState === 'NOT_ELIGIBLE' ? 'Không có quyền dự thi' : studentState === 'PAUSED' ? 'Tạm dừng cho vào thi' : 'Kỳ thi đã đóng'}><p>{studentState === 'RESULT_AVAILABLE' || studentState === 'SUBMITTED' ? `Bạn đã nộp bài${latestAttempt?.submittedAt ? ` lúc ${formatDate(latestAttempt.submittedAt)}` : ''}. ${studentState === 'SUBMITTED' ? 'Kết quả chưa được công bố.' : 'Kết quả đã được công bố theo quyền xem.'}` : studentState === 'CLOSED_UNTAKEN' ? 'Thời hạn bắt đầu đã qua; bạn chưa làm bài thi này.' : studentState === 'SCHEDULED' ? `Kỳ thi mở lúc ${formatDate(exam.opensAt)} · còn ${formatTime(Math.max(0, Math.ceil((opensAtMs - now) / 1000)))}. Trang sẽ tự cho phép bắt đầu khi đến giờ.` : studentState === 'NOT_ELIGIBLE' ? 'Bạn không nằm trong danh sách thí sinh đủ điều kiện.' : studentState === 'PAUSED' ? 'Kỳ thi đang tạm dừng cho vào thi. Hãy quay lại sau.' : 'Bạn có bài đang làm.'}</p>{((activeAttempt || latestAttempt) || canStartNext) && <div className="form-actions student-preflight-actions">{(activeAttempt || latestAttempt) && <button className="button primary" onClick={() => { if (!activeAttempt?.onOtherDevice && studentState === 'IN_PROGRESS' && exam.requireFullscreen && exam.proctoringLevel !== 'OFF') void requestExamFullscreen(); navigate(`/student/attempts/${(activeAttempt ?? latestAttempt)!.id}`); }}>{activeAttempt?.onOtherDevice ? 'Xem thông tin thiết bị' : studentState === 'RESULT_AVAILABLE' ? 'Xem kết quả' : studentState === 'IN_PROGRESS' ? 'Tiếp tục làm bài' : 'Xem bài làm'}</button>}{canStartNext && <button className="button secondary" disabled={busy} onClick={() => void start()}>{busy ? 'Đang bắt đầu...' : 'Bắt đầu lượt tiếp theo'}</button>}</div>}</Panel>}
     <button className="button secondary" onClick={() => navigate('/student/exams')}>Về danh sách</button>
   </div>;
 }

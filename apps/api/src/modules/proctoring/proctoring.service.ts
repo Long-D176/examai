@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { AuthUser } from '../../shared/auth.types';
 import { AttemptsService } from '../attempts/attempts.service';
+import { assertAttemptTab } from '../attempts/attempt-device';
 import { AttemptSignals } from './attempt-signals';
 import { LEAVE_TYPES, signal } from './catalog';
 import type { HeartbeatDto, ProctorEventDto, ProctoringPolicyDto, ReviewDto } from './dto';
@@ -13,7 +14,7 @@ import { nextUpdatedAt } from '../../shared/edit-version';
 import { examChanged } from '../exams/exams.service';
 
 const EVENT_METADATA_MAX_BYTES = 2048;
-/** Heartbeat mới hơn khoảng này nghĩa là tab/thiết bị đó vẫn đang mở. */
+/** Khoảng còn hiển thị online trong báo cáo giám sát. */
 const LIVE_MS = 30_000;
 const GAP_MS = 60_000;
 const CLOCK_SKEW_MS = 120_000;
@@ -31,26 +32,28 @@ export class ProctoringService {
       const attempt = await tx.attempt.findFirst({ where: { id, studentId }, select: { examId: true } });
       if (!attempt) throw new NotFoundException('Không tìm thấy bài làm');
       await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtext(${attempt.examId}))`;
+      await tx.$queryRaw`SELECT "id" FROM "Attempt" WHERE "id" = ${id}::uuid FOR UPDATE`;
       return run(tx);
     });
   }
   async ingest(attemptId: string, studentId: string, events: ProctorEventDto[], meta: RequestMeta) {
+    await this.attempts.checkDevice(attemptId, studentId, meta, 'write');
     return this.withExamLock(attemptId, studentId, tx => this.ingestLocked(tx, attemptId, studentId, events, meta));
   }
   async heartbeat(attemptId: string, studentId: string, dto: HeartbeatDto, meta: RequestMeta) {
+    await this.attempts.checkDevice(attemptId, studentId, meta, 'write');
     return this.withExamLock(attemptId, studentId, tx => this.heartbeatLocked(tx, attemptId, studentId, dto, meta));
   }
   private async ingestLocked(tx: Prisma.TransactionClient, attemptId: string, studentId: string, events: ProctorEventDto[], meta: RequestMeta) {
     const attempt = await tx.attempt.findFirst({ where: { id: attemptId, studentId }, include: { exam: { select: { frozenAt: true, proctoringLevel: true, maxTabSwitches: true, autoSubmitOnLimit: true } } } });
     // Cùng mã với các endpoint bài làm khác: không cho biết bài làm của người khác có tồn tại hay không.
     if (!attempt) throw new NotFoundException('Không tìm thấy bài làm');
+    if (meta.deviceHash !== undefined && attempt.status === 'IN_PROGRESS') assertAttemptTab(attempt.clientInstanceId, meta.tabId);
     for (const event of events) if (event.metadata && Buffer.byteLength(JSON.stringify(event.metadata)) > EVENT_METADATA_MAX_BYTES) throw new BadRequestException(`metadata tối đa ${EVENT_METADATA_MAX_BYTES} byte`);
     // Bài đã nộp hoặc kỳ thi tắt giám sát: nhận nhưng bỏ qua để client không thử gửi lại mãi.
     if (isFrozen(attempt.exam) || attempt.status !== 'IN_PROGRESS' || attempt.exam.proctoringLevel === 'OFF') return { accepted: 0, ignored: events.length, leave_count: attempt.leaveCount, max_tab_switches: attempt.exam.maxTabSwitches, auto_submitted: false };
     const now = new Date();
     const result = await (async () => {
-      // Khóa theo bài làm (không đụng khóa dòng Attempt mà lưu đáp án dùng) để đếm và ghi không bị vượt giới hạn khi gửi đồng thời.
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`events:${attemptId}`}))`;
       const existing = new Set((await tx.proctoringEvent.findMany({ where: { attemptId, clientEventId: { in: events.map((e) => e.clientEventId) } }, select: { clientEventId: true } })).map((e) => e.clientEventId));
       const unique = events.filter((event, index) => !existing.has(event.clientEventId) && events.findIndex((other) => other.clientEventId === event.clientEventId) === index);
       if (!unique.length) return { accepted: 0, leaves: 0 };
@@ -74,7 +77,6 @@ export class ProctoringService {
       if (max !== null && leaveCount > max) {
         await this.signals.record(tx, attemptId, 'LEAVE_LIMIT_EXCEEDED', 'leave-limit', meta, { leaveCount, max });
         if (attempt.exam.autoSubmitOnLimit) {
-          await tx.$queryRaw`SELECT "id" FROM "Attempt" WHERE "id" = ${attemptId}::uuid FOR UPDATE`;
           const current = await tx.attempt.findUniqueOrThrow({ where: { id: attemptId } });
           const submitted = current.status === 'IN_PROGRESS' ? await this.attempts.finalizeLocked(tx, current, 'AUTO_SUBMITTED', now) : current;
           autoSubmitted = submitted.status === 'AUTO_SUBMITTED';
@@ -86,32 +88,19 @@ export class ProctoringService {
   }
 
   private async heartbeatLocked(tx: Prisma.TransactionClient, attemptId: string, studentId: string, dto: HeartbeatDto, meta: RequestMeta) {
-    const attempt = await tx.attempt.findFirst({ where: { id: attemptId, studentId }, include: { exam: { select: { frozenAt: true, singleDevice: true, proctoringLevel: true, allowedCidrs: true, maxTabSwitches: true } } } });
+    const attempt = await tx.attempt.findFirst({ where: { id: attemptId, studentId }, include: { exam: { select: { frozenAt: true, proctoringLevel: true, allowedCidrs: true, maxTabSwitches: true } } } });
     if (!attempt) throw new NotFoundException('Không tìm thấy bài làm');
-    if (isFrozen(attempt.exam)) return { status: attempt.status, frozen: true, frozen_at: attempt.exam.frozenAt, superseded: false, leave_count: attempt.leaveCount, server_time: new Date().toISOString() };
-    if (attempt.status !== 'IN_PROGRESS') return { status: attempt.status, superseded: false, leave_count: attempt.leaveCount, server_time: new Date().toISOString() };
     const now = new Date();
-    const superseded = await (async () => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`events:${attemptId}`}))`;
-      const current = await tx.attempt.findUniqueOrThrow({ where: { id: attemptId }, select: { clientInstanceId: true, lastHeartbeatAt: true } });
-      const owner = current.clientInstanceId;
-      const ownerLive = Boolean(current.lastHeartbeatAt && now.getTime() - current.lastHeartbeatAt.getTime() < LIVE_MS);
-      const tracking = attempt.exam.proctoringLevel !== 'OFF';
-      if (owner && owner !== dto.clientInstanceId) {
-        if (tracking) {
-          if (ownerLive) await this.signals.record(tx, attemptId, 'CONCURRENT_CLIENT', `concurrent:${dto.clientInstanceId}`, meta, { previous: owner, current: dto.clientInstanceId });
-          else if (dto.claim) await this.signals.record(tx, attemptId, 'RESUMED_SESSION', `resume:${dto.clientInstanceId}`, meta, { previous: owner });
-        }
-        // Tab mới mở (claim) giành quyền; tab cũ còn gửi heartbeat thì bị khóa nếu kỳ thi chỉ cho một thiết bị.
-        if (!dto.claim) return attempt.exam.singleDevice;
-      }
-      if (tracking && owner === dto.clientInstanceId && current.lastHeartbeatAt && now.getTime() - current.lastHeartbeatAt.getTime() > GAP_MS)
-        await this.signals.record(tx, attemptId, 'HEARTBEAT_GAP', `gap:${current.lastHeartbeatAt.getTime()}`, meta, { gapMs: now.getTime() - current.lastHeartbeatAt.getTime() });
-      await tx.attempt.update({ where: { id: attemptId }, data: { clientInstanceId: dto.clientInstanceId, lastHeartbeatAt: now } });
-      return false;
-    })();
-    await this.signals.compareSession(tx, attemptId, meta);
-    return { status: attempt.status, frozen: false, frozen_at: null, superseded, leave_count: attempt.leaveCount, max_tab_switches: attempt.exam.maxTabSwitches, server_time: now.toISOString() };
+    const frozen = isFrozen(attempt.exam);
+    const superseded = attempt.status === 'IN_PROGRESS' && !!attempt.clientInstanceId && attempt.clientInstanceId !== dto.clientInstanceId;
+    if (attempt.status === 'IN_PROGRESS' && !frozen && !superseded) {
+      const last = attempt.lastHeartbeatAt;
+      if (attempt.exam.proctoringLevel !== 'OFF' && last && now.getTime() - last.getTime() > GAP_MS)
+        await this.signals.record(tx, attemptId, 'HEARTBEAT_GAP', `gap:${last.getTime()}`, meta, { gapMs: now.getTime() - last.getTime() });
+      await tx.attempt.update({ where: { id: attemptId }, data: { lastHeartbeatAt: now } });
+      await this.signals.compareSession(tx, attemptId, meta);
+    }
+    return { status: attempt.status, frozen, frozen_at: attempt.exam.frozenAt, superseded, leave_count: attempt.leaveCount, max_tab_switches: attempt.exam.maxTabSwitches, server_time: now.toISOString() };
   }
 
   // ---------- Giảng viên / Admin ----------
@@ -126,7 +115,7 @@ export class ProctoringService {
     return {
       level: exam.proctoringLevel, requireFullscreen: exam.requireFullscreen, blockCopyPaste: exam.blockCopyPaste, maxTabSwitches: exam.maxTabSwitches,
       autoSubmitOnLimit: exam.autoSubmitOnLimit, awayThresholdSec: exam.awayThresholdSec, idleThresholdSec: exam.idleThresholdSec, idleNudge: exam.idleNudge,
-      singleDevice: exam.singleDevice, allowedCidrs: exam.allowedCidrs, editable: exam.status !== 'CLOSED', updatedAt: exam.updatedAt,
+      singleDevice: true, allowedCidrs: exam.allowedCidrs, editable: exam.status !== 'CLOSED', updatedAt: exam.updatedAt,
     };
   }
 
@@ -147,7 +136,7 @@ export class ProctoringService {
       proctoringLevel: dto.level, requireFullscreen: dto.requireFullscreen, blockCopyPaste: dto.blockCopyPaste,
       maxTabSwitches: dto.maxTabSwitches === undefined ? undefined : dto.maxTabSwitches === 0 ? null : dto.maxTabSwitches,
       autoSubmitOnLimit: dto.autoSubmitOnLimit, awayThresholdSec: dto.awayThresholdSec, idleThresholdSec: dto.idleThresholdSec,
-      idleNudge: dto.idleNudge, singleDevice: dto.singleDevice, allowedCidrs,
+      idleNudge: dto.idleNudge, allowedCidrs,
     };
     const updated = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;

@@ -1,6 +1,6 @@
 import { BlockList, isIP } from 'node:net';
 
-export type RequestMeta = { ip: string | null; userAgent: string | null };
+export type RequestMeta = { ip: string | null; userAgent: string | null; deviceHash?: string | null; tabId?: string };
 
 type MetaRequest = { ip?: string; headers?: Record<string, string | string[] | undefined> };
 

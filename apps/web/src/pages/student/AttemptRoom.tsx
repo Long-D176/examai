@@ -9,7 +9,13 @@ import { formatDate, formatScore, formatTime, formatDuration } from '../../forma
 import type { Attempt, AttemptResult, ErrorProp } from '../../types';
 import { useLatest } from '../../hooks';
 import { Modal, Notice, PageLoading } from '../../ui';
-import { useProctor } from './useProctor';
+import { instanceId, useProctor } from './useProctor';
+
+type DeviceDetails = { started_at?: string; device_family?: string };
+const DEVICE_NAMES: Record<string, string> = {
+  edge: 'Edge', opera: 'Opera', firefox: 'Firefox', chrome: 'Chrome', safari: 'Safari',
+  windows: 'Windows', android: 'Android', ios: 'iOS', mac: 'macOS', linux: 'Linux',
+};
 
 export function AttemptRoom({ setError }: ErrorProp) {
   const { attemptId = '' } = useParams();
@@ -21,16 +27,24 @@ export function AttemptRoom({ setError }: ErrorProp) {
   const stateRequest = useRef(false);
   const [current, setCurrent] = useState(0);
   const [loadError, setLoadError] = useState('');
+  const [client] = useState(instanceId);
+  const [blockedDevice, setBlockedDevice] = useState<DeviceDetails | null>(null);
+  const [superseded, setSuperseded] = useState(false);
+  const blockedRef = useRef(false);
   const [resultError, setResultError] = useState('');
   const [reviewFilter, setReviewFilter] = useState<'all' | 'correct' | 'incorrect' | 'blank'>('all');
   const [savedAt, setSavedAt] = useState('');
   const [receipt, setReceipt] = useState<{ status: string; submitted_at?: string } | null>(null);
-  const queueRef = useRef(new Map<string, { option: string | null; flagged: boolean; ackOption: string | null; ackFlagged: boolean; revision: number; pending?: Promise<void>; error?: string; retries?: number }>());
+  const queueRef = useRef(new Map<string, { option: string | null; flagged: boolean; ackOption: string | null; ackFlagged: boolean; revision: number; pending?: Promise<void>; error?: string; retries?: number; conflicts?: number; sent?: { revision: number; option: string | null; flagged: boolean } }>());
   const retryTimers = useRef(new Set<number>());
   const attemptRef = useRef<Attempt | null>(null);
   const frozenRef = useRef(false);
   const clockRef = useRef<{ server: number; monotonic: number; deadline: number } | null>(null);
   const [, setQueueVersion] = useState(0);
+  // Đang tải đáp án mới nhất từ máy chủ thì chưa gửi gì thêm; `remoteChanges` đếm số lần màn hình bị đổi theo máy chủ.
+  const syncRef = useRef<Promise<void> | null>(null);
+  const remoteChanges = useRef(0);
+  const [remoteChanged, setRemoteChanged] = useState<number[]>([]);
   const [seconds, setSeconds] = useState(0);
   const [confirm, setConfirm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -46,7 +60,7 @@ export function AttemptRoom({ setError }: ErrorProp) {
   const activeQuestion = attempt?.questions[current];
   function flushQuestionTime() {
     const tracker = timingRef.current;
-    if (attemptRef.current?.frozen || !tracker) return Promise.resolve();
+    if (blockedRef.current || attemptRef.current?.frozen || !tracker) return Promise.resolve();
     const elapsedSeconds = Math.floor((performance.now() - tracker.startedAt) / 1000);
     const delta = Math.min(60, elapsedSeconds - tracker.reportedSeconds);
     if (delta < 1) return tracker.pending;
@@ -54,12 +68,13 @@ export function AttemptRoom({ setError }: ErrorProp) {
       .then(() =>
         api(`/attempts/${tracker.attemptId}/questions/${tracker.questionId}/time`, {
           method: 'POST',
+          headers: { 'x-exam-client': client },
           keepalive: true,
           body: JSON.stringify({ seconds: delta }),
         }),
       )
       .then(() => { tracker.reportedSeconds += delta; })
-      .catch(error => { handleFrozenError(error); });
+      .catch(error => { if (!handleAccessError(error)) handleFrozenError(error); });
     return tracker.pending;
   }
   function syncClock(d: Pick<Attempt, 'server_time' | 'deadline_at' | 'frozen' | 'frozen_at'>) {
@@ -73,8 +88,10 @@ export function AttemptRoom({ setError }: ErrorProp) {
   useEffect(() => {
     let cancelled = false;
     frozenRef.current = false; setAttempt(null); attemptRef.current = null; queueRef.current.clear(); setCurrent(0);
+    syncRef.current = null; setRemoteChanged([]);
+    blockedRef.current = false; setBlockedDevice(null); setSuperseded(false);
     setLoadError(''); setResult(null); setReceipt(null); setResultError('');
-    api<Attempt>(`/attempts/${attemptId}`)
+    api<Attempt>(`/attempts/${attemptId}`, { headers: { 'x-exam-client': client } })
       .then((d) => {
         if (cancelled) return;
         if (!Array.isArray(d.questions) || !d.questions.length || d.questions.some((q) => !q.attempt_question_id || !Array.isArray(q.options))) throw new Error('Dữ liệu câu hỏi không hợp lệ. Hãy tải lại bài thi.');
@@ -85,16 +102,17 @@ export function AttemptRoom({ setError }: ErrorProp) {
         if (d.status !== 'IN_PROGRESS')
           void loadResult(attemptId);
       })
-      .catch((e) => { if (!cancelled) setLoadError(e.message); });
+      .catch((e) => { if (!cancelled && !handleAccessError(e)) setLoadError(e.message); });
     const timers = retryTimers.current; // cùng một Set suốt vòng đời trang
     return () => { cancelled = true; frozenRef.current = true; for (const timer of timers) window.clearTimeout(timer); timers.clear(); };
-  }, [attemptId]);
+  }, [attemptId, client]);
   // Đồng hồ và các vòng ghi chỉ khởi động lại khi trạng thái bài làm/câu đang xem đổi; hàm gọi bên trong luôn là bản mới nhất.
   const attemptStatus = attempt?.status;
   const trackedAttemptId = attempt?.attempt_id;
   const trackedQuestionId = activeQuestion?.attempt_question_id;
   const pumpRef = useLatest(pump);
   const reconcileRef = useLatest(reconcile);
+  const syncAnswersRef = useLatest(syncAnswers);
   useEffect(() => {
     if (attemptStatus !== 'IN_PROGRESS') return;
     const timer = window.setInterval(() => void reconcileRef.current(), 5000);
@@ -110,14 +128,19 @@ export function AttemptRoom({ setError }: ErrorProp) {
       setSeconds(remaining);
       if (!remaining) { frozenRef.current = true; void reconcileRef.current(); }
     };
-    const resync = () => { if (document.visibilityState === 'visible' && navigator.onLine) { void reconcileRef.current(); for (const [id, item] of queueRef.current) if (item.error && !revisionConflict(item.error)) { item.error = undefined; item.retries = 0; pumpRef.current(id); } } };
+    const resync = () => {
+      if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+      void reconcileRef.current();
+      if ([...queueRef.current.values()].some((item) => revisionConflict(item.error))) { void syncAnswersRef.current(); return; }
+      for (const [id, item] of queueRef.current) if (item.error) { item.error = undefined; item.retries = 0; pumpRef.current(id); }
+    };
     const timer = window.setInterval(tick, 1000);
     window.addEventListener('focus', resync); window.addEventListener('online', resync);
     document.addEventListener('visibilitychange', resync);
     return () => { window.clearInterval(timer); window.removeEventListener('focus', resync); window.removeEventListener('online', resync); document.removeEventListener('visibilitychange', resync); };
-  }, [attemptStatus, pumpRef, reconcileRef]);
+  }, [attemptStatus, pumpRef, reconcileRef, syncAnswersRef]);
   useEffect(() => {
-    if (serverFrozen || !trackedAttemptId || attemptStatus !== 'IN_PROGRESS' || !trackedQuestionId) return;
+    if (serverFrozen || superseded || blockedDevice || !trackedAttemptId || attemptStatus !== 'IN_PROGRESS' || !trackedQuestionId) return;
     const tracker = {
       attemptId: trackedAttemptId,
       questionId: trackedQuestionId,
@@ -134,10 +157,10 @@ export function AttemptRoom({ setError }: ErrorProp) {
       if (!submittingRef.current && attemptRef.current?.status === 'IN_PROGRESS') void flushLatest.current();
       if (timingRef.current === tracker) timingRef.current = null;
     };
-  }, [trackedAttemptId, attemptStatus, trackedQuestionId, flushQuestionTimeRef, serverFrozen]);
+  }, [trackedAttemptId, attemptStatus, trackedQuestionId, flushQuestionTimeRef, serverFrozen, superseded, blockedDevice]);
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
-      if (attempt?.status === 'IN_PROGRESS') {
+      if (attempt?.status === 'IN_PROGRESS' && !blockedRef.current) {
         e.preventDefault();
         e.returnValue = '';
       }
@@ -154,32 +177,44 @@ export function AttemptRoom({ setError }: ErrorProp) {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- so theo nội dung, không theo tham chiếu object
   const policy = useMemo(() => attempt?.proctoring, [policyKey]);
   const proctorQuestion = useMemo(() => (activeQuestion ? { id: activeQuestion.attempt_question_id, words: activeQuestion.content.trim().split(/\s+/).length } : undefined), [activeQuestion]);
-  const proctor = useProctor({ attemptId: attempt?.attempt_id, policy, active: attemptStatus === 'IN_PROGRESS' && !serverFrozen, question: proctorQuestion, modalOpen: confirm, onEnded: () => void reconcileRef.current() });
+  const proctor = useProctor({ attemptId: attempt?.attempt_id, client, policy, active: attemptStatus === 'IN_PROGRESS' && !serverFrozen && !superseded && !blockedDevice, question: proctorQuestion, modalOpen: confirm, onEnded: () => void reconcileRef.current() });
   function dirty() {
     return [...queueRef.current.values()].some((q) => q.option !== q.ackOption || q.flagged !== q.ackFlagged || q.pending || q.error);
   }
   function revisionConflict(message?: string) { return /revision|dữ liệu đã thay đổi/i.test(message ?? ''); }
+  function saveProblem() {
+    const errors = [...queueRef.current.values()].flatMap((item) => item.error ? [item.error] : []);
+    if (errors.some(revisionConflict)) return 'Đáp án trên máy chủ đã thay đổi. Bấm "Lưu lại" để tải bản mới nhất.';
+    return 'Kiểm tra kết nối rồi thử lại.';
+  }
   function pump(id: string) {
     const q = queueRef.current.get(id);
     const identity = attemptRef.current?.attempt_id;
-    if (!q || !identity || q.pending || q.error || frozenRef.current) return;
+    if (!q || !identity || q.pending || q.error || frozenRef.current || blockedRef.current || syncRef.current) return;
     if (q.option === q.ackOption && q.flagged === q.ackFlagged) return;
     const option = q.option; const flagged = q.flagged;
+    q.sent = { revision: q.revision + 1, option, flagged };
     q.pending = api<{ revision: number; saved_at?: string }>(`/attempts/${identity}/answers/${id}`, {
       method: 'PUT', headers: { 'x-exam-client': proctor.clientInstanceId }, body: JSON.stringify({ selected_option_id: option, flagged, revision: q.revision + 1 }),
     }).then((ack) => {
       if (attemptRef.current?.attempt_id !== identity) return;
-      q.revision = ack.revision; q.ackOption = option; q.ackFlagged = flagged; q.retries = 0;
+      q.revision = ack.revision; q.ackOption = option; q.ackFlagged = flagged; q.retries = 0; q.conflicts = 0;
       if (ack.saved_at) setSavedAt(ack.saved_at);
       setAttempt((previous) => previous?.attempt_id === identity ? { ...previous, questions: previous.questions.map((item) => item.attempt_question_id === id ? { ...item, revision: ack.revision } : item) } : previous);
     }).catch((error) => {
-      if (handleFrozenError(error)) return;
+      if (handleAccessError(error) || handleFrozenError(error)) return;
       if (attemptRef.current?.attempt_id === identity) q.error = (error as Error).message;
     }).finally(() => {
       q.pending = undefined;
       if (attemptRef.current?.attempt_id !== identity) return;
       setQueueVersion((value) => value + 1);
-      if (q.error && !revisionConflict(q.error) && (q.retries ?? 0) < 3 && navigator.onLine) {
+      // Tự tải bản lưu mới nhất khi revision lệch. Giới hạn số lần thử để tránh lặp vô hạn.
+      if (revisionConflict(q.error)) {
+        q.conflicts = (q.conflicts ?? 0) + 1;
+        if (q.conflicts <= 3) void syncAnswers();
+        return;
+      }
+      if (q.error && (q.retries ?? 0) < 3 && navigator.onLine) {
         q.retries = (q.retries ?? 0) + 1;
         const timer = window.setTimeout(() => { retryTimers.current.delete(timer); q.error = undefined; pump(id); }, 500 * 2 ** q.retries);
         retryTimers.current.add(timer);
@@ -189,7 +224,7 @@ export function AttemptRoom({ setError }: ErrorProp) {
     setQueueVersion((value) => value + 1);
   }
   function save(id: string, option: string | null, flagged?: boolean) {
-    if (frozenRef.current || attemptRef.current?.status !== 'IN_PROGRESS' || seconds <= 0) return;
+    if (frozenRef.current || blockedRef.current || attemptRef.current?.status !== 'IN_PROGRESS' || seconds <= 0) return;
     const q = queueRef.current.get(id);
     if (!q) return;
     q.option = option; q.flagged = flagged ?? q.flagged;
@@ -203,11 +238,67 @@ export function AttemptRoom({ setError }: ErrorProp) {
     const item = queueRef.current.get(id);
     if (item) save(id, item.option, !item.flagged);
   }
+  /** Đồng bộ đáp án có revision mới trên máy chủ và giữ lựa chọn đang chờ lưu ở các câu còn lại. */
+  function syncAnswers(): Promise<void> {
+    const identity = attemptRef.current?.attempt_id;
+    if (!identity || blockedRef.current) return Promise.resolve();
+    if (syncRef.current) return syncRef.current;
+    const run: Promise<void> = (async () => {
+      await Promise.all([...queueRef.current.values()].flatMap((item) => item.pending ? [item.pending] : []));
+      const fresh = await api<Attempt>(`/attempts/${identity}`);
+      if (attemptRef.current?.attempt_id !== identity) return;
+      if (fresh.status !== 'IN_PROGRESS') { void reconcile(); return; }
+      const changed: number[] = [];
+      fresh.questions.forEach((server, index) => {
+        const item = queueRef.current.get(server.attempt_question_id);
+        if (!item) return;
+        item.error = undefined; item.retries = 0;
+        if (server.revision === item.revision) return;
+        const option = server.selected_option_id; const flagged = server.flagged;
+        // Bản trên máy chủ do chính tab này gửi (mất phản hồi) thì giữ thay đổi mới hơn ở đây.
+        const own = item.sent?.revision === server.revision && item.sent.option === option && item.sent.flagged === flagged;
+        if (!own) {
+          if (item.option !== option || item.flagged !== flagged) changed.push(index + 1);
+          item.option = option; item.flagged = flagged;
+        }
+        item.revision = server.revision; item.ackOption = option; item.ackFlagged = flagged;
+      });
+      setAttempt((previous) => previous?.attempt_id === identity ? { ...previous, questions: previous.questions.map((question) => {
+        const item = queueRef.current.get(question.attempt_question_id);
+        return item ? { ...question, selected_option_id: item.option, flagged: item.flagged, revision: item.revision } : question;
+      }) } : previous);
+      if (changed.length) {
+        remoteChanges.current++;
+        setRemoteChanged((previous) => [...new Set([...previous, ...changed])].sort((a, b) => a - b));
+      }
+    })().catch((error) => { if (attemptRef.current?.attempt_id === identity && !handleAccessError(error)) setError((error as Error).message); })
+      .finally(() => {
+        if (syncRef.current !== run) return;
+        syncRef.current = null;
+        for (const id of queueRef.current.keys()) pump(id);
+        setQueueVersion((value) => value + 1);
+      });
+    syncRef.current = run;
+    return run;
+  }
+  function retrySave() {
+    if ([...queueRef.current.values()].some((item) => revisionConflict(item.error))) {
+      for (const item of queueRef.current.values()) item.conflicts = 0;
+      void syncAnswers();
+      return;
+    }
+    for (const [id, item] of queueRef.current) if (item.error) { item.error = undefined; pump(id); }
+    setQueueVersion((value) => value + 1);
+  }
   async function flushAnswers() {
+    const seen = remoteChanges.current;
     for (let round = 0; round < 20; round++) {
+      if (syncRef.current) await syncRef.current;
+      if (remoteChanges.current !== seen) return false;
       for (const id of queueRef.current.keys()) pump(id);
       const pending = [...queueRef.current.values()].flatMap((item) => item.pending ? [item.pending] : []);
       if (pending.length) await Promise.all(pending);
+      if (syncRef.current) continue;
       if ([...queueRef.current.values()].some((item) => item.error)) return false;
       if (!dirty()) return true;
     }
@@ -224,13 +315,23 @@ export function AttemptRoom({ setError }: ErrorProp) {
     void reconcileRef.current();
     return true;
   }
+  function handleAccessError(error: unknown) {
+    if (!(error instanceof ApiRequestError)) return false;
+    if (error.code === 'ATTEMPT_ON_OTHER_DEVICE') setBlockedDevice((error.details as DeviceDetails | undefined) ?? {});
+    else if (error.code === 'ATTEMPT_ON_OTHER_TAB') setSuperseded(true);
+    else return false;
+    blockedRef.current = true;
+    setConfirm(false);
+    return true;
+  }
   async function reconcile() {
     const identity = attemptRef.current?.attempt_id;
     if (!identity || stateRequest.current) return;
     stateRequest.current = true;
     try {
-      const fresh = await api<Pick<Attempt, 'status' | 'frozen' | 'frozen_at' | 'frozen_seconds_total' | 'deadline_at' | 'server_time'>>(`/attempts/${identity}/state`);
+      const fresh = await api<Pick<Attempt, 'status' | 'frozen' | 'frozen_at' | 'frozen_seconds_total' | 'deadline_at' | 'server_time'> & { superseded?: boolean }>(`/attempts/${identity}/state`, { headers: { 'x-exam-client': client } });
       if (attemptRef.current?.attempt_id !== identity) return;
+      if (fresh.superseded) { blockedRef.current = true; setSuperseded(true); setConfirm(false); }
       const previous = attemptRef.current;
       const resumed = previous.frozen && !fresh.frozen && fresh.status === 'IN_PROGRESS';
       syncClock(fresh);
@@ -242,24 +343,32 @@ export function AttemptRoom({ setError }: ErrorProp) {
         const added = (fresh.frozen_seconds_total ?? 0) - (previous.frozen_seconds_total ?? 0);
         setFreezeToast((previous) => ({ id: (previous?.id ?? 0) + 1, text: `Kỳ thi đã tiếp tục · được cộng thêm ${formatDuration(Math.max(0, added))}` }));
         for (const [id, item] of queueRef.current) { if (!revisionConflict(item.error)) item.error = undefined; pumpRef.current(id); }
+        if ([...queueRef.current.values()].some((item) => item.error)) void syncAnswersRef.current();
       }
       if (fresh.status !== 'IN_PROGRESS') { setReceipt({ status: fresh.status }); void loadResult(identity); }
-    } catch (error) { setError((error as Error).message); }
+    } catch (error) { if (!handleAccessError(error)) setError((error as Error).message); }
     finally { stateRequest.current = false; }
   }
   async function submit() {
-    if (!attempt || submittingRef.current || frozenRef.current) return;
+    if (!attempt || submittingRef.current || frozenRef.current || blockedRef.current) return;
     submittingRef.current = true;
     setSubmitting(true);
     try {
-      if (!(await flushAnswers())) { setError('Còn thay đổi chưa được máy chủ xác nhận. Hãy kiểm tra kết nối và thử lưu lại.'); return; }
+      const seen = remoteChanges.current;
+      if (!(await flushAnswers())) {
+        setConfirm(false);
+        // Đáp án vừa đổi theo máy chủ thì đã có thông báo riêng; thí sinh xem lại rồi nộp.
+        if (remoteChanges.current === seen) setError('Còn đáp án chưa lưu được nên chưa nộp bài. Xem thông báo trên bài thi và thử lưu lại.');
+        return;
+      }
       frozenRef.current = true;
       // Chờ lần ghi thời gian cuối xong trước khi nộp: hai giao dịch Serializable cùng khóa bài làm,
       // chạy song song thì /submit có thể bị hủy vì xung đột (409). Giới hạn 3 giây để mạng chậm không chặn nộp bài.
       await Promise.race([flushQuestionTime(), new Promise((resolve) => window.setTimeout(resolve, 3_000))]);
       let submitted: { status: string; submitted_at?: string };
-      try { submitted = await api(`/attempts/${attempt.attempt_id}/submit`, { method: 'POST' }); }
+      try { submitted = await api(`/attempts/${attempt.attempt_id}/submit`, { method: 'POST', headers: { 'x-exam-client': client } }); }
       catch (error) {
+        if (handleAccessError(error)) return;
         const fresh = await api<Attempt>(`/attempts/${attempt.attempt_id}`);
         if (fresh.status === 'IN_PROGRESS') throw error;
         submitted = { status: fresh.status };
@@ -270,7 +379,7 @@ export function AttemptRoom({ setError }: ErrorProp) {
       setConfirm(false);
       void loadResult(attempt.attempt_id);
     } catch (e) {
-      if (handleFrozenError(e)) return;
+      if (handleAccessError(e) || handleFrozenError(e)) return;
       setError((e as Error).message);
       frozenRef.current = false;
     } finally {
@@ -278,6 +387,21 @@ export function AttemptRoom({ setError }: ErrorProp) {
       setSubmitting(false);
     }
   }
+  if (blockedDevice) {
+    const [browser, os] = blockedDevice.device_family?.split('/') ?? [];
+    return <div className="student-preflight">
+      <Notice tone="error"><h2>Bài thi đang được làm trên thiết bị khác</h2>
+        <p>Thiết bị bắt đầu: {DEVICE_NAMES[browser] ?? 'Trình duyệt không xác định'} · {DEVICE_NAMES[os] ?? 'Hệ điều hành không xác định'}.</p>
+        {blockedDevice.started_at && <p>Giờ bắt đầu: {formatDate(blockedDevice.started_at)} (GMT+7).</p>}
+        <p>Hãy quay lại trình duyệt đã bắt đầu bài thi. Thời gian làm bài vẫn chạy, trừ khi kỳ thi được tạm dừng.</p>
+      </Notice>
+      <button type="button" className="button secondary" onClick={() => navigate('/student/exams')}>Về danh sách kỳ thi</button>
+    </div>;
+  }
+  if ((superseded || proctor.state.superseded) && attemptStatus === 'IN_PROGRESS') return <div className="student-preflight">
+    <Notice tone="info"><h2>Bài thi đang mở ở tab khác</h2><p>Hãy tiếp tục làm bài ở tab đang hoạt động.</p></Notice>
+    <button type="button" className="button secondary" onClick={() => navigate('/student/exams')}>Về danh sách kỳ thi</button>
+  </div>;
   if (!attempt) return loadError ? <Notice tone="error">Không tải được bài thi: {loadError} <button className="button secondary small" onClick={() => window.location.reload()}>Thử lại</button></Notice> : <PageLoading compact />;
   const q = attempt.questions[current];
   const answered = attempt.questions.filter((x) => x.selected_option_id).length;
@@ -337,7 +461,8 @@ export function AttemptRoom({ setError }: ErrorProp) {
       </header>
       {proctor.enabled && proctor.state.warning && <div className="proctor-warning" role="alert"><AlertTriangle size={19} /><span>{proctor.state.warning}{proctor.state.maxTabSwitches !== null && ` Đã rời bài ${proctor.state.leaveCount}/${proctor.state.maxTabSwitches} lần${policy?.auto_submit_on_limit ? '; vượt giới hạn bài sẽ bị thu tự động' : ''}.`}</span><button type="button" className="button secondary small" onClick={proctor.dismissWarning}>Đã hiểu</button></div>}
       {attempt.status === 'IN_PROGRESS' && seconds === 0 && <Notice tone="info">Đã hết giờ. Đang xác nhận trạng thái bài thi với máy chủ.</Notice>}
-      {errorCount > 0 && <Notice tone="error">Còn đáp án chưa lưu. {([...queueRef.current.values()].some((item) => revisionConflict(item.error))) ? 'Dữ liệu đã thay đổi ở phiên khác; hãy tải lại và đối chiếu trước khi tiếp tục.' : 'Kiểm tra kết nối rồi thử lại.'} <button className="button secondary small" onClick={() => { for (const [id, item] of queueRef.current) if (item.error && !revisionConflict(item.error)) { item.error = undefined; pump(id); } setQueueVersion((value) => value + 1); }}>Lưu lại</button></Notice>}
+      {errorCount > 0 && <Notice tone="error">Còn đáp án chưa lưu. {saveProblem()} <button className="button secondary small" onClick={retrySave}>Lưu lại</button></Notice>}
+      {remoteChanged.length > 0 && attempt.status === 'IN_PROGRESS' && <Notice tone="info">Câu {remoteChanged.join(', ')} đã được cập nhật theo bản lưu mới nhất trên máy chủ. Hãy xem lại trước khi nộp. <button className="button secondary small" onClick={() => setRemoteChanged([])}>Đã xem</button></Notice>}
       {attempt.status !== 'IN_PROGRESS' && (
         <Notice tone="success">
           <strong>{attempt.status === 'AUTO_SUBMITTED' ? 'Bài thi đã được tự động nộp.' : 'Bài làm đã được ghi nhận.'}</strong> Mã bài làm: {attempt.attempt_id}. {(receipt?.submitted_at || result?.submitted_at) && `Nộp lúc ${formatDate((receipt?.submitted_at || result?.submitted_at)!)}.`}
@@ -555,11 +680,6 @@ export function AttemptRoom({ setError }: ErrorProp) {
             </button>
           </div>
         </section>
-      )}
-      {proctor.enabled && attempt.status === 'IN_PROGRESS' && proctor.state.superseded && (
-        <div className="proctor-overlay" role="alertdialog" aria-labelledby="proctor-superseded-title">
-          <div><AlertTriangle size={30} /><h2 id="proctor-superseded-title">Bài thi đang mở ở tab hoặc thiết bị khác</h2><p>Kỳ thi chỉ cho phép làm trên một tab/thiết bị. Việc mở song song đã được ghi nhận.</p><button type="button" className="button primary" onClick={() => void proctor.claim()}>Tiếp tục làm ở đây</button></div>
-        </div>
       )}
       {proctor.enabled && attempt.status === 'IN_PROGRESS' && !proctor.state.superseded && proctor.state.fullscreenNeeded && (
         <div className="proctor-overlay opaque" role="alertdialog" aria-labelledby="proctor-fullscreen-title">

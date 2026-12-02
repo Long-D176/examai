@@ -1,6 +1,6 @@
 # ExamAI
 
-Hệ thống thi trắc nghiệm có giao diện tiếng Việt cho kỹ thuật viên, giảng viên và thí sinh, cùng site Admin riêng cho chủ hệ thống (đăng nhập có TOTP): ngân hàng câu hỏi có duyệt, kỳ thi có chống gian lận, chấm điểm, báo cáo, và AI sinh câu hỏi chờ duyệt. Gồm NestJS API, worker, hai React SPA (`apps/web` cho ứng dụng, `apps/owner` cho site Admin), PostgreSQL; chạy bằng Docker Compose.
+Hệ thống thi trắc nghiệm có giao diện tiếng Việt cho kỹ thuật viên, giảng viên và thí sinh, cùng site Admin riêng cho chủ hệ thống (đăng nhập có TOTP): ngân hàng câu hỏi có duyệt, kỳ thi có chống gian lận, chấm điểm, báo cáo, và AI sinh câu hỏi chờ duyệt. Kỹ thuật viên quản lý tài khoản theo vai trò: với giảng viên là môn phụ trách, lớp học phần và quyền duyệt câu hỏi; với sinh viên là mã SV và lớp; có lọc và thao tác hàng loạt (cấp/thu quyền duyệt, thêm môn, thêm vào lớp). Gồm NestJS API, worker, hai React SPA (`apps/web` cho ứng dụng, `apps/owner` cho site Admin), PostgreSQL; chạy bằng Docker Compose.
 
 Tài liệu chi tiết (sản phẩm, kiến trúc, cơ sở dữ liệu, API, vận hành, quyết định, hướng dẫn deploy) nằm trong `docs/`, chỉ giữ ở máy phát triển và không đưa lên GitHub. Trên repo có [hướng dẫn deploy](deploy/README.md) và API mô tả bằng Swagger tại `/api/docs` khi chạy.
 

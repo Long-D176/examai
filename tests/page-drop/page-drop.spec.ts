@@ -23,6 +23,8 @@ async function setup(page: Page, screen: Screen) {
     let body: unknown = { items: [], pagination: { page: 1, total: 0, pageCount: 1, totalPages: 1 }, summary: { total: 0, byStatus: {} }, unreadCount: 0 };
     if (url.pathname.endsWith('/auth/me')) body = { user: { id: 'test-user', email: 'test@example.test', displayName: 'Người kiểm thử', role: screen === 'owner' ? 'OWNER' : screen === 'accounts' ? 'TECHNICIAN' : 'LECTURER', mustChangePassword: false } };
     if (url.pathname.endsWith('/subjects')) body = { items: [subject] };
+    // Ngân hàng câu hỏi lấy danh sách môn trong phạm vi từ chính phản hồi /questions.
+    if (url.pathname.endsWith('/questions') && route.request().method() === 'GET') body = { ...(body as object), subjects: [subject] };
     if (url.pathname.endsWith('/lookups')) body = { subjects: [subject], courseSections: [] };
     if (url.pathname.endsWith('/ai/config')) body = { provider: 'mock', model: 'mock', requiresDocument: true };
     if (url.pathname.endsWith('/knowledge/documents') && route.request().method() === 'POST') {

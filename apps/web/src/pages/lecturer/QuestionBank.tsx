@@ -47,7 +47,7 @@ export function QuestionBank({ user, setError }: { user: User } & ErrorProp) {
         setPagination(q.pagination);
         setSummary(q.summary);
         setQualityCounts(q.qualityCounts ?? null);
-        setSubjects(q.subjects);
+        setSubjects(q.subjects ?? []);
       })
       .catch((e) => { if (sequence === requestSequence.current) setError(e.message); })
       .finally(() => { if (sequence === requestSequence.current) setLoading(false); });

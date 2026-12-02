@@ -37,7 +37,7 @@ test('lecturer drops a PDF onto the source document area', async ({ page, browse
 
   // Tệp không phải PDF: không tải lên, báo lỗi tiếng Việt.
   await zone.dispatchEvent('drop', { dataTransfer: await dataTransferWith(page, [text]) });
-  await expect(page.getByText('Chỉ hỗ trợ tài liệu PDF, Word (.docx), Excel (.xlsx), CSV, TXT hoặc Markdown.')).toBeVisible();
+  await expect(page.getByText('Định dạng không hỗ trợ, chỉ nhận PDF, Word (.docx), Excel (.xlsx), CSV, TXT hoặc Markdown.')).toBeVisible();
   await expect(zone).toContainText('Chọn tài liệu nguồn (bắt buộc)');
 
   // Hai tệp cùng lúc: từ chối.
@@ -47,7 +47,7 @@ test('lecturer drops a PDF onto the source document area', async ({ page, browse
   // Một PDF: tải lên và xử lý như khi bấm chọn tệp.
   await zone.dispatchEvent('drop', { dataTransfer: await dataTransferWith(page, [pdf]) });
   await expect(zone).toContainText('tai-lieu.pdf');
-  await expect(page.getByText(/Trạng thái tài liệu: READY/)).toBeVisible();
+  await expect(page.getByText(/Trạng thái tài liệu: Sẵn sàng/)).toBeVisible();
   await expect(page.getByRole('button', { name: /Tạo câu hỏi bằng AI/ })).toBeEnabled();
   await page.screenshot({ path: 'test-results/screenshots/ai-pdf-drop.png', fullPage: true });
 });

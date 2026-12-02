@@ -51,19 +51,19 @@ test('I01 tải PDF bằng chọn tệp và kéo thả, từ chối tệp không
   const input = page.locator('input[type="file"][accept=".pdf,.docx,.xlsx,.csv,.txt,.md"]');
   // Choose file.
   await input.setInputFiles(pdfPath);
-  await expect(page.getByText(/Trạng thái tài liệu: READY/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/Trạng thái tài liệu: Sẵn sàng/)).toBeVisible({ timeout: 30_000 });
   // Drag and drop: non-PDF, two files, then one PDF.
   const dragging = await dataTransfer(page, [pdf]);
   await zone.dispatchEvent('dragenter', { dataTransfer: dragging });
   await expect(zone).toHaveClass(/is-dragging/);
   await zone.dispatchEvent('dragleave', { dataTransfer: dragging });
   await zone.dispatchEvent('drop', { dataTransfer: await dataTransfer(page, [{ name: 'anh.png', type: 'image/png', base64: Buffer.from('không phải tài liệu').toString('base64') }]) });
-  await expect(page.getByText('Chỉ hỗ trợ tài liệu PDF, Word (.docx), Excel (.xlsx), CSV, TXT hoặc Markdown.')).toBeVisible();
+  await expect(page.getByText('Định dạng không hỗ trợ, chỉ nhận PDF, Word (.docx), Excel (.xlsx), CSV, TXT hoặc Markdown.')).toBeVisible();
   await zone.dispatchEvent('drop', { dataTransfer: await dataTransfer(page, [pdf, { ...pdf, name: 'khac.pdf' }]) });
   await expect(page.getByText('Vui lòng chỉ chọn một tệp tài liệu.')).toBeVisible();
   await zone.dispatchEvent('drop', { dataTransfer: await dataTransfer(page, [pdf]) });
   await expect(zone).toContainText('tai-lieu-i01.pdf');
-  await expect(page.getByText(/Trạng thái tài liệu: READY/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/Trạng thái tài liệu: Sẵn sàng/)).toBeVisible({ timeout: 30_000 });
   // A renamed text file is refused by the server's content sniffing.
   const lecturer = await authenticate(page.request, 'lecturer');
   const fake = await page.request.post(`${prefix}/knowledge/documents`, { headers: lecturer.headers, multipart: { file: { name: 'gia.pdf', mimeType: 'application/pdf', buffer: Buffer.from('đây không phải PDF') } } });
@@ -84,7 +84,7 @@ test('I02 job mock có trạng thái, ứng viên, cảnh báo gần trùng, nh�
   const run = async () => {
     await page.goto('/lecturer/ai-questions');
     await page.locator('input[type="file"][accept=".pdf,.docx,.xlsx,.csv,.txt,.md"]').setInputFiles(pdfPath);
-    await expect(page.getByText(/Trạng thái tài liệu: READY/)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/Trạng thái tài liệu: Sẵn sàng/)).toBeVisible({ timeout: 30_000 });
     await page.locator('input[name="count"]').fill('3');
     await page.getByRole('button', { name: /Tạo câu hỏi bằng AI/ }).click();
     await expect(page).toHaveURL(/job=/);

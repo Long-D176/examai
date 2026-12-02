@@ -111,7 +111,7 @@ for (const screen of ['questions', 'ai', 'accounts', 'owner'] as const) {
     await page.screenshot({ path: `test-results/page-drop/${screen}-selected-375.png` });
     const before = calls.length;
     await drag(page, ['sai.exe']);
-    await expect(page.getByText(screen === 'ai' ? 'Chỉ hỗ trợ tài liệu PDF, Word (.docx), Excel (.xlsx), CSV, TXT hoặc Markdown.' : /Định dạng chưa được hỗ trợ/)).toBeVisible();
+    await expect(page.getByText(screen === 'ai' ? 'Định dạng không hỗ trợ, chỉ nhận PDF, Word (.docx), Excel (.xlsx), CSV, TXT hoặc Markdown.' : /Định dạng (chưa được|không) hỗ trợ/)).toBeVisible();
     await expect(zone).toContainText('ban-dau.CSV');
     await drag(page, ['a.csv', 'b.csv']);
     await expect(page.getByText(screen === 'ai' ? 'Vui lòng chỉ chọn một tệp tài liệu.' : 'Vui lòng chỉ chọn một tệp.')).toBeVisible();

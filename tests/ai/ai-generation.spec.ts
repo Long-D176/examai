@@ -55,7 +55,7 @@ test('lecturer generates questions from a PDF with a real provider and accepts o
     await expect(page.getByRole('button', { name: /Tạo câu hỏi bằng AI/ })).toBeDisabled();
 
     await page.locator('input[type="file"][accept=".pdf,.docx,.xlsx,.csv,.txt,.md"]').setInputFiles(pdfPath);
-    await expect(page.getByText(/Trạng thái tài liệu: READY/)).toBeVisible();
+    await expect(page.getByText(/Trạng thái tài liệu: Sẵn sàng/)).toBeVisible();
     await page.locator('select[name="difficulty"]').selectOption('MEDIUM');
     await page.locator('input[name="count"]').fill('3');
     await page.screenshot({ path: `${shotDir}/ai-generation-1-config.png`, fullPage: true });

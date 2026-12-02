@@ -65,6 +65,16 @@ schema_changed=true
 "${compose[@]}" run --rm --no-deps migrate
 [[ "$(migration_count)" != "$before_migrations" ]] || schema_changed=false
 "${compose[@]}" up -d --no-build --wait api worker web owner-web caddy
+# Caddy gắn từng tệp cấu hình (bind mount theo inode). Bước tar thay tệp bằng inode mới nên container cũ vẫn đọc bản cũ
+# và `up -d` không thấy thay đổi. So nội dung trên host với nội dung container đang đọc; khác thì kiểm cú pháp rồi tạo lại.
+caddy_files=(Caddyfile Caddyfile.local start.sh)
+caddy_host_sum=$(cd deploy && cat Caddyfile Caddyfile.local caddy-start.sh | sha256sum | cut -d' ' -f1)
+caddy_live_sum=$("${compose[@]}" exec -T caddy sh -c "cd /etc/caddy && cat ${caddy_files[*]} | sha256sum" | cut -d' ' -f1)
+if [[ "$caddy_host_sum" != "$caddy_live_sum" ]]; then
+  echo 'Cấu hình Caddy đã đổi: kiểm cú pháp rồi tạo lại container caddy'
+  "${compose[@]}" run --rm --no-deps --entrypoint caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
+  "${compose[@]}" up -d --no-build --no-deps --force-recreate --wait caddy
+fi
 curl --retry 5 --retry-delay 3 --retry-connrefused --fail --silent --show-error "$SMOKE_ORIGIN/api/v1/health/ready" >/dev/null
 reply=$(mktemp)
 trap 'rm -f -- "$reply"' EXIT

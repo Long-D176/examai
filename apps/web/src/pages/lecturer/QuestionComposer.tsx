@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, Check, CheckCircle2, ChevronRight, Eye, Lock, LockOpen, Save, Sparkles } from 'lucide-react';
+import { ArrowLeft, BookOpen, Check, CheckCircle2, ChevronRight, Eye, Lock, LockOpen, Save, Search, Sparkles } from 'lucide-react';
 import { NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiRequestError, isUnavailableResource } from '../../api';
 import { difficultyLabel } from '../../format';
@@ -7,6 +7,7 @@ import { RichContent, textToHtml } from '../../rich-text';
 import { RichEditor, type RichValue } from '../../rich-editor';
 import type { ErrorProp, Question, Subject } from '../../types';
 import { Empty, Notice, PageIntro, PageLoading } from '../../ui';
+import { fold } from '../../SubjectPicker';
 
 const LAST_SUBJECT_KEY = 'examai-composer-subject';
 const LETTERS = ['A', 'B', 'C', 'D'];
@@ -63,6 +64,7 @@ export function QuestionComposer({ setError }: ErrorProp) {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const [subjects, setSubjects] = useState<Subject[] | null>(null);
+  const [subjectQuery, setSubjectQuery] = useState('');
   const [editing, setEditing] = useState<Question | null>(null);
   const [editError, setEditError] = useState<{ id: string; unavailable: boolean } | null>(null);
   const [editRetry, setEditRetry] = useState(0);
@@ -210,12 +212,18 @@ export function QuestionComposer({ setError }: ErrorProp) {
 
   // Bước 1: chọn môn. Chỉ hiện khi tạo mới và chưa có môn trên URL.
   if (!editing && !subject) {
-    const ordered = [...subjects].sort((a, b) => Number(b.id === lastSubject) - Number(a.id === lastSubject));
+    const key = fold(subjectQuery.trim());
+    const ordered = [...subjects].sort((a, b) => Number(b.id === lastSubject) - Number(a.id === lastSubject))
+      .filter((item) => !key || fold(`${item.name} ${item.code ?? ''}`).includes(key));
     return (
       <div className="composer-pick">
         <NavLink className="composer-back" to="/lecturer/questions"><ArrowLeft size={16} /> Ngân hàng câu hỏi</NavLink>
         <PageIntro hero kicker="Bước 1/2" title="Chọn môn để soạn câu hỏi" description="Môn được giữ nguyên trong suốt phiên soạn. Bạn có thể lưu nhiều câu liên tiếp mà không phải chọn lại." />
-        {subjects.length ? (
+        {subjects.length > 0 && <div className="searchbox composer-subject-search"><Search size={18} aria-hidden="true" /><input type="search" aria-label="Tìm môn học" placeholder="Tìm theo tên hoặc mã môn" autoComplete="off" value={subjectQuery} onChange={(event) => setSubjectQuery(event.target.value)} /></div>}
+        {subjects.length > 0 && key && <p className="sr-only" role="status" aria-live="polite">{ordered.length} môn học phù hợp.</p>}
+        {subjects.length && !ordered.length ? (
+          <Empty icon={Search} title="Không tìm thấy môn phù hợp" text="Thử tìm bằng tên khác hoặc mã môn." />
+        ) : subjects.length ? (
           <div className="composer-subjects">
             {ordered.map((item) => (
               <button type="button" key={item.id} className={`composer-subject${item.id === lastSubject ? ' recent' : ''}`} onClick={() => chooseSubject(item.id)}>

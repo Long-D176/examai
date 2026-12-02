@@ -5,6 +5,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Plus, Search } from 'lucide-react';
 import { api, ApiRequestError, isUnavailableResource } from './api';
 import { AcademicDelete } from './AcademicDelete';
+import { SubjectCombobox } from './SubjectCombobox';
 
 type Subject = { id: string; code: string; name: string };
 type Semester = { id: string; code: string; name: string };
@@ -171,17 +172,7 @@ export function AdminCourseSectionsPage() {
         </label>
         <label>
           Môn học
-          <select
-            value={draft.subjectId}
-            onChange={(e) => setDraft({ ...draft, subjectId: e.target.value })}
-          >
-            <option value="">Tất cả môn</option>
-            {subjects.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.code} · {item.name}
-              </option>
-            ))}
-          </select>
+          <SubjectCombobox hideLabel ariaLabel="Lọc theo môn học" allLabel="Tất cả môn" subjects={subjects} value={draft.subjectId} onChange={(id) => setDraft({ ...draft, subjectId: id })} />
         </label>
         <label>
           Học kỳ
@@ -333,19 +324,7 @@ export function AdminCourseSectionsPage() {
               </label>
               <label className="field">
                 Môn học
-                <select
-                  name="subjectId"
-                  required
-                  value={formSubject}
-                  onChange={(e) => setFormSubject(e.target.value)}
-                >
-                  <option value="">Chọn môn</option>
-                  {subjects.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.code} · {item.name}
-                    </option>
-                  ))}
-                </select>
+                <SubjectCombobox hideLabel ariaLabel="Môn học" name="subjectId" required placeholder="Chọn môn" subjects={subjects} value={formSubject} onChange={setFormSubject} />
               </label>
               <label className="field">
                 Học kỳ

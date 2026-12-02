@@ -475,3 +475,8 @@
   .composer-subject:focus-visible { transform: none; }
   .composer-toast { animation: none; }
 }
+
+/* Ô tìm môn ở bước chọn môn. */
+.composer-subject-search { max-width: 480px; margin: 0 0 16px; }
+.composer-subject-search input { min-height: 44px; }
+@media (max-width: 640px) { .composer-subject-search { max-width: none; } .composer-subject-search input { font-size: 16px; } }

@@ -2,6 +2,7 @@ import { chooseSubject } from '../subject-combobox';
 import { expect, test, type Page } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 import { login, openAccount } from './helpers';
+import { openLecturerSubjects } from './lecturer-subjects';
 
 test.setTimeout(120_000);
 
@@ -34,16 +35,13 @@ test('admin phân môn để giảng viên quản lý và duyệt câu hỏi dù
     await login(page, 'admin@examai.local');
     for (const email of [primaryLecturerEmail, sharedLecturerEmail]) {
       await openAccount(page, email);
-      await page.getByRole('button', { name: 'Phân công môn' }).click();
-      await page.getByRole('dialog').locator('label').filter({ hasText: code }).getByRole('checkbox').check();
-      await page.getByRole('dialog').getByRole('button', { name: 'Lưu phân công' }).click();
-      await expect(page.getByRole('dialog')).toHaveCount(0);
-      await page.getByRole('tab', { name: 'Đào tạo' }).click();
+      const assignment = await openLecturerSubjects(page);
+      await assignment.locator('label').filter({ hasText: code }).getByRole('checkbox').check();
+      await assignment.getByRole('button', { name: 'Lưu phân công' }).click();
+      await expect(assignment).toHaveCount(0);
       await expect(page.locator('.account-subject-tags')).toContainText(code);
     }
-    await page.getByRole('button', { name: 'Sửa hồ sơ' }).click();
-    await page.getByRole('dialog').locator('label').filter({ hasText: 'Cho phép duyệt câu hỏi' }).getByRole('checkbox').check();
-    await page.getByRole('dialog').getByRole('button', { name: 'Lưu thay đổi' }).click();
+    await page.getByRole('switch', { name: 'Quyền duyệt câu hỏi' }).click();
     await expect.poll(async () => (await prisma.user.findUniqueOrThrow({ where: { id: sharedLecturerId } })).canReviewQuestions).toBe(true);
 
     // Giảng viên chính tạo, sửa và gửi duyệt; không tự duyệt được.

@@ -31,13 +31,12 @@ async function main() {
   });
   const lecturer = await prisma.user.upsert({
     where: { email: 'lecturer@examai.local' },
-    update: { canReviewQuestions: true },
+    update: {},
     create: {
       email: 'lecturer@examai.local',
       displayName: 'Giảng viên Demo',
       passwordHash,
       role: 'LECTURER',
-      canReviewQuestions: true,
     },
   });
   const student = await prisma.user.upsert({
@@ -55,10 +54,13 @@ async function main() {
     update: {},
     create: { code: 'DEMO-CS', name: 'Tin học Demo' },
   });
-  await prisma.lecturerSubject.upsert({
-    where: { lecturerId_subjectId: { lecturerId: lecturer.id, subjectId: subject.id } },
-    update: {},
-    create: { lecturerId: lecturer.id, subjectId: subject.id },
+  await prisma.$transaction(async (tx) => {
+    await tx.lecturerSubject.upsert({
+      where: { lecturerId_subjectId: { lecturerId: lecturer.id, subjectId: subject.id } },
+      update: {},
+      create: { lecturerId: lecturer.id, subjectId: subject.id },
+    });
+    await tx.user.update({ where: { id: lecturer.id }, data: { canReviewQuestions: true } });
   });
   // Danh mục học kỳ cố định; giữ nguyên ngày Admin đã sửa khi chạy seed lại.
   await prisma.semester.createMany({ data: fixedSemesters(), skipDuplicates: true });

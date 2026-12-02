@@ -1,4 +1,4 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Role, UserStatus } from '@prisma/client';
 import {
   ArrayMaxSize,
@@ -57,4 +57,29 @@ export class SetLecturerSubjectsDto {
 /** Chuyển các lớp học phần sang giảng viên này phụ trách (mỗi lớp luôn có đúng một giảng viên). */
 export class AssignLecturerSectionsDto {
   @IsArray() @ArrayNotEmpty() @ArrayUnique() @IsUUID('4', { each: true }) sectionIds!: string[];
+}
+
+class BulkAccountsDto {
+  @ApiProperty({ type: [String], format: 'uuid', minItems: 1, maxItems: 200, uniqueItems: true })
+  @IsArray() @ArrayNotEmpty() @ArrayUnique() @ArrayMaxSize(200) @IsUUID('4', { each: true })
+  userIds!: string[];
+}
+
+export class BulkReviewDto extends BulkAccountsDto {
+  @ApiProperty()
+  @IsBoolean() canReviewQuestions!: boolean;
+}
+
+export class BulkSubjectsDto extends BulkAccountsDto {
+  @ApiProperty({ type: [String], format: 'uuid', minItems: 1, maxItems: 50, uniqueItems: true })
+  @IsArray() @ArrayNotEmpty() @ArrayUnique() @ArrayMaxSize(50) @IsUUID('4', { each: true })
+  subjectIds!: string[];
+}
+
+export class BulkClassesDto extends BulkAccountsDto {
+  @ApiProperty({ type: [String], format: 'uuid', minItems: 1, maxItems: 50, uniqueItems: true })
+  @IsArray() @ArrayNotEmpty() @ArrayUnique() @ArrayMaxSize(50) @IsUUID('4', { each: true })
+  classIds!: string[];
+  @ApiPropertyOptional()
+  @IsOptional() @IsBoolean() confirmConflicts?: boolean;
 }

@@ -4,6 +4,12 @@ import { chooseSubject } from '../subject-combobox';
 
 export type LecturerSubjectFixture = { code: string; name: string };
 
+export async function openLecturerSubjects(page: Page) {
+  await page.getByRole('tab', { name: 'Đào tạo', exact: true }).click();
+  await page.getByRole('button', { name: 'Sửa môn', exact: true }).click();
+  return page.getByRole('dialog', { name: /^Môn phụ trách của/ });
+}
+
 /** Bốn biến thể ảnh cho mỗi trạng thái, dùng dữ liệu thật của test. */
 export async function subjectScreenshots(page: Page, site: string, state: string) {
   for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {

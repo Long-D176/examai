@@ -71,6 +71,8 @@ it.each(['TECHNICIAN', 'OWNER'])('cannot edit, lock or reset %s', async (role) =
 });
 
 it('hides OWNER from list and export, rejects OWNER filter, keeps technicians visible', async () => {
+  await agent.get(`/api/v1/users/${ownerId}/detail`).expect(404);
+  await agent.get(`/api/v1/users/${technicianId}/detail`).expect(200);
   await agent.get('/api/v1/users?role=OWNER').expect(400);
   const list = await agent.get('/api/v1/users').query({ search: suffix }).expect(200);
   expect(list.body.items.some((u: { id: string }) => u.id === ownerId)).toBe(false);

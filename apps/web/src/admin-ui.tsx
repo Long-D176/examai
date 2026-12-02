@@ -13,6 +13,9 @@ export type User = {
   enrollmentStatus?: 'ENROLLED' | 'WITHDRAWN' | 'COMPLETED';
   createdAt?: string;
   canReviewQuestions?: boolean;
+  studentCode?: string | null;
+  subjectCount?: number;
+  sectionCount?: number;
   studentProfile?: {
     studentCode: string | null;
   } | null;

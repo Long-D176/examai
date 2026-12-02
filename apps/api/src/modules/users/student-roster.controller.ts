@@ -13,6 +13,7 @@ import { AuthGuard } from '../../shared/auth.guard';
 import { CsrfGuard } from '../../shared/csrf.guard';
 import { RolesGuard } from '../../shared/roles.guard';
 import { AccountImportService } from './account-import.service';
+import { lecturerFilters } from './lecturer-filters';
 import { ImportOptionsDto, CommitImportDto, TemplateQueryDto } from './account-import.dto';
 export { parseRoleOverrides } from './account-import.dto';
 class ExportUsersQueryDto {
@@ -21,6 +22,8 @@ class ExportUsersQueryDto {
   @IsOptional() @IsIn(['', 'ACTIVE', 'LOCKED']) status?: string;
   @IsOptional() @IsString() @MaxLength(100) search?: string;
   @IsOptional() @IsString() classId?: string;
+  @IsOptional() @IsString() review?: string;
+  @IsOptional() @IsString() subjectId?: string;
 }
 
 const ROLE_LABEL: Record<string, string> = { TECHNICIAN: 'Quản trị viên', LECTURER: 'Giảng viên', STUDENT: 'Sinh viên' };
@@ -54,7 +57,8 @@ export class StudentRosterController {
       ...(search ? { OR: [{ displayName: { contains: search, mode: 'insensitive' } }, { email: { contains: search, mode: 'insensitive' } }, { studentProfile: { is: { studentCode: { contains: search, mode: 'insensitive' } } } }] } : {}),
       role: query.role ? query.role as 'TECHNICIAN' | 'LECTURER' | 'STUDENT' : { not: 'OWNER' },
       ...(query.status ? { status: query.status as 'ACTIVE' | 'LOCKED' } : {}),
-      ...(query.classId ? { OR: [{ enrollments: { some: { sectionId: query.classId, status: 'ENROLLED' } } }, { lecturedCourseSections: { some: { id: query.classId } } }] } : {}),
+      ...(query.classId ? { AND: [{ OR: [{ enrollments: { some: { sectionId: query.classId, status: 'ENROLLED' } } }, { lecturedCourseSections: { some: { id: query.classId } } }] }] } : {}),
+      ...lecturerFilters(query.role, query.review, query.subjectId),
     };
     const users = await this.prisma.user.findMany({ where, select: { email: true, displayName: true, role: true, status: true, createdAt: true, subjectAssignments: { select: { subject: { select: { code: true } } }, orderBy: { subject: { code: 'asc' } } }, studentProfile: { select: { studentCode: true } }, enrollments: { where: { status: 'ENROLLED' }, select: { section: { select: { code: true } } } } }, orderBy: [{ role: 'asc' }, { displayName: 'asc' }], take: 20_000 });
     const studentsOnly = query.role === 'STUDENT';

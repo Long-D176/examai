@@ -340,7 +340,7 @@ export function AdminSubjects({ setError }: ErrorProp) {
               {tab === 'lecturers' && (
                 <>
                   <p className="admin-form-note">
-                    Phân công hoặc bỏ phân công môn tại <NavLink to="/admin/users?role=LECTURER">Tài khoản</NavLink> → chọn giảng viên → Phân công môn.
+                    Sửa môn phụ trách tại <NavLink to="/admin/users?role=LECTURER&tab=training">Tài khoản</NavLink> → chọn giảng viên → tab Đào tạo.
                   </p>
                   {subjectLecturers.length ? (
                     <div className="lecturer-grid">
@@ -350,7 +350,7 @@ export function AdminSubjects({ setError }: ErrorProp) {
                             <UserRoundCog size={19} />
                           </span>
                           <div>
-                            <NavLink to={`/admin/users?${new URLSearchParams({ role: 'LECTURER', search: lecturer.email })}`}>
+                            <NavLink to={`/admin/users?${new URLSearchParams({ role: 'LECTURER', search: lecturer.email, tab: 'training' })}`}>
                               <strong>{lecturer.displayName}</strong>
                             </NavLink>
                             <small>{lecturer.email}</small>

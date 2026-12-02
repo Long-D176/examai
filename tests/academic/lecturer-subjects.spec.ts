@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 import { hash } from 'argon2';
 import { login, openAccount } from '../e2e/helpers';
-import { createLecturerWithSubjects, importLecturerSubjects } from '../e2e/lecturer-subjects';
+import { createLecturerWithSubjects, importLecturerSubjects, openLecturerSubjects } from '../e2e/lecturer-subjects';
 
 const db = new PrismaClient();
 const tag = `ls-web-${Date.now().toString(36)}`;
@@ -30,10 +30,9 @@ for (const reduced of [false, true]) test(`môn phụ trách: tạo tay và nh�
   const manualEmail = `manual-${reduced}-${tag}@test.local`;
   await createLecturerWithSubjects(page, false, manualEmail, subjects, !reduced);
   await openAccount(page, manualEmail);
-  await page.getByRole('button', { name: 'Phân công môn', exact: true }).click();
-  const assignment = page.getByRole('dialog');
+  const assignment = await openLecturerSubjects(page);
   await expect(assignment.getByRole('checkbox', { checked: true })).toHaveCount(2);
-  for (const subject of subjects.slice(0, 2)) await expect(assignment.locator(`input[value="${subject.id}"]`)).toBeChecked();
+  for (const subject of subjects.slice(0, 2)) await expect(assignment.getByRole('button', { name: `Bỏ môn ${subject.code}` })).toBeVisible();
   await assignment.getByRole('button', { name: 'Hủy', exact: true }).click();
   await importLecturerSubjects(page, false, `import-${reduced}-${tag}@test.local`, subjects, !reduced);
   const lecturer = await db.user.findUniqueOrThrow({ where: { email: `import-${reduced}-${tag}@test.local` } });

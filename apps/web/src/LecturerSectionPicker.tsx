@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Classroom, User } from './admin-ui';
+import { fold } from './SubjectPicker';
 
 /**
- * Mục "Lớp học phần phụ trách" trong hộp thoại sửa hồ sơ giảng viên. Liệt kê lớp thuộc các môn
+ * Hộp thoại gán thêm lớp học phần trong tab Đào tạo. Liệt kê lớp thuộc các môn
  * giảng viên đã được phân công; lớp đang phụ trách được đánh dấu sẵn. Mỗi lớp luôn có đúng một
  * giảng viên nên ở đây chỉ nhận thêm lớp; muốn bỏ lớp thì gán lớp đó cho giảng viên khác.
  */
@@ -22,7 +23,9 @@ export function LecturerSectionPicker({
   const candidates = classes.filter((item) => subjectIds.has(item.subjectId ?? item.subject.id));
   const terms = [...new Set(candidates.map((item) => item.term))];
   const [term, setTerm] = useState('');
-  const visible = candidates.filter((item) => !term || item.term === term);
+  const [search, setSearch] = useState('');
+  const visible = candidates.filter((item) =>
+    (!term || item.term === term) && fold(`${item.code ?? ''} ${item.name} ${item.subject.name}`).includes(fold(search)));
   return (
     <fieldset className="admin-form lecturer-section-picker">
       <legend>
@@ -34,6 +37,10 @@ export function LecturerSectionPicker({
         <p className="admin-form-note">Chưa có lớp học phần nào thuộc các môn của giảng viên này.</p>
       ) : (
         <>
+          <label className="field">
+            Tìm lớp học phần
+            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
+          </label>
           {terms.length > 1 && (
             <label className="field">
               Học kỳ
@@ -48,6 +55,7 @@ export function LecturerSectionPicker({
             </label>
           )}
           <div className="admin-choice-list">
+            {!visible.length && <p>Không có lớp học phần phù hợp.</p>}
             {visible.map((item) => {
               const own = item.lecturer?.id === lecturer.id;
               return (

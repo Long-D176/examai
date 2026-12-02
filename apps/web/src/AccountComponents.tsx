@@ -1,19 +1,20 @@
+import { useEffect, useRef, type ReactNode } from 'react';
 import {
   FileClock,
-  BookOpen,
   ChevronLeft,
   ChevronRight,
   LockKeyhole,
   Pencil,
   RefreshCw,
-  School,
   UnlockKeyhole,
   Users,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import type { User, Classroom, Pagination } from './admin-ui';
+import { LimitedInput } from './ui';
+import { Field, type User, type Classroom, type Pagination } from './admin-ui';
 import { accountInitials } from './account-initials';
-const roleLabels = { TECHNICIAN: 'Kỹ thuật viên', LECTURER: 'Giảng viên', STUDENT: 'Thí sinh' };
+import './account-roles.css';
+const roleLabels = { TECHNICIAN: 'Kỹ thuật viên', LECTURER: 'Giảng viên', STUDENT: 'Sinh viên' };
 function Empty({
   icon: Icon = FileClock,
   title,
@@ -51,15 +52,39 @@ export function AccountList({
   setPage,
   onPageSize,
   onSelect,
-}: ListProps) {
+  role,
+  checked,
+  onCheck,
+  bulkActions,
+  busy,
+}: ListProps & {
+  role: string;
+  checked: string[];
+  onCheck: (ids: string[]) => void;
+  bulkActions: ReactNode;
+  busy: boolean;
+}) {
+  const selectable = role === 'LECTURER' || role === 'STUDENT';
+  const allChecked = users.length > 0 && checked.length === users.length;
+  const selectAll = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (selectAll.current) selectAll.current.indeterminate = checked.length > 0 && !allChecked;
+  }, [allChecked, checked.length]);
   return (
     <section className="account-master" aria-label="Danh sách tài khoản">
       <header>
         <div>
           <h3>Danh sách tài khoản</h3>
-          <span>{pagination.total} tài khoản</span>
+          <span>{pagination.total} tài khoản{!role && ' · lọc theo một vai trò (Giảng viên, Sinh viên) để chọn nhiều'}</span>
         </div>
+        {selectable && users.length > 0 && (
+          <label className="account-selection">
+            <input ref={selectAll} type="checkbox" checked={allChecked} disabled={busy} onChange={() => onCheck(allChecked ? [] : users.map(({ id }) => id))} />
+            Chọn tất cả trên trang
+          </label>
+        )}
       </header>
+      {bulkActions}
       <div className="account-list">
         {!users.length && (
           <Empty
@@ -69,8 +94,13 @@ export function AccountList({
           />
         )}
         {users.map((user) => (
+          <div className={selectable ? 'account-selectable-row' : 'account-row'} key={user.id}>
+          {selectable && <label className="account-row-check">
+            <input type="checkbox" aria-label={`Chọn ${user.displayName}`} checked={checked.includes(user.id)} disabled={busy} onChange={(event) =>
+              onCheck(event.target.checked ? [...checked, user.id] : checked.filter((id) => id !== user.id))
+            } />
+          </label>}
           <button
-            key={user.id}
             className={`account-list-item${selected?.id === user.id ? ' active' : ''}`}
             onClick={() => {
               onSelect(user);
@@ -82,9 +112,15 @@ export function AccountList({
               <strong>{user.displayName}</strong>
               <small>{user.email}</small>
             </span>
-            <span className={`admin-role ${user.role.toLowerCase()}`}>{roleLabels[user.role]}</span>
-            {user.status === 'LOCKED' && <span className="account-state locked">Đã khóa</span>}
+            <span className="account-row-meta">
+              {!selectable && <span className={`admin-role ${user.role.toLowerCase()}`}>{roleLabels[user.role]}</span>}
+              {role === 'LECTURER' && <span>{user.subjectCount ? `${user.subjectCount} môn · ${user.sectionCount ?? 0} lớp` : 'Chưa có môn'}</span>}
+              {role === 'LECTURER' && user.canReviewQuestions && <span className="admin-status success">✓ Duyệt</span>}
+              {role === 'STUDENT' && <span>{user.studentCode || 'Chưa có mã SV'} · {user.sectionCount ?? 0} lớp</span>}
+              {user.status === 'LOCKED' && <span className="account-state locked">Đã khóa</span>}
+            </span>
           </button>
+          </div>
         ))}
       </div>
       <AccountPagination
@@ -147,7 +183,9 @@ export function AccountPagination({
     </footer>
   );
 }
-type Tab = 'general' | 'training' | 'security';
+export type AccountTab = 'general' | 'training' | 'security';
+export type AccountModal = 'create' | 'edit' | 'subjects' | 'sections' | 'classes' | 'review' | 'bulk-review' | 'bulk-subjects' | 'reset' | 'lock';
+const tabLabels = { general: 'Thông tin chung', training: 'Đào tạo', security: 'Bảo mật' };
 export function AccountDetail({
   selected,
   selectedSections,
@@ -157,19 +195,24 @@ export function AccountDetail({
   setMobileDetailOpen,
   open,
   save,
+  busy,
+  detailLoading,
+  detailError,
 }: {
   selected: User;
   selectedSections: Classroom[];
   currentUser: User;
-  accountTab: Tab;
-  setAccountTab: (tab: Tab) => void;
+  accountTab: AccountTab;
+  setAccountTab: (tab: AccountTab) => void;
   setMobileDetailOpen: (open: boolean) => void;
-  open: (
-    modal: 'create' | 'edit' | 'subjects' | 'profile' | 'reset' | 'lock' | null,
-    user?: User,
-  ) => void;
+  open: (modal: AccountModal, user?: User) => void;
   save: (path: string, options: RequestInit) => Promise<void>;
+  busy: boolean;
+  detailLoading: boolean;
+  detailError: string;
 }) {
+  const tabs: AccountTab[] = selected.role === 'TECHNICIAN' ? ['general', 'security'] : ['general', 'training', 'security'];
+  if (!tabs.includes(accountTab)) accountTab = 'general';
   return (
     <section className="account-detail" aria-label={`Chi tiết tài khoản ${selected.displayName}`}>
       <button className="account-mobile-back" onClick={() => setMobileDetailOpen(false)}>
@@ -187,22 +230,13 @@ export function AccountDetail({
             <span className={`admin-status ${selected.status === 'LOCKED' ? 'danger' : 'success'}`}>
               {selected.status === 'LOCKED' ? 'Đã khóa' : 'Hoạt động'}
             </span>
+            {selected.role === 'LECTURER' && selected.canReviewQuestions && <span className="admin-status success">✓ Có quyền duyệt</span>}
           </div>
         </div>
         <div className="account-detail-actions">
           {selected.role !== 'TECHNICIAN' && <button className="button secondary" onClick={() => open('edit', selected)}>
             <Pencil size={16} /> Sửa hồ sơ
           </button>}
-          {selected.role === 'STUDENT' && (
-            <button className="button secondary" onClick={() => open('profile', selected)}>
-              <School size={16} /> Hồ sơ sinh viên
-            </button>
-          )}
-          {selected.role === 'LECTURER' && (
-            <button className="button secondary" onClick={() => open('subjects', selected)}>
-              <BookOpen size={16} /> Phân công môn
-            </button>
-          )}
         </div>
       </header>
       <div
@@ -210,25 +244,24 @@ export function AccountDetail({
         role="tablist"
         aria-label="Thông tin tài khoản"
         onKeyDown={(event) => {
-          const keys = ['general', 'training', 'security'] as const;
-          const index = keys.indexOf(accountTab);
+          const index = tabs.indexOf(accountTab);
           const next =
             event.key === 'ArrowRight'
-              ? (index + 1) % 3
+              ? (index + 1) % tabs.length
               : event.key === 'ArrowLeft'
-                ? (index + 2) % 3
+                ? (index + tabs.length - 1) % tabs.length
                 : event.key === 'Home'
                   ? 0
                   : event.key === 'End'
-                    ? 2
+                    ? tabs.length - 1
                     : -1;
           if (next < 0) return;
           event.preventDefault();
-          setAccountTab(keys[next]);
+          setAccountTab(tabs[next]);
           event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next].focus();
         }}
       >
-        {(['general', 'training', 'security'] as const).map((tab, index) => (
+        {tabs.map((tab) => (
           <button
             key={tab}
             id={'account-tab-' + tab}
@@ -239,7 +272,7 @@ export function AccountDetail({
             role="tab"
             aria-selected={accountTab === tab}
           >
-            {['Thông tin chung', 'Đào tạo', 'Bảo mật'][index]}
+            {tabLabels[tab]}
           </button>
         ))}
       </div>
@@ -260,12 +293,12 @@ export function AccountDetail({
           </div>
           <div>
             <small>Số lớp học phần</small>
-            <strong>{selectedSections.length}</strong>
+            <strong>{selected.sectionCount ?? selectedSections.length}</strong>
           </div>
           {selected.role === 'STUDENT' && (
             <div>
               <small>Mã sinh viên</small>
-              <strong>{selected.studentProfile?.studentCode || 'Chưa cập nhật'}</strong>
+              <strong>{(selected.studentProfile?.studentCode ?? selected.studentCode) || 'Chưa cập nhật'}</strong>
             </div>
           )}
           <div>
@@ -281,101 +314,19 @@ export function AccountDetail({
           </div>
         </div>
       </div>
-      <div
+      {tabs.includes('training') && <div
         hidden={accountTab !== 'training'}
         role="tabpanel"
         id="account-panel-training"
         aria-labelledby="account-tab-training"
         className="account-training"
       >
-        {selected.role === 'STUDENT' && (
-          <section className="account-info-card">
-            <h3>Thông tin đào tạo</h3>
-            <div className="account-info-grid">
-              <div>
-                <small>Mã sinh viên</small>
-                <strong>{selected.studentProfile?.studentCode || 'Chưa cập nhật'}</strong>
-              </div>
-            </div>
-            <button className="button secondary small" onClick={() => open('profile', selected)}>
-              <Pencil size={15} /> Cập nhật mã sinh viên
-            </button>
-          </section>
+        {detailError && <p role="alert">{detailError}</p>}
+        {detailLoading && <p role="status">Đang tải thông tin đào tạo…</p>}
+        {!detailLoading && !detailError && accountTab === 'training' && (
+          <AccountTraining key={selected.id} selected={selected} sections={selectedSections} open={open} save={save} busy={busy} />
         )}
-        {selected.role === 'LECTURER' && (
-          <section className="account-info-card">
-            <h3>Môn được phân công</h3>
-            <div className="account-subject-tags">
-              {selected.subjectAssignments?.length ? (
-                selected.subjectAssignments.map(({ subject }) => (
-                  <span key={subject.id}>
-                    <strong>{subject.code}</strong> {subject.name}
-                  </span>
-                ))
-              ) : (
-                <p>Chưa có môn được phân công.</p>
-              )}
-            </div>
-            <p>Quyền duyệt câu hỏi: {selected.canReviewQuestions ? 'Được phép' : 'Chưa cấp'}.</p>
-          </section>
-        )}
-        {selected.role === 'TECHNICIAN' && (
-          <section className="account-info-card">
-            <h3>Phạm vi quản trị</h3>
-            <p>Vận hành đào tạo theo vai trò Kỹ thuật viên. Tài khoản này chỉ được xem.</p>
-          </section>
-        )}
-        {(selected.role === 'STUDENT' || selected.role === 'LECTURER') && (
-          <section className="account-info-card">
-            <h3>
-              {selected.role === 'STUDENT' ? 'Lớp học phần đã đăng ký' : 'Lớp học phần phụ trách'}
-            </h3>
-            {selectedSections.length ? (
-              <div className="admin-table-wrap">
-                <table className="admin-table">
-                  <thead>
-                    <tr>
-                      <th>Mã lớp học phần</th>
-                      <th>Lớp học phần</th>
-                      <th>Môn học</th>
-                      <th>Giảng viên</th>
-                      <th>Học kỳ</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {selectedSections.map((section) => (
-                      <tr key={section.id}>
-                        <td>{section.code || '—'}</td>
-                        <td>
-                          <Link to={`/admin/course-sections/${section.id}`}>
-                            <strong>{section.name}</strong>
-                          </Link>
-                        </td>
-                        <td>{section.subject.name}</td>
-                        <td>{section.lecturer?.displayName || 'Chưa phân công'}</td>
-                        <td>{section.term}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p>Chưa có lớp học phần.</p>
-            )}
-            {selected.role === 'LECTURER' && (
-              <button className="button secondary small" onClick={() => open('edit', selected)}>
-                <Pencil size={15} /> Phân lớp trong hồ sơ
-              </button>
-            )}
-            <p className="admin-form-note">
-              {selected.role === 'STUDENT'
-                ? 'Xếp hoặc rút sinh viên khỏi lớp tại trang Lớp học phần.'
-                : 'Phân lớp tại Sửa hồ sơ; chỉ phân được lớp thuộc môn đã phân công. Muốn bỏ một lớp, hãy gán lớp đó cho giảng viên khác.'}{' '}
-              <Link to="/admin/course-sections">Mở Lớp học phần</Link>
-            </p>
-          </section>
-        )}
-      </div>
+      </div>}
       <section
         hidden={accountTab !== 'security'}
         role="tabpanel"
@@ -415,4 +366,82 @@ export function AccountDetail({
       </section>
     </section>
   );
+}
+
+function AccountTraining({ selected, sections, open, save, busy }: {
+  selected: User;
+  sections: Classroom[];
+  open: (modal: AccountModal, user: User) => void;
+  save: (path: string, options: RequestInit) => Promise<void>;
+  busy: boolean;
+}) {
+  const lecturer = selected.role === 'LECTURER';
+  const subjects = selected.subjectAssignments ?? [];
+  const review = Boolean(selected.canReviewQuestions);
+  const code = selected.studentProfile?.studentCode ?? '';
+  return <>
+    {lecturer ? (
+      <section className="account-info-card">
+        <div className="account-block-heading">
+          <h3>Môn phụ trách ({subjects.length})</h3>
+          <button className="button secondary small" onClick={() => open('subjects', selected)}>Sửa môn</button>
+        </div>
+        <div className="account-subject-tags">
+          {subjects.map(({ subject }) => <span key={subject.id}><strong>{subject.code}</strong> {subject.name}</span>)}
+        </div>
+        {!subjects.length && <p>Chưa có môn phụ trách.</p>}
+      </section>
+    ) : (
+      <section className="account-info-card">
+        <form className="account-code-form" onSubmit={(event) => {
+          event.preventDefault();
+          const studentCode = new FormData(event.currentTarget).get('studentCode');
+          void save(`/admin/students/${selected.id}/profile`, { method: 'PUT', body: JSON.stringify({ studentCode }) });
+        }}>
+          <Field label="Mã sinh viên">
+            <LimitedInput key={code} maxLength={50} name="studentCode" defaultValue={code} minLength={2} placeholder="Ví dụ SV26AI001" required />
+          </Field>
+          <button className="button secondary small" disabled={busy}>Lưu mã sinh viên</button>
+        </form>
+      </section>
+    )}
+    <section className="account-info-card">
+      <div className="account-block-heading">
+        <h3>{lecturer ? 'Lớp học phần' : 'Lớp học phần đang học'} ({sections.length})</h3>
+        <button type="button" className="button secondary small"
+          disabled={lecturer ? !subjects.length : selected.status === 'LOCKED'}
+          aria-describedby={lecturer && !subjects.length ? 'account-section-hint' : undefined}
+          onClick={() => open(lecturer ? 'sections' : 'classes', selected)}>
+          {lecturer ? 'Gán thêm lớp' : 'Thêm vào lớp'}
+        </button>
+      </div>
+      {lecturer && !subjects.length && <p id="account-section-hint">Phân công môn trước khi gán lớp.</p>}
+      {!lecturer && selected.status === 'LOCKED' && <p>Mở khóa tài khoản trước khi thêm vào lớp.</p>}
+      {sections.length > 0 ? <ul className="account-section-links">
+        {sections.map((section) => <li key={section.id}>
+          <Link to={`/admin/course-sections/${section.id}`}>{section.code ? `${section.code} · ` : ''}{section.name}</Link>
+          <small>{section.subject.name} · {section.term}</small>
+        </li>)}
+      </ul> : <p>Chưa có lớp học phần.</p>}
+    </section>
+    {lecturer && <section className="account-info-card">
+      <div className="account-block-heading">
+        <h3 id="account-review-label">Quyền duyệt câu hỏi</h3>
+        <div className="account-review-state">
+          <span className={review ? 'admin-status success' : undefined}>{review ? 'Đang bật' : 'Đang tắt'}</span>
+          <button type="button" className="account-review-switch" role="switch"
+            aria-labelledby="account-review-label" aria-describedby="account-review-scope" aria-checked={review}
+            disabled={busy || (!subjects.length && !review)}
+            onClick={() => review ? open('review', selected) : void save(`/users/${selected.id}`, {
+              method: 'PATCH', body: JSON.stringify({ canReviewQuestions: true }),
+            })}><span /></button>
+        </div>
+      </div>
+      {subjects.length > 0 ? <p id="account-review-scope">{review ? 'Được duyệt câu hỏi thuộc' : 'Khi bật, được duyệt câu hỏi thuộc'} {subjects.length} môn phụ trách.</p>
+        : <div className="account-review-callout">
+        <p id="account-review-scope">Giảng viên cần có môn phụ trách để được cấp quyền duyệt.</p>
+        <button className="button secondary small" onClick={() => open('subjects', selected)}>Phân công môn trước</button>
+      </div>}
+    </section>}
+  </>;
 }

@@ -1,4 +1,4 @@
-import { createLecturerWithSubjects, importLecturerSubjects } from '../e2e/lecturer-subjects';
+import { createLecturerWithSubjects, importLecturerSubjects, openLecturerSubjects } from '../e2e/lecturer-subjects';
 import { login, openAccount } from '../e2e/helpers';
 import { test, expect, type Page } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
@@ -184,9 +184,9 @@ for (const reduced of [false, true]) test('môn phụ trách: Owner tạo và nh
     const app = await browser.newPage({baseURL:APP});
     try {
       await login(app, technicianEmail, ownerPassword); await openAccount(app, manualEmail);
-      await app.getByRole('button',{name:'Phân công môn',exact:true}).click();
-      await expect(app.getByRole('dialog').getByRole('checkbox',{checked:true})).toHaveCount(2);
-      for (const subject of subjects.slice(0,2)) await expect(app.getByRole('dialog').locator('input[value="' + subject.id + '"]')).toBeChecked();
+      const assignment = await openLecturerSubjects(app);
+      await expect(assignment.getByRole('checkbox',{checked:true})).toHaveCount(2);
+      for (const subject of subjects.slice(0,2)) await expect(assignment.getByRole('button', { name: `Bỏ môn ${subject.code}` })).toBeVisible();
     } finally { await app.close(); }
   } finally {
     const ids = (await db.user.findMany({where:{email:{in:[manualEmail,importEmail,technicianEmail]}},select:{id:true}})).map(user=>user.id);

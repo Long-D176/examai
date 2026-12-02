@@ -371,8 +371,9 @@ export function AdminCourseSectionsPage() {
               </label>
               <p className="admin-form-note">
                 {formSubject && !assignedLecturers.length
-                  ? 'Môn này chưa có giảng viên nào được phân công. Phân công môn cho giảng viên trước khi tạo lớp.'
-                  : 'Giảng viên cần được phân công môn trước khi tạo lớp.'}
+                  ? 'Môn này chưa có giảng viên phụ trách.'
+                  : 'Giảng viên cần phụ trách môn trước khi tạo lớp.'}{' '}
+                <Link to="/admin/users?role=LECTURER&tab=training">Tài khoản</Link> → chọn giảng viên → tab Đào tạo.
               </p>
               {formError && <p role="alert">{formError}</p>}
               <div className="admin-dialog-actions">

@@ -269,9 +269,11 @@ export function enrichHints(
     if (row.duplicate) continue;
     const target = asDocument(row);
     const candidates = inFile(target, { limit: 20, minScore: 0, existenceOnly: true });
+    // Bản sao y hệt của dòng này đã được đánh "Trùng hoàn toàn" và bỏ qua; không báo thêm "Gần trùng" ở dòng gốc.
+    const rowKey = exactQuestionKey(row.data);
     if (candidates.some((hit) => {
       const candidate = fileById.get(hit.id);
-      return candidate && nearDuplicatePairs([{ ...row.data, id: target.id }, { ...candidate, id: hit.id }]).length > 0;
+      return candidate && exactQuestionKey(candidate) !== rowKey && nearDuplicatePairs([{ ...row.data, id: target.id }, { ...candidate, id: hit.id }]).length > 0;
     }))
       row.hints.push({ code: 'NEAR_DUPLICATE_FILE', message: 'Gần trùng câu khác trong tệp.' });
     if (

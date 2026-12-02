@@ -77,6 +77,18 @@ describe('question import analysis', () => {
     ).toBeUndefined();
     expect(committedDifficulty(first, true).difficultySource).toBe('FILE');
   });
+  it('dòng gốc của bản sao y hệt không bị báo thêm "Gần trùng"; câu gần trùng thật vẫn được báo', () => {
+    const exactOnly = [reviewRow(raw, 1), reviewRow({ ...raw, id: '2' }, 2)];
+    enrichHints({ rows: exactOnly, hints: [] });
+    expect(exactOnly[0].hints.map((h) => h.code)).not.toContain('NEAR_DUPLICATE_FILE');
+    expect(exactOnly[1].duplicate).toBe(true);
+    expect(exactOnly[1].hints.map((h) => h.code)).toContain('DUPLICATE_FILE');
+
+    const withNear = [reviewRow(raw, 1), reviewRow({ ...raw, id: '2' }, 2), reviewRow({ ...raw, id: '3', question: `${raw.question}!` }, 3)];
+    enrichHints({ rows: withNear, hints: [] });
+    expect(withNear[0].hints.map((h) => h.code)).toContain('NEAR_DUPLICATE_FILE');
+    expect(withNear[2].hints.map((h) => h.code)).toContain('NEAR_DUPLICATE_FILE');
+  });
   it('generates stable row and batch hint codes, scoped duplicate and similarity hints', () => {
     const rows = [reviewRow(raw, 1), reviewRow({ ...raw, id: '2', question: `${raw.question}!` }, 2)];
     const analysis = enrichHints(

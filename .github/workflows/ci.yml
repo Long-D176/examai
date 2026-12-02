@@ -5,9 +5,10 @@ on:
   push:
   pull_request:
 concurrency:
-  # Push mới lên cùng nhánh hủy lượt cũ: Deploy chỉ nhận SHA mới nhất đã xanh.
+  # Không hủy lượt đang chạy: push mới xếp hàng, chạy sau khi lượt cũ xong (GitHub chỉ giữ một lượt chờ,
+  # nhiều push liên tiếp thì lượt chờ cũ hơn bị thay bằng push mới nhất). Deploy nhận lần lượt từng SHA đã xanh.
   group: ci-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 env:
   DATABASE_URL: postgresql://examai:examai@localhost:5432/examai_ci_test?schema=public
 # Ba job chạy song song (trước đây một job tuần tự ~8,5 phút). Mỗi job có Postgres riêng nên không giẫm dữ liệu.

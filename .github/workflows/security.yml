@@ -3,8 +3,9 @@ on: [push, pull_request]
 permissions:
   contents: read
 concurrency:
+  # Giống CI: lượt mới chờ lượt đang chạy xong, không hủy giữa chừng.
   group: security-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   source:
     runs-on: ubuntu-24.04

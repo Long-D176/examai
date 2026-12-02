@@ -14,6 +14,7 @@ import {
   Matches,
   IsString,
   IsUUID,
+  ValidateIf,
   Min,
   MinLength,
   ValidateNested,
@@ -21,6 +22,7 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
+import { MAX_EXAM_DURATION_SECONDS } from './exam-schedule';
 
 export class DraftVersionDto {
   @ApiProperty({ type: String, format: 'date-time', description: 'updatedAt của bản nháp đang sửa' })
@@ -41,7 +43,7 @@ export class CreateExamDto {
   @IsString() @MinLength(2) @MaxLength(200) title!: string;
   @IsDateString() opensAt!: string;
   @IsDateString() closesAt!: string;
-  @IsInt() @Min(60) durationSeconds!: number;
+  @IsInt({ message: 'Thời lượng làm bài phải là số nguyên' }) @Min(60, { message: 'Thời lượng làm bài phải từ 1 đến 480 phút' }) @Max(MAX_EXAM_DURATION_SECONDS, { message: 'Thời lượng làm bài phải từ 1 đến 480 phút' }) durationSeconds!: number;
   @IsEnum(ExamMode) mode!: ExamMode;
   @IsInt() @Min(1) maxAttempts!: number;
   @IsOptional() @IsBoolean() shuffleQuestions?: boolean;
@@ -73,6 +75,11 @@ export class GenerateExamDto extends DraftVersionDto {
 }
 export class ReplaceQuestionDto extends DraftVersionDto {
   @IsUUID() questionId!: string;
+}
+export class SetQuestionsPerAttemptDto extends DraftVersionDto {
+  @ApiProperty({ type: Number, nullable: true, minimum: 1, description: 'Để null để mỗi thí sinh nhận toàn bộ tập câu hỏi' })
+  @ValidateIf((_object, value) => value !== null) @IsInt() @Min(1)
+  questionsPerAttempt!: number | null;
 }
 export class ExportExamQueryDto {
   @IsIn(['pdf', 'docx', 'csv', 'xlsx', 'aiken']) format!: 'pdf' | 'docx' | 'csv' | 'xlsx' | 'aiken';

@@ -86,14 +86,14 @@ test('admin phân môn để giảng viên quản lý và duyệt câu hỏi dù
     // Upload JSON: xem trước rồi xác nhận, câu mới vào trạng thái chờ duyệt.
     await login(page, primaryLecturerEmail);
     await page.goto('/lecturer/questions');
-    await page.getByRole('button', { name: 'Upload câu hỏi', exact: true }).click();
+    await page.getByRole('button', { name: 'Tải tệp câu hỏi', exact: true }).click();
     const upload = page; // chỉ một form đang mở
     await upload.getByRole('combobox', { name: 'Môn học', exact: true }).selectOption({ label: code });
     await upload.getByLabel('Tệp câu hỏi').setInputFiles({
       name: `${code}.json`, mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify([{ id: `${code}-uploaded`, question: 'Câu hỏi được upload dùng chung', options: ['Một', 'Hai', 'Ba', 'Bốn'], correct_answer: 0, difficulty: 'EASY', source: 'e2e-upload' }])),
     });
-    await upload.getByRole('button', { name: 'Xem trước import' }).click();
+    await upload.getByRole('button', { name: 'Xem trước khi nhập' }).click();
     await page.getByRole('button', { name: /Nhập 1 câu/ }).click();
     await expect(page.getByText(/Đã tạo 1 câu chờ duyệt/)).toBeVisible();
     await page.getByRole('button', { name: 'Xem trong ngân hàng câu hỏi' }).click();

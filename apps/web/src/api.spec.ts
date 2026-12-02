@@ -10,6 +10,26 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 const response = (status: number, data: unknown) => new Response(JSON.stringify(data), { status });
 
+it('viết lỗi mạng bằng tiếng Việt và chỉ dọn sau online cùng yêu cầu thành công', async () => {
+  const fetch = vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockResolvedValueOnce(response(200, {})).mockResolvedValueOnce(response(500, {})).mockResolvedValueOnce(response(200, {}));
+  const browser = new EventTarget();
+  vi.stubGlobal('window', browser);
+  vi.stubGlobal('fetch', fetch);
+  const { api, NETWORK_ERROR_MESSAGE, watchRequestRecovery } = await import('./api');
+  const recovered = vi.fn();
+  const stop = watchRequestRecovery(recovered);
+  await expect(api('/exams')).rejects.toMatchObject({ code: 'NETWORK_UNAVAILABLE', message: NETWORK_ERROR_MESSAGE });
+  await api('/exams');
+  expect(recovered).not.toHaveBeenCalled();
+  browser.dispatchEvent(new Event('online'));
+  await expect(api('/exams')).rejects.toMatchObject({ status: 500 });
+  expect(recovered).not.toHaveBeenCalled();
+  await api('/exams');
+  expect(recovered).toHaveBeenCalledOnce();
+  stop();
+});
+
 describe('api session callback', () => {
   it('đọc cookie CSRF Host sau khi tải lại trang HTTPS', async () => {
     vi.stubGlobal('document', { cookie: 'examai_csrf=stale-dev-token; __Host-examai_csrf=secure-token' });
@@ -59,21 +79,22 @@ describe('xác nhận cảnh báo trùng lịch thi', () => {
     { lecturerName: 'Cô Lan', exam },
   ];
 
-  it('hiện cả hai loại trùng lịch và giữ nguyên mã xem trước khi gửi lại', async () => {
+  it('chuyển trùng lịch công bố cho giao diện và giữ nguyên mã xem trước khi gửi lại', async () => {
     const message = 'Có thí sinh và giảng viên bị trùng lịch thi.';
     const fetch = vi.fn().mockResolvedValueOnce(response(409, { message, code: 'EXAM_SCHEDULE_CONFLICT', details: { conflicts } }))
       .mockResolvedValueOnce(response(201, { status: 'PUBLISHED' }));
-    const confirm = vi.fn().mockReturnValue(true);
     vi.stubGlobal('fetch', fetch);
-    vi.stubGlobal('window', { confirm });
-    const { api } = await import('./api');
+    const { api, ApiRequestError, scheduleConflicts, watchRequestConflicts } = await import('./api');
+    const show = vi.fn();
+    watchRequestConflicts(show);
     const path = '/exams/draft/publish';
     const previewToken = 'đã-xem-trước';
-    await expect(api(path, { method: 'POST', body: JSON.stringify({ previewToken }) })).resolves.toEqual({ status: 'PUBLISHED' });
-    expect(confirm).toHaveBeenCalledOnce();
-    expect(confirm.mock.calls[0][0]).toContain('Nguyễn An (SV01)');
-    expect(confirm.mock.calls[0][0]).toContain('Giảng viên Cô Lan');
-    expect(confirm.mock.calls[0][0]).toContain(exam.title);
+    const error = await api(path, { method: 'POST', body: JSON.stringify({ previewToken }) }).catch((cause) => cause);
+    expect(error).toMatchObject({ code: 'EXAM_SCHEDULE_CONFLICT' });
+    if (!(error instanceof ApiRequestError)) throw new Error('Thiếu lỗi trùng lịch');
+    expect(show).not.toHaveBeenCalled();
+    expect(scheduleConflicts(error)).toEqual([expect.stringContaining('Nguyễn An (SV01)'), expect.stringContaining('Giảng viên Cô Lan')]);
+    await expect(api(path, { method: 'POST', body: JSON.stringify({ previewToken, confirmScheduleConflicts: true }) })).resolves.toEqual({ status: 'PUBLISHED' });
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ previewToken, confirmScheduleConflicts: true });
   });
@@ -81,8 +102,8 @@ describe('xác nhận cảnh báo trùng lịch thi', () => {
   it('giữ nguyên yêu cầu giao ra đề khi người dùng hủy xác nhận', async () => {
     const fetch = vi.fn().mockResolvedValue(response(409, { code: 'LECTURER_SCHEDULE_CONFLICT', details: { conflicts: [conflicts[1]] } }));
     vi.stubGlobal('fetch', fetch);
-    vi.stubGlobal('window', { confirm: vi.fn().mockReturnValue(false) });
-    const { api } = await import('./api');
+    const { api, watchRequestConflicts } = await import('./api');
+    watchRequestConflicts(({ settle }) => settle(false));
     await expect(api('/exams/draft/author', { method: 'PUT', body: '{}' })).rejects.toMatchObject({ code: 'CANCELLED' });
     expect(fetch).toHaveBeenCalledOnce();
   });

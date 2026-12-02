@@ -1,6 +1,8 @@
+import { spreadsheetCell } from '@examai/contracts/spreadsheet';
+
 export function toCsv(headings: string[], rows: (string | number | null)[][]): string {
   const cell = (value: string | number | null) => {
-    const safe = typeof value === 'string' && /^[=+@\-\t\r]/.test(value) ? `'${value}` : String(value ?? '');
+    const safe = String(spreadsheetCell(value) ?? '');
     return `"${safe.replace(/"/g, '""')}"`;
   };
   return [headings, ...rows].map((row) => row.map(cell).join(',')).join('\r\n');

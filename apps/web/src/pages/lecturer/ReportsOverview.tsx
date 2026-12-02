@@ -3,9 +3,13 @@ import type { Exam } from '../../types';
 import { Empty } from '../../ui';
 import { ReportExamTable } from './ReportExamTable';
 
-export function ReportsOverview({ exams, admin, href }: {
-  exams: Exam[]; admin: boolean; href: (id: string) => string;
+export function ReportsOverview({ exams, admin, href, page, setPage }: {
+  exams: Exam[]; admin: boolean; href: (id: string) => string; page: number; setPage: (page: number) => void;
 }) {
+  const pageSize = 20;
+  const pages = Math.max(1, Math.ceil(exams.length / pageSize));
+  const current = Math.min(page, pages);
+  const visible = admin ? exams.slice((current - 1) * pageSize, current * pageSize) : exams;
   const complete = exams.every((exam) => exam.submittedCount !== undefined && exam.scoredCount !== undefined);
   const submitted = exams.reduce((sum, exam) => sum + (exam.submittedCount ?? 0), 0);
   const candidates = exams.every((exam) => exam._count?.candidates !== undefined)
@@ -22,7 +26,14 @@ export function ReportsOverview({ exams, admin, href }: {
     <dl className="reports-summary" aria-label="Tổng hợp kỳ thi khớp bộ lọc">
       {metrics.map(([label, value]) => <div className="admin-metric" key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl>
-    {exams.length ? <ReportExamTable exams={exams} admin={admin} href={href} />
+    {exams.length ? <ReportExamTable exams={visible} admin={admin} href={href} />
       : <Empty icon={BarChart3} title="Không có kỳ thi khớp bộ lọc" text="Xóa bộ lọc hoặc chọn Tất cả trạng thái để xem cả kỳ thi nháp." />}
+    {admin && pages > 1 && <nav className="admin-pagination" aria-label="Phân trang báo cáo">
+      <span>Trang {current}/{pages} · {exams.length} kỳ thi</span>
+      <div>
+        <button className="button secondary small" type="button" disabled={current === 1} onClick={() => setPage(current - 1)}>Trang trước</button>
+        <button className="button secondary small" type="button" disabled={current === pages} onClick={() => setPage(current + 1)}>Trang sau</button>
+      </div>
+    </nav>}
   </>;
 }

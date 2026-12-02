@@ -126,8 +126,11 @@ describe('academic exam roster', () => {
     await prisma.examSelection.create({ data: { examId: exam.id, questionId: duplicate.id, baseOrder: 1, weight: 1 } });
     await prisma.examScope.create({ data: { examId: exam.id, sectionId: ids.db01 } });
     const actor = { id: ids.lan, email: 'lan@test', displayName: 'Lan', role: 'LECTURER' as const, canReviewQuestions: false };
-    await expect(service.previewPublish(exam.id, actor)).rejects.toThrow('câu trùng hoặc gần trùng');
-    await expect(service.publish(exam.id, actor)).rejects.toThrow('câu trùng hoặc gần trùng');
+    for (const check of [() => service.previewPublish(exam.id, actor), () => service.publish(exam.id, actor)]) {
+      await expect(check()).rejects.toMatchObject({
+        response: { code: 'EXAM_QUESTION_QUALITY', message: expect.stringMatching(/Câu 1 «.+» trùng với câu 2 «.+»/u) },
+      });
+    }
     expect(await prisma.examQuestion.count({ where: { examId: exam.id } })).toBe(0);
   });
 

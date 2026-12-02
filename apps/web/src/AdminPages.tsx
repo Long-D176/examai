@@ -1,3 +1,4 @@
+import { LimitedInput } from './ui';
 import { SubjectPicker } from './SubjectPicker';
 import { AccountList, AccountDetail } from './AccountComponents';
 import { LecturerSectionPicker } from './LecturerSectionPicker';
@@ -550,10 +551,10 @@ export function AdminUsers({ currentUser, setError }: { currentUser: User } & Er
             }}
           >
             <Field label="Họ tên">
-              <input name="displayName" minLength={2} required />
+              <LimitedInput maxLength={120} name="displayName" minLength={2} required />
             </Field>
             <Field label="Email">
-              <input name="email" type="email" required />
+              <LimitedInput maxLength={254} name="email" type="email" required />
             </Field>
             <Field label="Mật khẩu khởi tạo">
               <input name="password" type="password" minLength={8} autoComplete="new-password" required />
@@ -568,7 +569,7 @@ export function AdminUsers({ currentUser, setError }: { currentUser: User } & Er
             {createRole === 'STUDENT' && (
               <>
                 <Field label="Mã sinh viên (không bắt buộc)">
-                  <input name="studentCode" minLength={2} placeholder="SV26AI001" />
+                  <LimitedInput maxLength={50} name="studentCode" minLength={2} placeholder="SV26AI001" />
                 </Field>
                 <p className="admin-form-note">Xếp sinh viên vào lớp học phần tại trang Lớp học phần.</p>
               </>
@@ -592,7 +593,7 @@ export function AdminUsers({ currentUser, setError }: { currentUser: User } & Er
             }}
           >
             <Field label="Mã sinh viên chính thức">
-              <input name="studentCode" defaultValue={modalUser.studentProfile?.studentCode ?? ''} minLength={2} required />
+              <LimitedInput maxLength={50} name="studentCode" defaultValue={modalUser.studentProfile?.studentCode ?? ''} minLength={2} required />
             </Field>
             <DialogActions onCancel={() => setModal(null)} submit="Lưu hồ sơ" disabled={busy} />
           </form>
@@ -661,7 +662,7 @@ export function AdminUsers({ currentUser, setError }: { currentUser: User } & Er
               <input value={modalUser.email} disabled />
             </Field>
             <Field label="Họ tên">
-              <input name="displayName" defaultValue={modalUser.displayName} minLength={2} required />
+              <LimitedInput maxLength={120} name="displayName" defaultValue={modalUser.displayName} minLength={2} required />
             </Field>
             {modalUser.role === 'LECTURER' && (
               <label className="admin-check">
@@ -764,6 +765,11 @@ export function AdminAuditLogs({ setError }: ErrorProp) {
   const sequence = useRef(0);
   const load = useCallback(() => {
     const request = ++sequence.current;
+    if (filters.from && filters.to && filters.from > filters.to) {
+      setLoading(false);
+      setLoadError('Từ ngày phải trước hoặc bằng Đến ngày');
+      return;
+    }
     setLoading(true);
     setLoadError('');
     const query = new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)), page: String(page), pageSize: '50' });
@@ -872,7 +878,7 @@ export function AdminAuditLogs({ setError }: ErrorProp) {
                         )}
                       </td>
                       <td>
-                        <code>{item.requestId?.slice(0, 12) || 'Không có'}</code>
+                        <code style={{ overflowWrap: 'anywhere' }}>{item.requestId || 'Không có'}</code>
                       </td>
                     </tr>
                   ))}

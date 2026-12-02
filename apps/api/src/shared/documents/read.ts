@@ -6,6 +6,17 @@ export type DocumentKind = 'pdf' | 'docx' | 'xlsx' | 'csv' | 'txt' | 'json' | 'h
 
 export class DocumentReadError extends Error {}
 
+export function csvReadError(error: unknown) {
+  if (error && typeof error === 'object') {
+    const { code, lines, record, columns } = error as { code?: string; lines?: number; record?: unknown[]; columns?: unknown[] | false };
+    if ((code === 'CSV_RECORD_INCONSISTENT_COLUMNS' || code === 'CSV_RECORD_INCONSISTENT_FIELDS_LENGTH') && Array.isArray(record)) {
+      const needed = Array.isArray(columns) ? columns.length : undefined;
+      if (needed !== undefined && lines) return new DocumentReadError(`Dòng ${lines} có ${record.length} cột, cần ${needed} cột`);
+    }
+  }
+  return new DocumentReadError('Không đọc được tệp CSV. Hãy kiểm tra dấu ngoặc kép và dấu phân cách.');
+}
+
 const ZIP_MAGIC = 'PK\u0003\u0004';
 
 export function detectKind(filename: string, buffer: Buffer): DocumentKind {
@@ -97,10 +108,18 @@ function parseDelimited(text: string): string[][] {
   const firstLine = text.split(/\r?\n/, 1)[0] ?? '';
   const counts = [',', ';', '\t'].map((delimiter) => [delimiter, firstLine.split(delimiter).length - 1] as const);
   const [delimiter] = counts.reduce((best, item) => (item[1] > best[1] ? item : best));
+  let expected = 0;
   try {
-    return (parseCsv(text, { delimiter, relax_column_count: true, skip_empty_lines: true, trim: true, bom: true }) as string[][]).map((row) => row.map((cell) => cell.normalize('NFC')));
-  } catch {
-    throw new DocumentReadError('Không đọc được tệp CSV: kiểm tra dấu ngoặc kép và dấu phân cách');
+    return parseCsv(text, {
+      delimiter, relax_column_count: true, skip_empty_lines: true, trim: true, bom: true,
+      on_record: (row: string[], { lines }: { lines: number }) => {
+        expected ||= row.length;
+        if (row.length !== expected) throw new DocumentReadError(`Dòng ${lines} có ${row.length} cột, cần ${expected} cột`);
+        return row.map((cell) => cell.normalize('NFC'));
+      },
+    }) as string[][];
+  } catch (error) {
+    throw error instanceof DocumentReadError ? error : csvReadError(error);
   }
 }
 

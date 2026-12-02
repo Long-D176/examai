@@ -56,7 +56,7 @@ export class SetMembersDto {
   @IsOptional() @IsBoolean() confirmConflicts?: boolean;
 }
 export class AddMemberDto {
-  @IsEmail() email!: string;
+  @IsEmail() @MaxLength(254) email!: string;
   @IsOptional() @IsBoolean() confirmConflicts?: boolean;
 }
 

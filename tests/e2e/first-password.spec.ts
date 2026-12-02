@@ -14,6 +14,19 @@ test('tài khoản mới bắt buộc đổi mật khẩu trước khi vào ứn
     await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText('Bạn cần đổi mật khẩu');
     await expect(page.locator('.app-shell')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Đổi mật khẩu', exact: true }).click();
+    await expect(page.getByText('Hãy nhập mật khẩu hiện tại, mật khẩu mới và xác nhận mật khẩu mới.')).toBeVisible();
+    await page.route('**/api/v1/auth/me', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      await route.continue();
+    }, { times: 1 });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByText('Đang kiểm tra phiên đăng nhập…')).toBeVisible();
+    await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
+    await expect(page.locator('input[name="password"]')).toBeVisible();
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    await page.locator('input[name="password"]').fill('Initial123!');
+    await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
     await page.locator('input[name="currentPassword"]').fill('Initial123!');
     await page.locator('input[name="newPassword"]').fill('Changed123!');
     await page.locator('input[name="confirmPassword"]').fill('Changed123!');

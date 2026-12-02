@@ -1,3 +1,4 @@
+import { recordAudit } from '../../shared/audit-log';
 import { notifyQuestionsReviewed, notifyReviewRequested } from '../notifications/notices';
 import { findSimilar, NEAR_DUPLICATE_SCORE, similarityLevel, similarityMinScore, type SimilarityDocument } from './similarity';
 import { rerankSimilar } from './similarity-embedding';
@@ -202,7 +203,7 @@ export class QuestionsService {
       if (expectedVersion !== undefined && question.version !== expectedVersion)
         throw new ConflictException(QUESTION_CHANGED_MESSAGE);
       this.validateForApproval(question);
-      await tx.auditLog.create({ data: { actorId: reviewer.id, action: 'Duyệt câu hỏi', entityType: 'Câu hỏi', entityId: id, diff: { metadata: { selfApproval: question.ownerId === reviewer.id }, version: question.version } } });
+      await recordAudit(tx, { data: { actorId: reviewer.id, action: 'Duyệt câu hỏi', entityType: 'Câu hỏi', entityId: id, diff: { metadata: { selfApproval: question.ownerId === reviewer.id }, version: question.version } } });
       await notifyQuestionsReviewed(tx, [question], true, reviewer.id);
       return tx.question.update({
         where: { id },

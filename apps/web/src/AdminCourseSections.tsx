@@ -1,3 +1,4 @@
+import { LimitedInput } from './ui';
 import { FilterBar, FilterSearch, useUrlFilters } from './FilterBar';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -324,11 +325,11 @@ export function AdminCourseSectionsPage() {
             <form className="admin-form" onSubmit={(e) => void create(e)}>
               <label className="field">
                 Mã lớp
-                <input name="code" required minLength={2} />
+                <LimitedInput maxLength={50} name="code" required minLength={2} />
               </label>
               <label className="field">
                 Tên lớp
-                <input name="name" required minLength={2} />
+                <LimitedInput maxLength={200} name="name" required minLength={2} />
               </label>
               <label className="field">
                 Môn học
@@ -746,7 +747,7 @@ export function AdminCourseSectionDetail() {
                   <form className="course-enrollment-controls" onSubmit={(e) => void add(e)}>
                     <label>
                       Thêm sinh viên theo email
-                      <input type="email" name="email" required />
+                      <LimitedInput type="email" maxLength={254} name="email" required />
                     </label>
                     <button className="button primary" disabled={busy}>
                       Thêm sinh viên
@@ -776,11 +777,11 @@ export function AdminCourseSectionDetail() {
             <form className="admin-form" onSubmit={(e) => void update(e)}>
               <label className="field">
                 Mã lớp
-                <input name="code" defaultValue={editing.code} minLength={2} required />
+                <LimitedInput maxLength={50} name="code" defaultValue={editing.code} minLength={2} required />
               </label>
               <label className="field">
                 Tên lớp
-                <input name="name" defaultValue={editing.name} minLength={2} required />
+                <LimitedInput maxLength={200} name="name" defaultValue={editing.name} minLength={2} required />
               </label>
               <label className="field">
                 Giảng viên

@@ -31,6 +31,7 @@ export class KnowledgeController {
   @Post() @UseGuards(CsrfGuard) @UseInterceptors(FileInterceptor('file', { limits: { fileSize: Number(process.env.MAX_UPLOAD_BYTES ?? 10_485_760) } })) @ApiConsumes('multipart/form-data')
   async upload(@UploadedFile() file: Express.Multer.File, @CurrentUser() user: AuthUser) {
     if (!file) throw new BadRequestException('Thiếu tệp tài liệu');
+    if (!file.buffer.length) throw new BadRequestException('Tệp tài liệu rỗng (0 B)');
     // PDF giữ đúng cách đọc cũ (số trang thật); Word/Excel/CSV/TXT chia theo đoạn thành các "phần" ~3000 ký tự.
     let kind: DocumentKind;
     try { kind = detectKind(file.originalname, file.buffer); } catch (error) {

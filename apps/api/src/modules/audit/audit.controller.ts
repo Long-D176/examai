@@ -37,6 +37,8 @@ export class AuditController {
       ...(from ? { gte: vnDate(from, false) } : {}),
       ...(to ? { lt: vnDate(to, true) } : {}),
     };
+    if (createdAt.gte && createdAt.lt && createdAt.gte >= createdAt.lt)
+      throw new BadRequestException('Từ ngày phải trước hoặc bằng Đến ngày');
     // Tên đối tượng chỉ có với kỳ thi: tìm id kỳ thi theo tiêu đề rồi khớp entityId.
     const matchedExamIds = term
       ? (await this.prisma.exam.findMany({ where: { title: { contains: term, mode: 'insensitive' } }, select: { id: true }, take: 200 })).map((exam) => exam.id)

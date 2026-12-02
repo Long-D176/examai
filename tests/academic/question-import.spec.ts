@@ -1,4 +1,4 @@
-﻿import ExcelJS from '../../apps/api/node_modules/exceljs';
+import ExcelJS from '../../apps/api/node_modules/exceljs';
 import { expect, test } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 import { login } from '../e2e/helpers';
@@ -44,7 +44,7 @@ for (const variant of ['light', 'dark-mobile'] as const)
     );
     await login(page, 'lecturer@examai.local');
     await page.goto('/lecturer/questions');
-    await page.getByRole('button', { name: 'Upload câu hỏi', exact: true }).click();
+    await page.getByRole('button', { name: 'Tải tệp câu hỏi', exact: true }).click();
     const panel = page.locator('.question-import');
     await expect(panel.getByLabel('Môn học', { exact: true })).toHaveValue('');
     const name = variant === 'light' ? 'cau-hoi-hoc-may.xlsx' : 'cau-hoi-chua-co-do-kho.xlsx';
@@ -73,7 +73,7 @@ for (const variant of ['light', 'dark-mobile'] as const)
         buffer: Buffer.from(await workbook.xlsx.writeBuffer()),
       });
     const responsePromise = page.waitForResponse((r) => r.url().endsWith('/imports/preview'));
-    await panel.getByRole('button', { name: 'Xem trước import', exact: true }).click();
+    await panel.getByRole('button', { name: 'Xem trước khi nhập', exact: true }).click();
     const response = await responsePromise;
     expect(response.status()).toBe(201);
     const preview = await response.json();

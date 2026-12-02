@@ -3,6 +3,10 @@ import ExcelJS from 'exceljs';
 import { detectKind, readTable } from './read';
 
 describe('account table formats', () => {
+  it('báo dòng và số cột trong CSV lỗi dùng cho nhập tài khoản hoặc sinh viên', async () => {
+    const csv = 'a,b,c,d,e,f,g,h\n1,2,3,4,5,6,7,8\n1,2,3,4,5,6,7,8\n1,2';
+    await expect(readTable('tai-khoan.csv', Buffer.from(csv))).rejects.toThrow('Dòng 4 có 2 cột, cần 8 cột');
+  });
   it('reads BOM JSON objects with ordered union of columns and scalar cells', async () => {
     const data = '\uFEFF' + JSON.stringify([{ 'Họ tên': 'Nguyễn An', Email: 'an@test.local' }, { Email: null, 'Mã SV': 123, Active: true }]);
     expect(await readTable('users.JSON', Buffer.from(data))).toEqual([

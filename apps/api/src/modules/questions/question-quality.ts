@@ -106,14 +106,31 @@ function copiedOptions(content: string) {
   return marks.map((mark, index) => text.slice(mark.end, marks[index + 1]?.start ?? text.length).trim());
 }
 
-export function nearDuplicatePairs(questions: { id: string; content: string }[]) {
-  const tokens = (value: string) => new Set(normalize(value).replace(/[^\p{L}\p{N}\s]/gu, ' ').split(' ').filter((word) => word.length > 2));
+const comparisonText = (value: string) => normalize(value)
+  .replace(/[^\p{L}\p{N}\p{M}\s+*/=<>-]/gu, ' ')
+  .replace(/\s*([+*/=<>-])\s*/gu, '$1')
+  .replace(/\s+/gu, ' ').trim();
+
+export function nearDuplicatePairs(questions: { id: string; content: string; options?: { content: string }[] }[]) {
+  const prepared = questions.map(({ id, content, options }) => {
+    const text = comparisonText(content);
+    return {
+      id, text,
+      tokens: new Set(text.match(/[\p{L}\p{M}]{3,}|\p{N}+|[+*/=<>-]/gu) ?? []),
+      options: options && new Set(options.map((option) => comparisonText(option.content)).filter(Boolean)),
+    };
+  });
   const pairs: { firstId: string; secondId: string; similarity: number }[] = [];
-  for (let i = 0; i < questions.length; i++) for (let j = i + 1; j < questions.length; j++) {
-    const a = tokens(questions[i].content); const b = tokens(questions[j].content);
-    const union = new Set([...a, ...b]).size;
-    const similarity = union ? [...a].filter((word) => b.has(word)).length / union : 1;
-    if (similarity >= 0.85) pairs.push({ firstId: questions[i].id, secondId: questions[j].id, similarity });
+  for (let i = 0; i < prepared.length; i++) for (let j = i + 1; j < prepared.length; j++) {
+    const a = prepared[i]; const b = prepared[j];
+    const secondOptions = b.options;
+    if (a.options?.size && secondOptions?.size && ![...a.options].some((option) => secondOptions.has(option))) continue;
+    const exactOnly = Math.min(a.tokens.size, b.tokens.size) < 4
+      || !/[\p{L}\p{M}]{3,}/u.test(a.text) || !/[\p{L}\p{M}]{3,}/u.test(b.text);
+    const similarity = exactOnly
+      ? Number(Boolean(a.text) && a.text === b.text)
+      : [...a.tokens].filter((token) => b.tokens.has(token)).length / new Set([...a.tokens, ...b.tokens]).size;
+    if (similarity >= 0.85) pairs.push({ firstId: a.id, secondId: b.id, similarity });
   }
   return pairs;
 }

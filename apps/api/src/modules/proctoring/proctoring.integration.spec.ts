@@ -32,7 +32,7 @@ describe('proctoring', () => {
     if (!new URL(process.env.DATABASE_URL ?? '').pathname.endsWith('_test')) throw new Error('Fixture requires an isolated database ending in _test');
     ids.lecturer = (await prisma.user.create({ data: { email: `pr-lecturer-${suffix}@test.local`, displayName: 'GV', passwordHash: 'test', role: 'LECTURER' } })).id;
     ids.other = (await prisma.user.create({ data: { email: `pr-other-${suffix}@test.local`, displayName: 'GV khác', passwordHash: 'test', role: 'LECTURER' } })).id;
-    for (let index = 0; index < 8; index++) ids.students.push((await prisma.user.create({ data: { email: `pr-student-${suffix}-${index}@test.local`, displayName: `SV ${index}`, passwordHash: 'test', role: 'STUDENT' } })).id);
+    for (let index = 0; index < 9; index++) ids.students.push((await prisma.user.create({ data: { email: `pr-student-${suffix}-${index}@test.local`, displayName: `SV ${index}`, passwordHash: 'test', role: 'STUDENT' } })).id);
     ids.subject = (await prisma.subject.create({ data: { code: `PR-${suffix}`, name: 'Proctoring' } })).id;
     const options = [0, 1, 2, 3].map((position) => ({ position, content: `Phương án ${position}`, isCorrect: position === 0 }));
     for (let index = 0; index < QUESTIONS; index++) ids.questions.push((await prisma.question.create({ data: { ownerId: ids.lecturer, subjectId: ids.subject, content: `Câu ${index} về giám sát thi`, source: 'proctoring-test', status: 'APPROVED', difficulty: 'MEDIUM', options: { create: options } } })).id);
@@ -73,6 +73,30 @@ describe('proctoring', () => {
     expect(await check('IP_CHANGE')).toBeGreaterThan(0); // mã server, client không được tự gửi
     expect(await check('visibility_hidden')).toBeGreaterThan(0);
     expect((await validate(plainToInstance(ProctorBatchDto, { events: Array.from({ length: 51 }, () => event('COPY')) }))).length).toBeGreaterThan(0);
+  });
+
+  it('ba lần tải lại với các phiên cũ không làm tăng rủi ro lên cao', async () => {
+    const studentId = ids.students[8];
+    const view = await attempts.start(ids.exam!, studentId, meta('10.0.88.1'));
+    const expiresAt = new Date(Date.now() + 3_600_000);
+    const prior = new Date(Date.now() - 60_000);
+    await prisma.session.createMany({ data: [
+      { userId: studentId, tokenHash: randomUUID(), expiresAt, createdAt: prior, lastSeenAt: new Date() },
+      { userId: studentId, tokenHash: randomUUID(), expiresAt, createdAt: prior, lastSeenAt: prior },
+      { userId: studentId, tokenHash: randomUUID(), expiresAt, createdAt: prior, lastSeenAt: new Date(), revokedAt: new Date() },
+    ] });
+    for (let index = 0; index < 3; index++) {
+      await service.ingest(view.attempt_id, studentId, [event('PAGE_RELOAD')], meta('10.0.88.1'));
+    }
+    expect(await types(view.attempt_id)).toEqual(['PAGE_RELOAD', 'PAGE_RELOAD', 'PAGE_RELOAD']);
+    const report = await service.integrity(ids.exam!, lecturer());
+    const item = report.items.find(({ attemptId }) => attemptId === view.attempt_id);
+    expect(item?.riskLevel).toBe('LOW');
+    expect(item?.flags.map(({ code }) => code)).not.toContain('CONCURRENT_LOGIN');
+    await service.ingest(view.attempt_id, studentId, [event('MULTI_MONITOR'), event('MULTI_MONITOR')], meta('10.0.88.1'));
+    await service.ingest(view.attempt_id, studentId, [event('MULTI_MONITOR')], meta('10.0.88.1'));
+    const monitor = await prisma.proctoringEvent.findMany({ where: { attemptId: view.attempt_id, type: 'MULTI_MONITOR' } });
+    expect(monitor).toMatchObject([{ severity: 'INFO' }]);
   });
 
   it('records start IP/UA, answer history, IP and device changes', async () => {
@@ -202,7 +226,7 @@ describe('proctoring', () => {
     expect(report.items[0].attemptId).toBe(view.attempt_id);
     expect(report.items[0].riskLevel).not.toBe('LOW');
     expect(report.items[0].flags.map((f) => f.code)).toEqual(expect.arrayContaining(['COPY', 'DEVTOOLS_KEY', 'TAB_HIDDEN', 'INPUT_IDLE', 'ANSWER_BURST']));
-    expect(report.summary.attempts).toBe(8);
+    expect(report.summary.attempts).toBe(9);
     await expect(service.integrity(ids.exam!, { id: ids.other!, role: 'LECTURER' } as AuthUser)).rejects.toBeInstanceOf(NotFoundException);
 
     const timeline = await service.timeline(ids.exam!, view.attempt_id, lecturer());

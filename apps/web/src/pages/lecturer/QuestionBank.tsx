@@ -33,23 +33,21 @@ export function QuestionBank({ user, setError }: { user: User } & ErrorProp) {
   const [confirmApprove, setConfirmApprove] = useState(false);
   const [rejectTarget, setRejectTarget] = useState<Question | null>(null);
   const [focusedQuestionId, setFocusedQuestionId] = useState('');
+  const [lastChangedQuestion, setLastChangedQuestion] = useState<Question | null>(null);
   const [actionBusyId, setActionBusyId] = useState('');
   const [rejectBusy, setRejectBusy] = useState(false);
   const requestSequence = useRef(0);
-  const refresh = () => {
+  const refresh = (showLoading = true) => {
     const sequence = ++requestSequence.current;
-    setLoading(true);
-    return Promise.all([
-      api<{ items: Question[]; pagination: typeof pagination; summary: typeof summary; qualityCounts?: Record<string, number> }>(`/questions?page=${page}&limit=25&sort=${sort === 'subject' ? 'subject' : 'recent'}&search=${encodeURIComponent(query)}${filter === 'ALL' ? '' : `&status=${filter}`}${subjectFilter === 'ALL' ? '' : `&subjectId=${subjectFilter}`}${difficultyFilter === 'ALL' ? '' : `&difficulty=${difficultyFilter}`}${qualityFilter === 'ALL' ? '' : `&quality=${qualityFilter}`}`),
-      api<{ items: Subject[] }>('/subjects'),
-    ])
-      .then(([q, s]) => {
+    if (showLoading) setLoading(true);
+    return api<{ items: Question[]; pagination: typeof pagination; summary: typeof summary; subjects: Subject[]; qualityCounts?: Record<string, number> }>(`/questions?page=${page}&limit=25&sort=${sort === 'subject' ? 'subject' : 'recent'}&search=${encodeURIComponent(query)}${filter === 'ALL' ? '' : `&status=${filter}`}${subjectFilter === 'ALL' ? '' : `&subjectId=${subjectFilter}`}${difficultyFilter === 'ALL' ? '' : `&difficulty=${difficultyFilter}`}${qualityFilter === 'ALL' ? '' : `&quality=${qualityFilter}`}`)
+      .then((q) => {
         if (sequence !== requestSequence.current) return;
         setQuestions(q.items);
         setPagination(q.pagination);
         setSummary(q.summary);
         setQualityCounts(q.qualityCounts ?? null);
-        setSubjects(s.items);
+        setSubjects(q.subjects);
       })
       .catch((e) => { if (sequence === requestSequence.current) setError(e.message); })
       .finally(() => { if (sequence === requestSequence.current) setLoading(false); });
@@ -59,14 +57,22 @@ export function QuestionBank({ user, setError }: { user: User } & ErrorProp) {
     void refreshRef.current();
   }, [page, query, filter, subjectFilter, difficultyFilter, qualityFilter, sort, refreshRef]);
   const visible = questions;
-  const focusedQuestion = visible.find((question) => question.id === focusedQuestionId) ?? visible[0] ?? null;
+  const focusedQuestion = visible.find((question) => question.id === focusedQuestionId)
+    ?? (lastChangedQuestion?.id === focusedQuestionId ? lastChangedQuestion : visible[0] ?? null);
   async function action(id: string, name: string) {
     setActionBusyId(id);
     try {
       // Duyệt kèm phiên bản đang hiển thị: server từ chối nếu câu đã bị sửa sau khi người duyệt đọc.
       const version = name === 'approve' ? visible.find((question) => question.id === id)?.version : undefined;
       setNotice('');
-      await api(`/questions/${id}/${name}`, { method: 'POST', ...(version === undefined ? {} : { body: JSON.stringify({ version }) }) });
+      const saved = await api<Partial<Question>>(`/questions/${id}/${name}`, { method: 'POST', ...(version === undefined ? {} : { body: JSON.stringify({ version }) }) });
+      const existing = visible.find((question) => question.id === id);
+      if (existing && saved.status) {
+        const updated = { ...existing, ...saved };
+        setQuestions((rows) => rows.map((row) => row.id === id ? updated : row));
+        setFocusedQuestionId(id);
+        setLastChangedQuestion(updated);
+      }
       // Thay thông báo cũ (vd. "Đã tạo câu hỏi nháp") bằng kết quả của thao tác vừa làm.
       const done: Record<string, string> = {
         approve: 'Đã phê duyệt câu hỏi.',
@@ -74,7 +80,7 @@ export function QuestionBank({ user, setError }: { user: User } & ErrorProp) {
         archive: 'Đã lưu trữ câu hỏi.',
       };
       if (done[name]) setNotice(done[name]);
-      await refresh();
+      await refresh(false);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -127,7 +133,7 @@ export function QuestionBank({ user, setError }: { user: User } & ErrorProp) {
               <Plus size={18} /> Tạo câu hỏi
             </button>
             <button className="button secondary" onClick={() => setImportOpen(true)}>
-              <Upload size={18} /> Upload câu hỏi
+              <Upload size={18} /> Tải tệp câu hỏi
             </button>
           </div>
         }
@@ -140,8 +146,8 @@ export function QuestionBank({ user, setError }: { user: User } & ErrorProp) {
       {importOpen && <QuestionImport subjects={subjects} onClose={() => setImportOpen(false)} onImported={() => { void refresh(); }} />}
       {!importOpen && <>
       {confirmApprove && <Modal title="Xác nhận duyệt câu hỏi" onClose={() => setConfirmApprove(false)}><p>Bạn đã chọn {selectedIds.length} câu PENDING trong trang hiện tại. Server sẽ kiểm tra quyền môn học, trạng thái và điều kiện từng câu.</p><div className="form-actions"><button className="button secondary" onClick={() => setConfirmApprove(false)}>Hủy</button><button className="button primary" onClick={() => { setConfirmApprove(false); void approveAll(); }}>Duyệt {selectedIds.length} câu</button></div></Modal>}
-      {rejectTarget && <Modal title="Từ chối câu hỏi" onClose={() => !rejectBusy && setRejectTarget(null)}><form className="form-grid" onSubmit={(event) => { event.preventDefault(); const form = event.currentTarget; const data = new FormData(form); void rejectQuestion(rejectTarget.id, String(data.get('reason') ?? '')); }}><label className="field"><span className="field-label">Lý do từ chối (bắt buộc)</span><textarea name="reason" required minLength={2} autoFocus placeholder="Nêu rõ nội dung cần sửa" /></label><div className="form-actions"><button type="button" className="button secondary" disabled={rejectBusy} onClick={() => setRejectTarget(null)}>Hủy</button><button className="button primary" disabled={rejectBusy}>{rejectBusy ? 'Đang gửi...' : 'Gửi về bản nháp'}</button></div></form></Modal>}
-      {!subjects.length && (
+      {rejectTarget && <Modal title="Từ chối câu hỏi" onClose={() => !rejectBusy && setRejectTarget(null)}><form className="form-grid" onSubmit={(event) => { event.preventDefault(); const form = event.currentTarget; const data = new FormData(form); void rejectQuestion(rejectTarget.id, String(data.get('reason') ?? '')); }}><label className="field"><span className="field-label">Lý do từ chối (bắt buộc)</span><textarea name="reason" maxLength={1000} required minLength={2} autoFocus placeholder="Nêu rõ nội dung cần sửa" /></label><div className="form-actions"><button type="button" className="button secondary" disabled={rejectBusy} onClick={() => setRejectTarget(null)}>Hủy</button><button className="button primary" disabled={rejectBusy}>{rejectBusy ? 'Đang gửi...' : 'Gửi về bản nháp'}</button></div></form></Modal>}
+      {!loading && !subjects.length && summary.total === 0 && (
         <Notice tone="info">
           Bạn chưa được phân công môn học. Vui lòng liên hệ kỹ thuật viên để được cấp quyền.
         </Notice>

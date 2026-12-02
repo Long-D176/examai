@@ -24,7 +24,7 @@ test('academic lifecycle through authenticated HTTP and three role screens', asy
   try {
     const a = await session(admin.email); const l = await session(lecturer.email); const s = await session(student.email);
     expect((await a.context.post('semesters', { data: {} })).status()).toBe(403);
-    const subjectResponse = await a.context.post('subjects', { headers: a.headers, data: { code: `DB-${suffix}`, name: 'Cơ sở dữ liệu nghiệm thu' } });
+    const subjectResponse = await a.context.post('subjects', { headers: a.headers, data: { code: `DB-${suffix}`, name: `Cơ sở dữ liệu nghiệm thu ${suffix}` } });
     expect(subjectResponse.status()).toBe(201); const subject = await subjectResponse.json();
     const semesterData = { code: `HK-${suffix}`, name: 'Học kỳ nghiệm thu', academicYear: '2026-2027', startsAt: '2026-01-01', endsAt: '2027-01-01' };
     expect((await a.context.post('semesters', { headers: a.headers, data: { ...semesterData, endsAt: '2025-01-01' } })).status()).toBe(403);
@@ -133,15 +133,22 @@ test('academic lifecycle through authenticated HTTP and three role screens', asy
     const start = await s.context.post(`exams/${exam.id}/attempts`, { headers: s.headers });
     expect(start.status()).toBe(201); const attempt = await start.json();
     expect(JSON.stringify(attempt)).not.toMatch(/isCorrect|correct_option|explanation|context/);
+    expect(attempt).not.toHaveProperty('questions');
+    const paper = await s.context.get(`attempts/${attempt.attempt_id}/questions`);
+    expect(paper.status()).toBe(200);
+    const { questions: examQuestions } = await paper.json();
+    expect(JSON.stringify(examQuestions)).not.toMatch(/isCorrect|correct_option|explanation|context|seed/i);
     const correct = await prisma.examQuestionOption.findFirstOrThrow({ where: { examQuestion: { examId: exam.id }, isCorrect: true } });
-    expect((await s.context.put(`attempts/${attempt.attempt_id}/answers/${attempt.questions[0].attempt_question_id}`, { headers: s.headers, data: { revision: 1, flagged: false, selected_option_id: correct.id } })).status()).toBe(200);
+    expect((await s.context.put(`attempts/${attempt.attempt_id}/answers/${examQuestions[0].attempt_question_id}`, { headers: s.headers, data: { revision: 1, flagged: false, selected_option_id: correct.id } })).status()).toBe(200);
     expect((await s.context.post(`attempts/${attempt.attempt_id}/submit`, { headers: s.headers })).status()).toBe(201);
     const adminReport = await a.context.get(`admin/reports/exams?subjectId=${subject.id}&creatorId=${lecturer.id}`);
     expect(adminReport.status()).toBe(200);
     expect((await adminReport.json()).items.some((item: { id: string }) => item.id === exam.id)).toBe(true);
     const adminStatistics = await a.context.get(`exams/${exam.id}/statistics`);
     expect(adminStatistics.status()).toBe(200);
-    expect(JSON.stringify(await adminStatistics.json())).toContain(importedQuestion.content);
+    expect(JSON.stringify(await adminStatistics.json())).not.toContain(importedQuestion.content);
+    const lecturerStatistics = await l.context.get(`exams/${exam.id}/statistics`);
+    expect(JSON.stringify(await lecturerStatistics.json())).toContain(importedQuestion.content);
     const attemptPageResponse = await l.context.get(`exams/${exam.id}/attempts?page=1&limit=1`);
     expect(attemptPageResponse.status()).toBe(200);
     const attemptPage = await attemptPageResponse.json();
@@ -202,9 +209,9 @@ test('academic lifecycle through authenticated HTTP and three role screens', asy
         await expect(page.locator('.exam-create-form select[name="semesterId"]')).toHaveValue(semester.id);
         await expect(page.getByRole('button', { name: 'Lưu nháp và tiếp tục', exact: true })).toBeVisible();
         await page.getByRole('link', { name: 'Ngân hàng câu hỏi', exact: true }).click();
-        await page.getByRole('button', { name: 'Upload câu hỏi', exact: true }).click();
+        await page.getByRole('button', { name: 'Tải tệp câu hỏi', exact: true }).click();
         await page.locator('input[type="file"][name="file"]').setInputFiles({ name: 'preview.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify([{ id: `ui-${suffix}`, source: 'acceptance-ui-import', question: `IMPORT_PREVIEW_UI_${suffix}`, options: ['Một', 'Hai', 'Ba', 'Bốn'], correct_answer: 0, difficulty: 'EASY' }])) });
-        await page.getByRole('button', { name: 'Xem trước import', exact: true }).click();
+        await page.getByRole('button', { name: 'Xem trước khi nhập', exact: true }).click();
         const totalRows = page.locator('.qi-metrics > div').filter({ has: page.getByText('dòng', { exact: true }) });
         await expect(totalRows.locator('strong')).toHaveText('1');
         await expect(page.getByRole('button', { name: /Nhập 1 câu/ })).toBeVisible();

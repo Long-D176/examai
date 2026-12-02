@@ -417,6 +417,8 @@ model Exam {
   status             ExamStatus      @default(DRAFT)
   shuffleQuestions   Boolean         @default(true)
   shuffleOptions     Boolean         @default(true)
+  /// Null phát toàn bộ câu đã chốt. Giá trị khác null lấy mẫu khi tạo bài làm.
+  questionsPerAttempt Int?
   publishedAt        DateTime?
   resultsPublishedAt DateTime?
   showScore          Boolean         @default(false)

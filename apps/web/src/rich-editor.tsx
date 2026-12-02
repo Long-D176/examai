@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { EditorContent, useEditor, type Editor } from '@tiptap/react';
+import { EditorContent, Extension, useEditor, type Editor } from '@tiptap/react';
+import { Plugin } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
 import Subscript from '@tiptap/extension-subscript';
 import Superscript from '@tiptap/extension-superscript';
@@ -57,11 +58,22 @@ export function RichEditor({
   changeRef.current = onChange;
   const submitRef = useRef(onSubmitShortcut);
   submitRef.current = onSubmitShortcut;
+  const maxLength = compact ? 2000 : 5000;
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ heading: false, horizontalRule: false, link: false, ...(compact ? { bulletList: false, orderedList: false, listItem: false, codeBlock: false, blockquote: false } : {}) }),
       Subscript,
       Superscript,
+      Extension.create({
+        name: 'textLengthLimit',
+        addProseMirrorPlugins() {
+          const length = (doc: typeof this.editor.state.doc) => doc.textBetween(0, doc.content.size, '\n').trim().length;
+          return [new Plugin({
+            filterTransaction: (transaction, previous) => !transaction.docChanged || transaction.getMeta('loadExistingText') === true
+              || length(transaction.doc) <= Math.max(maxLength, length(previous.doc)),
+          })];
+        },
+      }),
     ],
     content: initialHtml,
     shouldRerenderOnTransaction: true,
@@ -87,10 +99,11 @@ export function RichEditor({
   });
   useEffect(() => {
     if (!editor) return;
-    editor.commands.setContent(initialHtml, { emitUpdate: false });
+    editor.chain().setMeta('loadExistingText', true).setContent(initialHtml, { emitUpdate: false }).run();
     if (autoFocus) editor.commands.focus('end');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor, resetKey]);
+  const length = editor?.getText({ blockSeparator: '\n' }).trim().length ?? 0;
   return (
     <div className={`rich-editor${compact ? ' compact' : ''}${invalid ? ' invalid' : ''}${editor?.isEmpty ? ' is-empty' : ''}`}>
       {editor && (
@@ -114,6 +127,7 @@ export function RichEditor({
         </div>
       )}
       <EditorContent editor={editor} />
+      {length >= maxLength * 0.8 && <small className="field-help">{length}/{maxLength} ký tự</small>}
     </div>
   );
 }

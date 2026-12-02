@@ -1,4 +1,4 @@
-﻿import { PageFileDrop, selectPageFile } from '../../PageFileDrop';
+import { PageFileDrop, selectPageFile } from '../../PageFileDrop';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   AlertCircle,
@@ -15,8 +15,8 @@ import {
   Upload,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { api, apiDownload } from '../../api';
-import { difficultyLabel } from '../../format';
+import { api, apiDownload, ApiRequestError } from '../../api';
+import { difficultyLabel, formatFileSize } from '../../format';
 import { RichContent, textToHtml } from '../../rich-text';
 import { RichEditor } from '../../rich-editor';
 import { Close, Field, Notice, Panel } from '../../ui';
@@ -382,6 +382,7 @@ export function QuestionImport({
 }) {
   const navigate = useNavigate();
   const [file, setFile] = useState<File | null>(null);
+  const [fileInvalid, setFileInvalid] = useState(false);
   const [subjectId, setSubjectId] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -397,8 +398,13 @@ export function QuestionImport({
   const [over, setOver] = useState(false);
   function pickFile(next: File) {
     if (busy || preview || result) return;
-    try { setFile(selectPageFile([next], '.xlsx,.csv,.docx,.json,.jsonl')); setError(''); }
-    catch (cause) { setError((cause as Error).message); }
+    setFile(next);
+    setFileInvalid(false);
+    try {
+      selectPageFile([next], '.xlsx,.csv,.docx,.json,.jsonl');
+      if (!next.size) throw new Error('Tệp câu hỏi rỗng (0 B).');
+      setError('');
+    } catch (cause) { setFileInvalid(true); setError((cause as Error).message); }
   }
   const stop = useRef(false);
   const mounted = useRef(true);
@@ -472,7 +478,7 @@ export function QuestionImport({
     }
   }
   async function previewFile() {
-    if (!file) return;
+    if (!file || fileInvalid) return;
     setBusy(true);
     setError('');
     try {
@@ -485,6 +491,7 @@ export function QuestionImport({
       setFilter('ALL');
       if (!subjectId) void suggestSubject(data.id);
     } catch (cause) {
+      if (cause instanceof ApiRequestError && [400, 413, 415].includes(cause.status)) setFileInvalid(true);
       setError((cause as Error).message);
     } finally {
       setBusy(false);
@@ -576,7 +583,7 @@ export function QuestionImport({
     [];
   return (
     <Panel
-      title="Upload câu hỏi"
+      title="Tải tệp câu hỏi"
       action={
         <Close
           onClick={() => {
@@ -587,7 +594,7 @@ export function QuestionImport({
       }
     >
       <div className="question-import">
-        <PageFileDrop enabled={!preview && !result && !busy} destination="câu hỏi" accept=".xlsx,.csv,.docx,.json,.jsonl" onFile={pickFile} onError={setError} onDraggingChange={setOver} />
+        <PageFileDrop enabled={!preview && !result && !busy} destination="câu hỏi" accept=".xlsx,.csv,.docx,.json,.jsonl" onFile={pickFile} onError={(message) => { setFileInvalid(true); setError(message); }} onDraggingChange={setOver} />
         <ol className="qi-steps" aria-label="Các bước nhập câu hỏi">
           {['Tải tệp', 'Rà soát', 'Hoàn tất'].map((name, i) => (
             <li
@@ -624,7 +631,7 @@ export function QuestionImport({
                     <strong>{file?.name ?? 'Kéo tệp câu hỏi vào đây'}</strong>
                     <small>
                       {busy ? 'Đang kiểm tra tệp…' : file
-                        ? `${fileSize(file.size)} · sẵn sàng kiểm tra`
+                        ? `${formatFileSize(file.size)} · ${fileInvalid ? 'Tệp lỗi, hãy chọn lại' : 'sẵn sàng kiểm tra'}`
                         : 'Excel, CSV, Word, JSON hoặc JSONL · tối đa 5.000 dòng'}
                     </small>
                   </span>
@@ -645,11 +652,11 @@ export function QuestionImport({
                   <p>Có thể thả tệp ở bất kỳ đâu trên trang. Bạn sẽ rà soát và sửa từng dòng trước khi nhập.</p>
                   <button
                     className="button primary"
-                    disabled={!file || busy}
+                    disabled={!file || fileInvalid || busy}
                     onClick={() => void previewFile()}
                   >
                     <Upload size={16} aria-hidden="true" />
-                    {busy ? 'Đang kiểm tra...' : 'Xem trước import'}
+                    {busy ? 'Đang kiểm tra...' : 'Xem trước khi nhập'}
                   </button>
                 </div>
               </div>
@@ -965,10 +972,4 @@ export function QuestionImport({
 // Bỏ mã lỗi kỹ thuật ở đầu (vd "empty_option: ") khi hiển thị cho giảng viên.
 function plain(message: string) {
   return message.replace(/^[a-z_]+:\s*/, '');
-}
-
-function fileSize(bytes: number) {
-  return bytes < 1024 * 1024
-    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
-    : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }

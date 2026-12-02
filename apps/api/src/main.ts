@@ -1,7 +1,6 @@
 import 'reflect-metadata';
 import { config } from 'dotenv';
 import { resolve } from 'node:path';
-import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
@@ -11,6 +10,8 @@ import { cookieNames } from './shared/cookies';
 import { AppModule } from './app.module';
 import { ApiExceptionFilter } from './shared/api-exception.filter';
 import { RequestIdMiddleware } from './shared/request-id.middleware';
+import { apiCache } from './shared/api-cache.middleware';
+import { vietnameseValidationPipe } from './shared/validation';
 import { createHttpAdapter, siteBoundary } from './shared/site-boundary';
 
 config({ path: [resolve(process.cwd(), '.env'), resolve(process.cwd(), '../../.env')], quiet: true });
@@ -25,12 +26,11 @@ export async function bootstrap() {
   // Production chỉ Caddy đặt HSTS để tránh header lặp từ upstream.
   app.use(helmet({ hsts: process.env.NODE_ENV === 'production' ? false : undefined }));
   app.use(cookieParser());
+  app.use(apiCache);
   app.enableCors({ origin, credentials: true });
   app.use(new RequestIdMiddleware().use);
   app.use(siteBoundary());
-  app.useGlobalPipes(
-    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
-  );
+  app.useGlobalPipes(vietnameseValidationPipe());
   app.useGlobalFilters(new ApiExceptionFilter());
   if (swaggerEnabled()) {
     const config = new DocumentBuilder()

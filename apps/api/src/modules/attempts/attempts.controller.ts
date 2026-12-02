@@ -10,6 +10,15 @@ import { AttemptsService } from './attempts.service';
 import { RecordQuestionTimeDto, SaveAnswerDto } from './dto';
 import { attemptRequest } from './attempt-device';
 
+export function studentAttempt(view: Awaited<ReturnType<AttemptsService['view']>>) {
+  const { questions, ...metadata } = view;
+  const question_count = questions.length;
+  if (!view.proctoring.require_fullscreen) return { ...view, question_count };
+  const answer_state = questions.map(({ attempt_question_id, selected_option_id, revision, flagged }) =>
+    ({ attempt_question_id, selected_option_id, revision, flagged }));
+  return { ...metadata, question_count, answer_state };
+}
+
 @ApiTags('attempts')
 @Controller()
 @UseGuards(AuthGuard, RolesGuard)
@@ -19,8 +28,8 @@ export class AttemptsController {
 
   @Post('exams/:id/attempts')
   @UseGuards(CsrfGuard)
-  start(@Param('id') id: string, @CurrentUser() user: AuthUser, @Req() request: Request) {
-    return this.attempts.start(id, user.id, attemptRequest(request));
+  async start(@Param('id') id: string, @CurrentUser() user: AuthUser, @Req() request: Request) {
+    return studentAttempt(await this.attempts.start(id, user.id, attemptRequest(request)));
   }
   @Get('attempts/:id/state')
   @Header('Cache-Control', 'no-store')
@@ -29,8 +38,13 @@ export class AttemptsController {
   }
   @Get('attempts/:id')
   @Header('Cache-Control', 'no-store')
-  get(@Param('id') id: string, @CurrentUser() user: AuthUser, @Req() request: Request) {
-    return this.attempts.view(id, user.id, attemptRequest(request));
+  async get(@Param('id') id: string, @CurrentUser() user: AuthUser, @Req() request: Request) {
+    return studentAttempt(await this.attempts.view(id, user.id, attemptRequest(request)));
+  }
+  @Get('attempts/:id/questions')
+  @Header('Cache-Control', 'no-store')
+  questions(@Param('id') id: string, @CurrentUser() user: AuthUser, @Req() request: Request) {
+    return this.attempts.questions(id, user.id, attemptRequest(request));
   }
   @Put('attempts/:id/answers/:questionId')
   @UseGuards(CsrfGuard)

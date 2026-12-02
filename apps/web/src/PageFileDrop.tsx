@@ -5,7 +5,7 @@ import { FileUp } from 'lucide-react';
 /** Máy chủ vẫn kiểm nội dung và giới hạn; client chỉ kiểm số lượng và đuôi. */
 export function selectPageFile(files: ArrayLike<File>, accept: string,
   singleError = 'Vui lòng chỉ chọn một tệp.',
-  typeError = `Định dạng chưa được hỗ trợ. Chọn tệp ${accept}.`,
+  typeError = `Định dạng không hỗ trợ, chỉ nhận ${accept.split(',').map((extension) => extension.trim()).join(', ')}.`,
 ): File {
   if (files.length !== 1) throw new Error(singleError);
   const file = files[0];

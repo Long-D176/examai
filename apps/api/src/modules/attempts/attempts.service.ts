@@ -19,6 +19,7 @@ import { retryOnTransactionConflict } from '../../shared/transaction-conflict';
 import { AttemptSignals } from '../proctoring/attempt-signals';
 import type { RequestMeta } from '../proctoring/net';
 import { assertAttemptTab, otherDevice, requireDeviceCookie } from './attempt-device';
+import { drawAttemptQuestions } from './attempt-question-pool';
 
 const NO_META: RequestMeta = { ip: null, userAgent: null };
 
@@ -75,7 +76,6 @@ export class AttemptsService {
       );
     }
     if (meta.deviceHash === null) throw requireDeviceCookie();
-    const questions = exam.shuffleQuestions ? this.shuffle([...exam.questions]) : exam.questions;
     try {
       const attempt = await this.prisma.$transaction(async (tx) => {
         // Khóa chia sẻ: các lượt bắt đầu chạy song song với nhau (trùng lượt đã có unique examId+studentId+attemptNumber),
@@ -94,6 +94,10 @@ export class AttemptsService {
         const startNow = await this.dbNow(tx);
         if (!current || current.admissionPaused || isExpired(latestStartAt(current), current, startNow)) throw new ForbiddenException('Kỳ thi đã đóng hoặc đang tạm dừng cho vào thi');
         if (previous.length >= current.maxAttempts) throw new ForbiddenException('Bạn đã sử dụng hết số lượt làm bài');
+        if (current.questionsPerAttempt != null && current.questionsPerAttempt > exam.questions.length)
+          throw new ConflictException('Số câu mỗi đề vượt số câu đã chốt. Hãy báo cho người tổ chức.');
+        const drawn = drawAttemptQuestions(exam.questions, current.questionsPerAttempt);
+        const questions = current.shuffleQuestions ? this.shuffle([...drawn]) : drawn;
         return tx.attempt.create({
         data: {
           examId,
@@ -201,6 +205,27 @@ export class AttemptsService {
     await this.finalizeIfExpired(id, studentId);
     await this.checkDevice(id, studentId, meta, 'open');
     await this.openTab(id, studentId, meta);
+    return this.loadView(id, studentId);
+  }
+
+  async questions(id: string, studentId: string, meta: RequestMeta) {
+    await this.checkDevice(id, studentId, meta, 'write');
+    await this.finalizeIfExpired(id, studentId);
+    const access = await this.prisma.attempt.findFirst({
+      where: { id, studentId }, select: { status: true, clientInstanceId: true, exam: { select: { frozenAt: true } } },
+    });
+    if (!access) throw new NotFoundException('Không tìm thấy bài làm');
+    assertAttemptTab(access.clientInstanceId, meta.tabId);
+    if (access.status !== 'IN_PROGRESS') throw new ConflictException('Bài thi đã kết thúc');
+    this.assertNotFrozen(access.exam);
+    const view = await this.loadView(id, studentId);
+    if (view.status !== 'IN_PROGRESS') throw new ConflictException('Bài thi đã kết thúc');
+    this.assertNotFrozen({ frozenAt: view.frozen_at });
+    await this.signals.record(this.prisma, id, 'QUESTIONS_DELIVERED', `questions:${Math.floor(Date.now() / 5_000)}`, meta);
+    return { questions: view.questions };
+  }
+
+  private async loadView(id: string, studentId: string) {
     const attempt = await this.prisma.attempt.findFirst({
       where: { id, studentId },
       include: {
@@ -234,7 +259,7 @@ export class AttemptsService {
       // Chính sách giám sát (không chứa dữ liệu nhạy cảm); client dùng để bật bộ theo dõi và hiển thị quy chế.
       proctoring: {
         level: attempt.exam.proctoringLevel,
-        require_fullscreen: attempt.exam.requireFullscreen,
+        require_fullscreen: attempt.exam.proctoringLevel !== 'OFF' && attempt.exam.requireFullscreen,
         block_copy_paste: attempt.exam.blockCopyPaste,
         max_tab_switches: attempt.exam.maxTabSwitches,
         auto_submit_on_limit: attempt.exam.autoSubmitOnLimit,

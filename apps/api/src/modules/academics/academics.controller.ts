@@ -1,3 +1,4 @@
+import { recordAudit } from '../../shared/audit-log';
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Prisma } from '@prisma/client';
@@ -15,6 +16,22 @@ import { AddMemberDto, CreateClassDto, CreateSubjectDto, CreateTopicDto, DeleteA
 const academicTables = { subject: 'Subject', topic: 'SubjectTopic', semester: 'Semester', courseSection: 'Class' } as const;
 const academicLabels = { subject: 'môn học', topic: 'chủ đề', semester: 'học kỳ', courseSection: 'lớp học phần' };
 const catalogId = new ParseUUIDPipe({ exceptionFactory: () => new BadRequestException('Mã danh mục không hợp lệ') });
+
+const subjectName = (value: string) => value.normalize('NFC').replace(/\s+/gu, ' ').trim();
+const subjectNameKey = (value: string) => subjectName(value).toLocaleLowerCase('vi');
+
+async function validateSubjectName(tx: Prisma.TransactionClient, name: string, id?: string) {
+  const normalized = subjectName(name);
+  if (normalized.length < 2) throw new BadRequestException('Tên môn học phải có ít nhất 2 ký tự');
+  const key = subjectNameKey(normalized);
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'subject-name:' + key}))`;
+  const subjects = await tx.subject.findMany({ select: { id: true, name: true } });
+  if (subjects.some((subject) => subject.id !== id && subjectNameKey(subject.name) === key)
+    && !subjects.some((subject) => subject.id === id && subjectNameKey(subject.name) === key)) {
+    throw new ConflictException({ code: 'SUBJECT_NAME_EXISTS', message: 'Tên môn học đã được sử dụng' });
+  }
+  return normalized;
+}
 
 async function lockAcademicRecord(tx: Prisma.TransactionClient, kind: keyof typeof academicTables, id: string, expected?: string, subjectId?: string) {
   const subjectFilter = subjectId ? Prisma.sql`AND "subjectId" = ${subjectId}::uuid` : Prisma.empty;
@@ -84,7 +101,7 @@ export class AcademicsController {
       if (kind === 'subject') await tx.subject.delete({ where: { id } });
       else if (kind === 'semester') await tx.semester.delete({ where: { id } });
       else await tx.courseSection.delete({ where: { id } });
-      await tx.auditLog.create({ data: { actorId: actor.id, action: 'Xóa danh mục chưa sử dụng', entityType: labels[kind], entityId: id, diff: { code: item.code, reason: dto.reason.trim() } } });
+      await recordAudit(tx, { data: { actorId: actor.id, action: 'Xóa danh mục chưa sử dụng', entityType: labels[kind], entityId: id, diff: { code: item.code, reason: dto.reason.trim() } } });
       return { success: true, id };
     });
   }
@@ -126,8 +143,9 @@ export class AcademicsController {
   @Post('subjects') @Roles('TECHNICIAN') @UseGuards(CsrfGuard)
   createSubject(@Body() dto: CreateSubjectDto, @CurrentUser() actor: AuthUser) {
     return this.prisma.$transaction(async (tx) => {
-      const subject = await tx.subject.create({ data: { code: dto.code.trim().toUpperCase(), name: dto.name.trim() } });
-      await tx.auditLog.create({ data: { actorId: actor.id, action: 'Tạo môn học', entityType: 'Môn học', entityId: subject.id } });
+      const name = await validateSubjectName(tx, dto.name);
+      const subject = await tx.subject.create({ data: { code: dto.code.trim().toUpperCase(), name } });
+      await recordAudit(tx, { data: { actorId: actor.id, action: 'Tạo môn học', entityType: 'Môn học', entityId: subject.id } });
       return subject;
     });
   }
@@ -136,8 +154,9 @@ export class AcademicsController {
   async updateSubject(@Param('id', catalogId) id: string, @Body() dto: UpdateSubjectDto, @CurrentUser() actor: AuthUser) {
     return this.prisma.$transaction(async (tx) => {
       const updatedAt = await lockAcademicRecord(tx, 'subject', id, dto.expectedUpdatedAt);
-      const item = await tx.subject.update({ where: { id }, data: { code: dto.code.trim().toUpperCase(), name: dto.name.trim(), updatedAt } });
-      await tx.auditLog.create({ data: { actorId: actor.id, action: 'Cập nhật môn học', entityType: 'Môn học', entityId: id } });
+      const name = await validateSubjectName(tx, dto.name, id);
+      const item = await tx.subject.update({ where: { id }, data: { code: dto.code.trim().toUpperCase(), name, updatedAt } });
+      await recordAudit(tx, { data: { actorId: actor.id, action: 'Cập nhật môn học', entityType: 'Môn học', entityId: id } });
       return item;
     });
   }
@@ -147,7 +166,7 @@ export class AcademicsController {
     if (!(await this.prisma.subject.findUnique({ where: { id: subjectId } }))) throw new NotFoundException('Không tìm thấy môn học');
     return this.prisma.$transaction(async (tx) => {
       const topic = await tx.subjectTopic.create({ data: { subjectId, name: dto.name.trim() } });
-      await tx.auditLog.create({ data: { actorId: actor.id, action: 'Tạo chủ đề', entityType: 'Chủ đề', entityId: topic.id } });
+      await recordAudit(tx, { data: { actorId: actor.id, action: 'Tạo chủ đề', entityType: 'Chủ đề', entityId: topic.id } });
       return topic;
     });
   }
@@ -157,7 +176,7 @@ export class AcademicsController {
     return this.prisma.$transaction(async (tx) => {
       const updatedAt = await lockAcademicRecord(tx, 'topic', topicId, dto.expectedUpdatedAt, subjectId);
       const topic = await tx.subjectTopic.update({ where: { id: topicId }, data: { name: dto.name.trim(), updatedAt } });
-      await tx.auditLog.create({ data: { actorId: actor.id, action: 'Cập nhật chủ đề', entityType: 'Chủ đề', entityId: topicId } });
+      await recordAudit(tx, { data: { actorId: actor.id, action: 'Cập nhật chủ đề', entityType: 'Chủ đề', entityId: topicId } });
       return topic;
     });
   }
@@ -169,7 +188,7 @@ export class AcademicsController {
     if (!topic) throw new NotFoundException('Không tìm thấy chủ đề');
     return this.prisma.$transaction(async (tx) => {
       await tx.subjectTopic.delete({ where: { id: topicId } });
-      await tx.auditLog.create({ data: { actorId: actor.id, action: 'Xóa chủ đề', entityType: 'Chủ đề', entityId: topicId, diff: { name: topic.name } } });
+      await recordAudit(tx, { data: { actorId: actor.id, action: 'Xóa chủ đề', entityType: 'Chủ đề', entityId: topicId, diff: { name: topic.name } } });
       return { success: true, id: topicId };
     });
   }
@@ -189,7 +208,7 @@ export class AcademicsController {
       const updatedAt = await lockAcademicRecord(tx, 'semester', id, expectedUpdatedAt);
       const before = await tx.semester.findUniqueOrThrow({ where: { id } });
       const item = await tx.semester.update({ where: { id }, data: { ...dto, code: dto.code.trim().toUpperCase(), startsAt, endsAt, mappingVerified: true, updatedAt } });
-      await tx.auditLog.create({ data: { actorId: actor.id, action: 'Xác nhận và cập nhật học kỳ', entityType: 'Học kỳ', entityId: id, diff: { before: { code: before.code, mappingVerified: before.mappingVerified }, after: { ...dto } } } });
+      await recordAudit(tx, { data: { actorId: actor.id, action: 'Xác nhận và cập nhật học kỳ', entityType: 'Học kỳ', entityId: id, diff: { before: { code: before.code, mappingVerified: before.mappingVerified }, after: { ...dto } } } });
       return item;
     });
   }
@@ -200,7 +219,7 @@ export class AcademicsController {
     return this.prisma.$transaction(async (tx) => {
       const studentCode = dto.studentCode.trim().toUpperCase();
       const profile = await tx.studentProfile.upsert({ where: { userId }, create: { userId, studentCode }, update: { studentCode } });
-      await tx.auditLog.create({ data: { actorId: actor.id, action: 'Cập nhật hồ sơ sinh viên', entityType: 'Sinh viên', entityId: userId } });
+      await recordAudit(tx, { data: { actorId: actor.id, action: 'Cập nhật hồ sơ sinh viên', entityType: 'Sinh viên', entityId: userId } });
       return profile;
     });
   }
@@ -236,7 +255,7 @@ export class AcademicsController {
     if (!assignment) throw new BadRequestException('Giảng viên chưa được phân công môn học này');
     return this.prisma.$transaction(async (tx) => {
       const item = await tx.courseSection.create({ data: { subjectId: dto.subjectId, semesterId: dto.semesterId!, lecturerId: dto.lecturerId!, code: dto.code!.trim().toUpperCase(), name: dto.name.trim(), legacyTerm: semester.name } });
-      await tx.auditLog.create({ data: { actorId: actor.id, action: 'Tạo lớp học phần', entityType: 'Lớp học phần', entityId: item.id } });
+      await recordAudit(tx, { data: { actorId: actor.id, action: 'Tạo lớp học phần', entityType: 'Lớp học phần', entityId: item.id } });
       return item;
     });
   }
@@ -267,7 +286,7 @@ export class AcademicsController {
       if (!lecturer) throw new NotFoundException('Không tìm thấy giảng viên hoạt động');
       if (!assignment) throw new BadRequestException('Giảng viên chưa được phân công môn học này');
       const item = await tx.courseSection.update({ where: { id }, data: { code: dto.code.trim().toUpperCase(), name: dto.name.trim(), lecturerId: dto.lecturerId, updatedAt } });
-      await tx.auditLog.create({ data: { actorId: actor.id, action: 'Cập nhật lớp học phần', entityType: 'Lớp học phần', entityId: id } });
+      await recordAudit(tx, { data: { actorId: actor.id, action: 'Cập nhật lớp học phần', entityType: 'Lớp học phần', entityId: id } });
       return item;
     });
   }
@@ -299,7 +318,7 @@ export class AcademicsController {
     const conflicts = dto.status === 'ENROLLED' ? await findSubjectEnrollmentConflicts(tx, [{ studentId: dto.studentId, sectionId }]) : [];
     assertConflictsConfirmed(conflicts, dto.confirmConflicts);
     const item = await tx.enrollment.upsert({ where: { sectionId_studentId: { sectionId, studentId: dto.studentId } }, create: { sectionId, studentId: dto.studentId, status: dto.status, withdrawnAt: dto.status === 'WITHDRAWN' ? new Date() : null }, update: { status: dto.status, withdrawnAt: dto.status === 'WITHDRAWN' ? new Date() : null } });
-    await tx.auditLog.create({ data: { actorId: actor.id, action: 'Cập nhật đăng ký học', entityType: 'Đăng ký học', entityId: `${sectionId}:${dto.studentId}`, diff: { status: dto.status, ...conflictAuditDiff(conflicts) } } });
+    await recordAudit(tx, { data: { actorId: actor.id, action: 'Cập nhật đăng ký học', entityType: 'Đăng ký học', entityId: `${sectionId}:${dto.studentId}`, diff: { status: dto.status, ...conflictAuditDiff(conflicts) } } });
     return item;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
   }
@@ -321,7 +340,7 @@ export class AcademicsController {
       assertConflictsConfirmed(conflicts, dto.confirmConflicts);
       await tx.enrollment.updateMany({ where: { sectionId, studentId: { notIn: dto.studentIds }, status: 'ENROLLED' }, data: { status: 'WITHDRAWN', withdrawnAt: new Date() } });
       for (const studentId of dto.studentIds) await tx.enrollment.upsert({ where: { sectionId_studentId: { sectionId, studentId } }, create: { sectionId, studentId }, update: { status: 'ENROLLED', withdrawnAt: null } });
-      await tx.auditLog.create({ data: { actorId: actor.id, action: 'Cập nhật đăng ký lớp học phần', entityType: 'Lớp học phần', entityId: sectionId, ...(conflicts.length ? { diff: conflictAuditDiff(conflicts) } : {}) } });
+      await recordAudit(tx, { data: { actorId: actor.id, action: 'Cập nhật đăng ký lớp học phần', entityType: 'Lớp học phần', entityId: sectionId, ...(conflicts.length ? { diff: conflictAuditDiff(conflicts) } : {}) } });
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
     return { success: true, count };
   }

@@ -150,7 +150,7 @@ function ActionDialog({ targets, initial, choose = false, onClose, onDone }: { t
 
       <div className="exam-action-field">
         <label htmlFor={`${uid}-reason`}>Lý do</label>
-        <input id={`${uid}-reason`} autoFocus value={reason} disabled={locked} onChange={(e) => setReason(e.target.value)} placeholder={deleting ? 'Ví dụ: Tạo nhầm kỳ thi thử nghiệm' : 'Ví dụ: Sự cố mạng phòng thi'} aria-describedby={`${uid}-reason-hint`} />
+        <input id={`${uid}-reason`} autoFocus value={reason} maxLength={1000} disabled={locked} onChange={(e) => setReason(e.target.value)} placeholder={deleting ? 'Ví dụ: Tạo nhầm kỳ thi thử nghiệm' : 'Ví dụ: Sự cố mạng phòng thi'} aria-describedby={`${uid}-reason-hint`} />
         <small id={`${uid}-reason-hint`} className={reasonOk ? 'is-ok' : undefined}>{reasonOk && <CircleCheck size={13} aria-hidden="true" />}Lưu vào nhật ký thao tác · tối thiểu 3 ký tự</small>
       </div>
       {deleting && <>

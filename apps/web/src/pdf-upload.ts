@@ -1,6 +1,6 @@
 /** Học liệu cho AI: PDF, Word, Excel, CSV, TXT, Markdown. Máy chủ kiểm lại chữ ký tệp, ở đây chỉ chặn sớm theo đuôi. */
 export const KNOWLEDGE_ACCEPT = '.pdf,.docx,.xlsx,.csv,.txt,.md';
-export const PDF_FILE_ERROR = 'Chỉ hỗ trợ tài liệu PDF, Word (.docx), Excel (.xlsx), CSV, TXT hoặc Markdown.';
+export const PDF_FILE_ERROR = 'Định dạng không hỗ trợ, chỉ nhận PDF, Word (.docx), Excel (.xlsx), CSV, TXT hoặc Markdown.';
 export const SINGLE_FILE_ERROR = 'Vui lòng chỉ chọn một tệp tài liệu.';
 
 export function isPdfFile(file: Pick<File, 'name' | 'type'>): boolean {

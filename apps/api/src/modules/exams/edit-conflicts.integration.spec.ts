@@ -117,6 +117,64 @@ describe('cảnh báo trùng lịch và khóa lạc quan', () => {
     });
   });
 
+  it('công bố năm câu toán ngắn và chỉ rõ vị trí hai câu trùng', async () => {
+    const stems = ['1+1 = ?', '2+2 = ?', '3+3 = ?', '5-1 = ?', '2*3 = ?', '1+1 = ?'];
+    const items = await Promise.all(stems.map((content) => prisma.question.create({ data: {
+      ownerId: teacher.id, subjectId, content, difficulty: 'EASY', status: 'APPROVED', source: 'test',
+      options: { create: options.map((option) => ({ ...option, content: String(option.position + 2) })) },
+    } })));
+    const clean = await fixtureExam(8);
+    const duplicate = await fixtureExam(9);
+    for (const [exam, count] of [[clean, 5], [duplicate, 6]] as const) {
+      await prisma.examScope.create({ data: { examId: exam.id, sectionId } });
+      await prisma.examSelection.createMany({ data: items.slice(0, count).map((item, baseOrder) => ({ examId: exam.id, questionId: item.id, baseOrder, weight: 1 })) });
+    }
+    await expect(examApi.questionsPerAttempt(clean.id, { expectedUpdatedAt: clean.updatedAt.toISOString(), questionsPerAttempt: 6 }, teacher))
+      .rejects.toMatchObject({ status: 400, response: { code: 'EXAM_QUESTION_POOL_SIZE' } });
+    const size = await examApi.questionsPerAttempt(clean.id, { expectedUpdatedAt: clean.updatedAt.toISOString(), questionsPerAttempt: 5 }, teacher);
+    expect(size.questionsPerAttempt).toBe(5);
+    const previewToken = (await examApi.publishPreview(clean.id, teacher)).token;
+    expect((await examApi.publish(clean.id, { previewToken }, teacher)).status).toBe('PUBLISHED');
+    await expect(examApi.questionsPerAttempt(clean.id, { expectedUpdatedAt: size.updatedAt.toISOString(), questionsPerAttempt: 2 }, teacher))
+      .rejects.toMatchObject({ status: 409 });
+    await expect(examApi.publishPreview(duplicate.id, teacher)).rejects.toMatchObject({
+      status: 400,
+      response: { code: 'EXAM_QUESTION_QUALITY', message: expect.stringContaining('Câu 1 «1+1 = ?» trùng với câu 6 «1+1 = ?»') },
+    });
+  });
+
+  it('từ chối ma trận thiếu câu trước khi ghi', async () => {
+    const draft = await fixtureExam(10);
+    const available = await prisma.question.count({ where: { subjectId, status: 'APPROVED', difficulty: 'EASY' } });
+    await expect(examApi.rules(draft.id, {
+      expectedUpdatedAt: draft.updatedAt.toISOString(), rules: [{ difficulty: 'EASY', count: available + 495, weight: 1 }],
+    }, teacher)).rejects.toMatchObject({ status: 400, response: { code: 'INSUFFICIENT_QUESTIONS', message: expect.stringContaining('Mức Dễ thiếu 495 câu') } });
+    expect(await prisma.examRule.count({ where: { examId: draft.id } })).toBe(0);
+  });
+
+  it('kiểm tra lịch khi tạo, sửa và xem trước công bố', async () => {
+    const open = new Date(start);
+    const dto = { title: 'Lịch kiểm thử', type: 'CLASS_BASED' as const, mode: 'ASYNCHRONOUS' as const, semesterId, subjectId,
+      opensAt: open.toISOString(), closesAt: new Date(+open + 2 * hour).toISOString(), durationSeconds: 3600, maxAttempts: 1 };
+    for (const [change, message] of [
+      [{ opensAt: '2020-01-01T08:00:00Z' }, 'Thời gian mở kỳ thi đã qua'],
+      [{ durationSeconds: 999999 * 60 }, 'từ 1 đến 480 phút'],
+      [{ closesAt: new Date(+open + 1000).toISOString() }, 'phải dài hơn thời lượng'],
+      [{ closesAt: new Date(+open - 1000).toISOString() }, 'phải sau thời gian mở'],
+      [{ closesAt: '2027-01-05T10:00:00Z' }, 'Kỳ thi phải nằm trong Học kỳ kiểm thử'],
+    ] as const) {
+      await expect(examApi.create({ ...dto, ...change }, teacher)).rejects.toMatchObject({ status: 400, message: expect.stringContaining(message) });
+      await expect(examApi.create({ ...dto, ...change, type: 'CENTRALIZED' }, admin)).rejects.toMatchObject({ status: 400, message: expect.stringContaining(message) });
+    }
+    const valid = await examApi.create(dto, teacher);
+    examIds.push(valid.id);
+    await expect(examApi.update(valid.id, { ...dto, closesAt: '2027-01-05T10:00:00Z', expectedUpdatedAt: valid.updatedAt.toISOString() }, teacher)).rejects.toMatchObject({ status: 400 });
+    const old = await fixtureExam(11, { opensAt: new Date(+open - 3 * hour), closesAt: open, mode: 'ASYNCHRONOUS' });
+    const previous = { ...dto, opensAt: old.opensAt.toISOString(), closesAt: old.closesAt.toISOString(), expectedUpdatedAt: old.updatedAt.toISOString() };
+    await expect(examApi.update(old.id, { ...previous, title: 'Chỉ sửa tên' }, teacher)).resolves.toMatchObject({ title: 'Chỉ sửa tên' });
+    await expect(examApi.publishPreview(old.id, teacher)).rejects.toMatchObject({ status: 400, message: expect.stringContaining('đã qua') });
+  });
+
   it('hai kỳ thi công bố đồng thời chỉ có một kỳ qua khi chưa xác nhận', async () => {
     const left = await fixtureExam(1), right = await fixtureExam(1);
     await Promise.all([paper(left.id), paper(right.id)]);

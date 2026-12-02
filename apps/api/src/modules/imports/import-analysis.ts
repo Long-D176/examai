@@ -202,6 +202,8 @@ export function recheckRules(analysis: Analysis): Analysis {
 }
 export function rowHints(data: NormalizedQuestion): Hint[] {
   const hints: Hint[] = assessQuestionQuality(data).map(({ code, message }) => ({ code, message }));
+  if (/^[=@]/u.test(data.content))
+    hints.push({ code: 'FORMULA_PREFIX', message: 'Nội dung bắt đầu bằng ký tự công thức (=, +, -, @).' });
   if (!data.explanation?.trim())
     hints.push({ code: 'MISSING_EXPLANATION', message: 'Chưa có lời giải.' });
   const answer = data.options.find((o) => o.isCorrect)?.content.length ?? 0;
@@ -215,17 +217,39 @@ export const asDocument = (row: ImportRow): SimilarityDocument => ({
   content: row.data.content,
   correctOption: row.data.options.find((o) => o.isCorrect)?.content ?? '',
 });
+type ExactQuestion = Pick<NormalizedQuestion, 'content' | 'options'>;
+
+export function exactQuestionKey(question: ExactQuestion) {
+  const fold = (value: string) => value.normalize('NFC').replace(/\s+/gu, ' ').trim().toLocaleLowerCase('vi');
+  const options = question.options.map(({ content, isCorrect }) => JSON.stringify([fold(content), isCorrect])).sort();
+  return JSON.stringify([fold(question.content), options]);
+}
+
+export function exactDuplicateHint(row: ImportRow, seen: Map<string, number | null>): Hint | undefined {
+  const key = exactQuestionKey(row.data);
+  const previous = seen.get(key);
+  if (previous === undefined) {
+    seen.set(key, row.rowNumber);
+    return;
+  }
+  return previous === null
+    ? { code: 'DUPLICATE_BANK', message: 'Trùng hoàn toàn với câu trong ngân hàng môn học; sẽ bỏ qua khi nhập.' }
+    : { code: 'DUPLICATE_FILE', message: `Trùng hoàn toàn với dòng ${previous}; sẽ bỏ qua khi nhập.`, rowNumbers: [previous] };
+}
+
 export function enrichHints(
   analysis: Analysis,
   bank: SimilarityDocument[] = [],
   existingKeys = new Set<string>(),
+  exactBank = new Map<string, number | null>(),
 ) {
   const valid = analysis.rows.filter((r) => r.status === 'VALID' && !r.excluded);
   const fileDocuments = valid.map(asDocument);
-  const fileById = new Map(fileDocuments.map((d) => [d.id, d]));
+  const fileById = new Map(valid.map((row) => [`row:${row.rowNumber}`, row.data]));
   const inFile = createSimilarityIndex(fileDocuments);
   const inBank = createSimilarityIndex(bank);
   const seen = new Set(existingKeys);
+  const exactSeen = new Map(exactBank);
   for (const row of analysis.rows) {
     row.hints = rowHints(row.data);
     row.duplicate = false;
@@ -240,9 +264,15 @@ export function enrichHints(
         code: 'DUPLICATE_EXTERNAL_ID',
         message: 'Mã nguồn đã có; sẽ bỏ qua khi nhập.',
       });
+    const exact = exactDuplicateHint(row, exactSeen);
+    if (exact) { row.duplicate = true; row.hints.push(exact); }
+    if (row.duplicate) continue;
     const target = asDocument(row);
     const candidates = inFile(target, { limit: 20, minScore: 0, existenceOnly: true });
-    if (candidates.some((hit) => nearDuplicatePairs([target, fileById.get(hit.id)!]).length > 0))
+    if (candidates.some((hit) => {
+      const candidate = fileById.get(hit.id);
+      return candidate && nearDuplicatePairs([{ ...row.data, id: target.id }, { ...candidate, id: hit.id }]).length > 0;
+    }))
       row.hints.push({ code: 'NEAR_DUPLICATE_FILE', message: 'Gần trùng câu khác trong tệp.' });
     if (
       inBank(asDocument(row), { limit: 1, minScore: similarityMinScore(), existenceOnly: true })
@@ -274,7 +304,7 @@ export function batchHints(rows: ImportRow[]): Hint[] {
     add('DIFFICULTY_SKEW', 'Chưa có câu được phân loại Khó.', valid);
   const duplicates = valid.filter((r) => r.duplicate);
   if (duplicates.length)
-    add('DUPLICATE_EXTERNAL_IDS', `${duplicates.length} câu trùng mã nguồn.`, duplicates);
+    add('DUPLICATE_ROWS', `${duplicates.length} câu trùng sẽ bỏ qua khi nhập.`, duplicates);
   add(
     'REVIEW_REQUIRED',
     `${valid.filter((r) => !r.duplicate).length} câu sẽ chờ người duyệt.`,

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, ApiRequestError } from './api';
+import { api } from './api';
 import { useLatest } from './hooks';
 import { TableExportButton } from './DataTransfer';
 
@@ -30,7 +30,6 @@ export function ExamRoster({ examId, opensAt }: { examId: string; opensAt: strin
       if (apply) { setPreview(null); await load(); }
       else setPreview(result);
     } catch (e) {
-      if (e instanceof ApiRequestError && e.code === 'CANCELLED') return;
       setPreview(null); setError((e as Error).message);
     }
     finally { setBusy(false); }
@@ -42,7 +41,7 @@ export function ExamRoster({ examId, opensAt }: { examId: string; opensAt: strin
       {items.length ? <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Thí sinh</th><th>Email</th><th>Quyền dự thi</th></tr></thead><tbody>{items.map((item) => <tr key={item.id}><td>{item.student.displayName}</td><td>{item.student.email}</td><td>{item.status === 'ELIGIBLE' ? 'Đủ điều kiện' : 'Đã thu hồi'}</td></tr>)}</tbody></table></div> : <p>Chưa có thí sinh.</p>}
     </>}
     {Date.now() < new Date(opensAt).getTime() ? <div className="form-grid">
-      <label>Lý do điều chỉnh<input value={reason} minLength={3} onChange={(e) => { setReason(e.target.value); setPreview(null); }} /></label>
+      <label>Lý do điều chỉnh<input value={reason} maxLength={1000} minLength={3} onChange={(e) => { setReason(e.target.value); setPreview(null); }} /></label>
       <button className="button secondary" disabled={busy || reason.trim().length < 3} onClick={() => void reconcile(false)}>Xem chênh lệch đăng ký học</button>
       {preview && <div role="status">
         <p>Thêm {preview.add.length}, thu hồi {preview.revoke.length}, giữ lại vì đã có bài làm {preview.retainedBecauseAttempted.length}.</p>

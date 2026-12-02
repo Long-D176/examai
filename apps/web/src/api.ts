@@ -27,6 +27,34 @@ export class ApiRequestError extends Error {
   }
 }
 
+export const NETWORK_ERROR_MESSAGE = 'Mất kết nối mạng. Hệ thống sẽ thử lại khi có mạng.';
+const recoveryListeners = new Set<() => void>();
+let sawNetworkError = false;
+let reconnected = false;
+
+export function watchRequestRecovery(listener: () => void) {
+  recoveryListeners.add(listener);
+  const online = () => { if (sawNetworkError) reconnected = true; };
+  window.addEventListener('online', online);
+  return () => { window.removeEventListener('online', online); recoveryListeners.delete(listener); };
+}
+
+async function fetchApi(path: string, options: RequestInit) {
+  try {
+    const response = await fetch(`/api/v1${path}`, options);
+    if (response.ok && reconnected) {
+      sawNetworkError = false;
+      reconnected = false;
+      for (const listener of recoveryListeners) listener();
+    }
+    return response;
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    sawNetworkError = true;
+    throw new ApiRequestError(NETWORK_ERROR_MESSAGE, 0, 'NETWORK_UNAVAILABLE');
+  }
+}
+
 /** Trùng mã lỗi `SUBJECT_ENROLLMENT_CONFLICT` của API. */
 const SUBJECT_ENROLLMENT_CONFLICT = 'SUBJECT_ENROLLMENT_CONFLICT';
 
@@ -42,11 +70,11 @@ interface EnrollmentConflict {
  * Sinh viên sắp học từ hai lớp học phần trở lên của cùng một môn trong cùng học kỳ.
  * Đây là cảnh báo, không phải lỗi cứng: Admin xem danh sách và tự quyết định.
  */
-function confirmEnrollmentConflicts(error: ApiRequestError) {
+function enrollmentConflicts(error: ApiRequestError) {
   const conflicts = ((error.details as { conflicts?: EnrollmentConflict[] } | undefined)?.conflicts ?? []);
   const shown = conflicts.slice(0, 10).map((c) => `• ${c.studentName}${c.studentCode ? ` (${c.studentCode})` : ''}: đang học ${c.existingSectionCode}, thêm ${c.sectionCode} — ${c.subjectName}`);
   if (conflicts.length > shown.length) shown.push(`… và ${conflicts.length - shown.length} trường hợp khác`);
-  return window.confirm(['Sinh viên học trùng môn trong cùng học kỳ', '', ...shown, '', 'Vẫn lưu thay đổi?'].join('\n'));
+  return shown;
 }
 
 type ScheduleConflict = {
@@ -56,19 +84,32 @@ type ScheduleConflict = {
   exam: { title: string; opensAt: string; closesAt: string };
 };
 
-function confirmScheduleConflicts(error: ApiRequestError) {
+export function scheduleConflicts(error: ApiRequestError) {
   const conflicts = (error.details as { conflicts?: ScheduleConflict[] } | undefined)?.conflicts ?? [];
   const shown = conflicts.slice(0, 10).map(({ studentName, studentCode, lecturerName, exam }) => {
     const who = studentName ? `${studentName}${studentCode ? ` (${studentCode})` : ''}` : `Giảng viên ${lecturerName}`;
     return `• ${who}: ${exam.title} · ${formatDate(exam.opensAt)} – ${formatDate(exam.closesAt)}`;
   });
   if (conflicts.length > shown.length) shown.push(`… và ${conflicts.length - shown.length} trường hợp khác`);
-  return window.confirm([error.message, '', ...shown, '', 'Vẫn tiếp tục?'].join('\n'));
+  return shown;
+}
+
+export type ConflictPrompt = {
+  message: string;
+  items: string[];
+  confirmLabel: string;
+  settle: (confirmed: boolean) => void;
+};
+let showConflict: ((prompt: ConflictPrompt) => void) | undefined;
+
+export function watchRequestConflicts(show: (prompt: ConflictPrompt) => void) {
+  showConflict = show;
+  return () => { if (showConflict === show) showConflict = undefined; };
 }
 
 async function request<T>(path: string, options: RequestInit, monitor = true): Promise<T> {
   const sessionCheck = monitor ? checkSession : undefined;
-  const response = await fetch(`/api/v1${path}`, {
+  const response = await fetchApi(path, {
     credentials: 'include',
     ...options,
     headers: {
@@ -102,16 +143,19 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   try {
     return await request<T>(path, options);
   } catch (cause) {
-    // Mọi thao tác xếp lớp đều đi qua đây: hỏi Admin một lần rồi gửi lại cùng yêu cầu kèm xác nhận.
-    if (cause instanceof ApiRequestError && cause.status === 409 && (cause.code === 'EXAM_SCHEDULE_CONFLICT' || cause.code === 'LECTURER_SCHEDULE_CONFLICT') && typeof options.body === 'string') {
-      if (!confirmScheduleConflicts(cause)) throw new ApiRequestError('Đã hủy thao tác vì trùng lịch thi.', 409, 'CANCELLED');
-      const body = JSON.parse(options.body) as Record<string, unknown>;
-      return request<T>(path, { ...options, body: JSON.stringify({ ...body, confirmScheduleConflicts: true }) });
-    }
-    if (!(cause instanceof ApiRequestError) || cause.code !== SUBJECT_ENROLLMENT_CONFLICT || typeof options.body !== 'string') throw cause;
-    if (!confirmEnrollmentConflicts(cause)) throw new ApiRequestError('Đã hủy, chưa lưu thay đổi xếp lớp.', cause.status, 'CANCELLED');
+    const prompt = showConflict;
+    if (!prompt || !(cause instanceof ApiRequestError) || cause.status !== 409 || typeof options.body !== 'string' || /\/publish$/.test(path)) throw cause;
+    const enrollment = cause.code === SUBJECT_ENROLLMENT_CONFLICT;
+    if (!enrollment && cause.code !== 'EXAM_SCHEDULE_CONFLICT' && cause.code !== 'LECTURER_SCHEDULE_CONFLICT') throw cause;
+    const confirmed = await new Promise<boolean>((settle) => prompt({
+      message: cause.message,
+      items: enrollment ? enrollmentConflicts(cause) : scheduleConflicts(cause),
+      confirmLabel: enrollment ? 'Vẫn lưu thay đổi' : 'Vẫn tiếp tục',
+      settle,
+    }));
+    if (!confirmed) throw new ApiRequestError(enrollment ? 'Đã huỷ, chưa lưu thay đổi xếp lớp.' : 'Đã huỷ thao tác vì trùng lịch thi.', 409, 'CANCELLED');
     const body = JSON.parse(options.body) as Record<string, unknown>;
-    return request<T>(path, { ...options, body: JSON.stringify({ ...body, confirmConflicts: true }) });
+    return request<T>(path, { ...options, body: JSON.stringify({ ...body, [enrollment ? 'confirmConflicts' : 'confirmScheduleConflicts']: true }) });
   }
 }
 
@@ -124,7 +168,7 @@ export function filenameFromDisposition(header: string | null, fallback: string)
 
 /** Tải tệp do API sinh (xuất PDF/Word/Excel/CSV) và kích hoạt lưu trên trình duyệt. Lỗi trả về dạng JSON như `api`. */
 export async function apiDownload(path: string, fallbackName = 'export') {
-  const response = await fetch(`/api/v1${path}`, { credentials: 'include', headers: csrf ? { 'x-csrf-token': csrf } : {} });
+  const response = await fetchApi(path, { credentials: 'include', headers: csrf ? { 'x-csrf-token': csrf } : {} });
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) await checkSession?.(response.status);
     const error = (await response.json().catch(() => ({}))) as Partial<ApiError>;

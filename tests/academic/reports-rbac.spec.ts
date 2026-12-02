@@ -29,9 +29,11 @@ test('admin reports all exams while lecturer and student remain scoped', async (
       expect(response.status()).toBe(201);
       return context;
     }
-    const [a, l, s] = await Promise.all([session(admin.email), session(outsider.email), session(student.email)]);
+    const [a, l, s, lecturer] = await Promise.all([session(admin.email), session(outsider.email), session(student.email), session(owner.email)]);
     const listed = await a.get(`admin/reports/exams?subjectId=${subject.id}&semesterId=${semester.id}&type=CLASS_BASED&creatorId=${owner.id}&status=CLOSED`);
     expect(listed.status()).toBe(200);
+    expect(listed.headers()['cache-control']).toBe('no-store');
+    expect(listed.headers().vary).toMatch(/\bCookie\b/i);
     expect((await listed.json()).items.find((item: { id: string }) => item.id === exam.id)).toMatchObject({ submittedCount: 1, scoredCount: 1, averageScore: 8 });
     expect((await a.get('admin/reports/exams?status=INVALID')).status()).toBe(400);
     const statsResponse = await a.get(`exams/${exam.id}/statistics`);
@@ -42,6 +44,13 @@ test('admin reports all exams while lecturer and student remain scoped', async (
     expect((await l.get('admin/reports/exams')).status()).toBe(403);
     expect((await s.get('admin/reports/exams')).status()).toBe(403);
     expect((await s.get(`exams/${exam.id}/statistics`)).status()).toBe(403);
+    const timingPath = `exams/${exam.id}/question-times`;
+    const timing = await a.get(timingPath);
+    expect(timing.status()).toBe(200);
+    expect(await timing.json()).toMatchObject({ items: [{ questions: [{ content: 'Câu 1', order: 1, timeSpentSeconds: 1 }] }] });
+    expect(await timing.text()).not.toContain(original.content);
+    expect(await (await lecturer.get(timingPath)).json()).toMatchObject({ items: [{ questions: [{ content: original.content }] }] });
+    expect((await l.get(timingPath)).status()).toBe(404);
     const studentResult = await s.get(`attempts/${attempt.id}/result`);
     expect(studentResult.status()).toBe(200);
     expect(await studentResult.json()).not.toHaveProperty('score');

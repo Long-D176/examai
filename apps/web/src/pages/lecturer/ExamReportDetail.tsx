@@ -262,7 +262,7 @@ export function ExamReportDetail({ exam, user, setError, onExamUpdated, onPublis
                   <div className="analysis-row" key={question.questionId}>
                     <span>
                       <strong>Câu {index + 1}</strong>
-                      <small>{question.content}</small><small>{question.sampleCount} câu trả lời / {question.encounteredCount} lượt gặp câu</small>
+                      <small>{question.content}</small><small>{question.answeredCount} câu trả lời / {question.encounteredCount} lượt nhận câu</small>
                     </span>
                     <span>{question.correctRate === null ? `Chưa đủ dữ liệu (${question.sampleCount}/10)` : `${Math.round(question.correctRate * 100)}% · độ khó ${Math.round((question.empiricalDifficulty ?? 0) * 100)}% (n=${question.sampleCount})`}</span>
                     <span>{formatDuration(question.averageTimeSeconds)}</span>

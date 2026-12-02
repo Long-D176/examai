@@ -105,7 +105,7 @@ function CreateDialog({ loading, catalogError, subjects, onClose, onDone }: { lo
           {MANAGED_ROLES.map((r) => <label key={r} className={role === r ? 'seg active' : 'seg'}><input type="radio" name="role" value={r} checked={role === r} onChange={() => { setRole(r); setSubjectIds([]); }} />{ROLE_LABEL[r]}</label>)}
         </fieldset>
         <label>Họ tên<input required minLength={2} maxLength={120} value={form.displayName} onChange={(e) => set('displayName')(e.target.value)} /></label>
-        <label>Email<input type="email" required value={form.email} onChange={(e) => set('email')(e.target.value)} /></label>
+        <label>Email<input type="email" maxLength={254} required value={form.email} onChange={(e) => set('email')(e.target.value)} /></label>
         <label>Mật khẩu tạm<input type="text" required minLength={8} autoComplete="off" value={form.password} onChange={(e) => set('password')(e.target.value)} /><span className="hint">Người dùng phải đổi ở lần đăng nhập đầu.</span></label>
         {role === 'LECTURER' && <div className="subject-reveal"><SubjectPicker loading={loading} subjects={subjects} value={subjectIds} onChange={setSubjectIds} disabled={busy} label="Môn phụ trách (không bắt buộc)" hint="Có thể sửa sau ở Phân công môn." emptyCatalogHint={<a href={subjectCatalogHref()} target="_blank" rel="noreferrer">Thêm môn ở trang Môn học của ứng dụng đào tạo.</a>} />{catalogError && <p className="alert error" role="alert">{catalogError}</p>}</div>}
         {role === 'STUDENT' && <>

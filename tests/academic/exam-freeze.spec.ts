@@ -105,6 +105,8 @@ test('freeze and continue across admin and student rooms, with responsive access
       await action('Tiếp tục kỳ thi');
       await expect(modal).not.toBeVisible({ timeout: 6500 });
       await expect(a.getByRole('status').filter({ hasText: 'Kỳ thi đã tiếp tục · được cộng thêm' })).toBeVisible();
+      await expect(a.locator('.freeze-dialog')).toHaveCount(0);
+      await expect(a.getByText('Đồng hồ đã dừng ở', { exact: false })).toHaveCount(0);
       await expect(a.locator('input[type="radio"]').first()).toBeEnabled();
       await a.screenshot({ path: `test-results/screenshots/exam-freeze-toast-${width}-${colorScheme}.png`, fullPage: true });
       const after = await prisma.attempt.findUniqueOrThrow({ where: { id: attemptId } });

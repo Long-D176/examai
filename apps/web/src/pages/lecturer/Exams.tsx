@@ -4,10 +4,11 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { ExamManagementTable } from '../../ExamLifecycle';
 import { AdminExamManagement } from '../../AdminExams';
 import { api } from '../../api';
-import { localDateTime } from '../../format';
+import { localDateTime, normalizeIntegerInput } from '../../format';
 import type { ClassRoom, ErrorProp, Exam, Semester, Subject, User } from '../../types';
-import { Field, Notice, PageIntro, Panel, TableSkeleton } from '../../ui';
+import { Field, LimitedInput, Notice, PageIntro, Panel, TableSkeleton } from '../../ui';
 import { useLatest } from '../../hooks';
+import { examCalendarError, examDateLimits } from './examCalendar';
 
 export function ExamWizardProgress({ step, onStepChange, scopeLabel = 'Lớp dự thi', paperLabel = 'Thiết lập đề' }: { step: number; onStepChange?: (step: number) => void; scopeLabel?: string; paperLabel?: string }) {
   return <nav className="exam-wizard-progress" aria-label="Các bước tạo kỳ thi">
@@ -72,6 +73,10 @@ export function Exams({ setError, user }: ErrorProp & { user: User }) {
   const [prefillApplied, setPrefillApplied] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const missing = [!createTitle.trim() && 'tên kỳ thi', !createSubjectId && 'môn học',
+    !createSemesterId && 'học kỳ', !opensAt && 'giờ mở', !closesAt && 'giờ đóng',
+    !duration && 'thời lượng', mode === 'ASYNCHRONOUS' && !maxAttempts && 'số lượt làm bài'].filter(Boolean);
+  const dateLimits = examDateLimits(semesters.find((semester) => semester.id === createSemesterId));
   const createInFlight = useRef(false);
   const refreshSequence = useRef(0);
   const refresh = async () => {
@@ -120,12 +125,18 @@ export function Exams({ setError, user }: ErrorProp & { user: User }) {
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (createInFlight.current) return;
+    if (missing.length) return setError(`Hãy điền các mục còn thiếu gồm ${missing.join(', ')}.`);
+    if (createTitle.trim().length < 2) return setError('Tên kỳ thi phải có ít nhất 2 ký tự.');
+    if (mode === 'ASYNCHRONOUS' && (!Number.isInteger(Number(maxAttempts)) || Number(maxAttempts) < 1))
+      return setError('Số lượt làm bài phải là số nguyên từ 1 trở lên.');
     if (!validPairs.some((pair) => pair.subjectId === createSubjectId && pair.semesterId === createSemesterId)) {
       setError('Chọn môn học và học kỳ đã được kỹ thuật viên xác nhận trước khi tạo kỳ thi.');
       return;
     }
     const form = e.currentTarget;
     const data = Object.fromEntries(new FormData(form));
+    const calendarError = examCalendarError(opensAt, closesAt, duration, mode, semesters.find((semester) => semester.id === createSemesterId));
+    if (calendarError) return setError(calendarError);
     createInFlight.current = true;
     setSaving(true);
     try {
@@ -182,7 +193,7 @@ export function Exams({ setError, user }: ErrorProp & { user: User }) {
           <ExamWizardProgress step={1} scopeLabel={user.role === 'TECHNICIAN' ? 'Phạm vi dự thi' : 'Lớp dự thi'} paperLabel={user.role === 'TECHNICIAN' ? 'Giao ra đề' : 'Thiết lập đề'}/>
           <div className="exam-builder-grid">
         <Panel title="Thông tin kỳ thi">
-          <form className="form-grid columns exam-create-form" onSubmit={submit}>
+          <form className="form-grid columns exam-create-form" onSubmit={submit} noValidate>
             <div className="exam-mode-field">
               <span className="field-label">Lịch thi</span>
               <div className="exam-mode-picker" role="radiogroup" aria-label="Lịch thi">
@@ -209,7 +220,7 @@ export function Exams({ setError, user }: ErrorProp & { user: User }) {
               </div>
             </div>
             <Field label="Tên kỳ thi">
-              <input name="title" required value={createTitle} onChange={(event) => setCreateTitle(event.target.value)} />
+              <LimitedInput aria-label="Tên kỳ thi" name="title" required maxLength={200} value={createTitle} onChange={(event) => setCreateTitle(event.target.value)} />
             </Field>
             <Field label="Môn học">
               <select name="subjectId" required value={createSubjectId} onChange={(event) => { setCreateSubjectId(event.target.value); const first = validPairs.find((pair) => pair.subjectId === event.target.value); setCreateSemesterId(first?.semesterId ?? ''); }}>
@@ -235,22 +246,23 @@ export function Exams({ setError, user }: ErrorProp & { user: User }) {
               <>
                 <Field label="Mở lúc">
                   <input
-                    type="datetime-local"
+                    type="datetime-local" {...dateLimits}
                     value={opensAt}
                     onChange={(e) => updateSchedule(e.target.value, duration)}
                     required
                   />
                 </Field>
                 <Field label="Đóng lúc">
-                  <input type="datetime-local" value={closesAt} readOnly required />
+                  <input type="datetime-local" {...dateLimits} value={closesAt} readOnly required />
                   <small className="field-help">Tự tính theo giờ mở và thời lượng.</small>
                 </Field>
                 <Field label="Thời lượng (phút)">
                   <input
                     type="number"
                     min="1"
+                    max="480"
                     value={duration}
-                    onChange={(e) => updateSchedule(opensAt, e.target.value)}
+                    onChange={(e) => updateSchedule(opensAt, normalizeIntegerInput(e.target.value))}
                     required
                   />
                 </Field>
@@ -261,8 +273,9 @@ export function Exams({ setError, user }: ErrorProp & { user: User }) {
                   <input
                     type="number"
                     min="1"
+                    max="480"
                     value={duration}
-                    onChange={(e) => updateSchedule(opensAt, e.target.value)}
+                    onChange={(e) => updateSchedule(opensAt, normalizeIntegerInput(e.target.value))}
                     required
                   />
                   <small className="field-help">
@@ -275,14 +288,14 @@ export function Exams({ setError, user }: ErrorProp & { user: User }) {
                     min="1"
                     step="1"
                     value={maxAttempts}
-                    onChange={(e) => setMaxAttempts(e.target.value)}
+                    onChange={(e) => setMaxAttempts(normalizeIntegerInput(e.target.value))}
                     required
                   />
                   <small className="field-help">Nhập số nguyên từ 1 trở lên.</small>
                 </Field>
                 <Field label="Thời gian mở kỳ thi">
                   <input
-                    type="datetime-local"
+                    type="datetime-local" {...dateLimits}
                     value={opensAt}
                     onChange={(e) => updateSchedule(e.target.value, duration)}
                     required
@@ -290,7 +303,7 @@ export function Exams({ setError, user }: ErrorProp & { user: User }) {
                 </Field>
                 <Field label="Thời gian đóng kỳ thi">
                   <input
-                    type="datetime-local"
+                    type="datetime-local" {...dateLimits}
                     value={closesAt}
                     onChange={(e) => setClosesAt(e.target.value)}
                     required
@@ -302,7 +315,9 @@ export function Exams({ setError, user }: ErrorProp & { user: User }) {
                 </Field>
               </>
             )}
-            <button className="button primary" disabled={saving || !validPairs.length || !createSubjectId || !createSemesterId}>
+            {loading ? <small className="field-help">Đang tải môn học và học kỳ…</small>
+              : missing.length > 0 && <small className="field-help">Còn thiếu {missing.join(', ')}.</small>}
+            <button className="button primary" disabled={saving || loading || (!prefillApplied && validPairs.length > 0)}>
               {saving ? 'Đang tạo kỳ thi...' : 'Lưu nháp và tiếp tục'}
               {!saving && <ChevronRight size={18} />}
             </button>

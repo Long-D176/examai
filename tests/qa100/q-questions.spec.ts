@@ -21,10 +21,10 @@ test('Q02 import ba định dạng qua UI, BOM tiếng Việt và lỗi theo dò
   for (const format of ['csv', 'json', 'jsonl']) {
     const file = importFile(format);
     await page.goto('/lecturer/questions');
-    await page.getByRole('button', { name: 'Upload câu hỏi', exact: true }).click();
+    await page.getByRole('button', { name: 'Tải tệp câu hỏi', exact: true }).click();
     await page.locator('input[name="file"]').setInputFiles(file.path);
     const previewResponse = page.waitForResponse(r => r.url().endsWith('/imports/preview') && r.request().method() === 'POST');
-    await page.getByRole('button', { name: 'Xem trước import', exact: true }).click();
+    await page.getByRole('button', { name: 'Xem trước khi nhập', exact: true }).click();
     const response = await previewResponse;
     expect(response.status()).toBe(201);
     const preview = await response.json();

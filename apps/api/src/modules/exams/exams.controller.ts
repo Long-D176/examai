@@ -1,3 +1,4 @@
+import { recordAudit } from '../../shared/audit-log';
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Patch, Post, Put, Query, Res, StreamableFile, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiTags } from '@nestjs/swagger';
@@ -10,14 +11,24 @@ import type { AuthUser } from '../../shared/auth.types';
 import { CsrfGuard } from '../../shared/csrf.guard';
 import { RolesGuard } from '../../shared/roles.guard';
 import { QuestionsService } from '../questions/questions.service';
-import { CreateExamDto, DeleteExamDto, ExamLifecycleDto, ExportExamQueryDto, ExportTableQueryDto, GenerateExamDto, PublishExamDto, ReconcileCandidatesDto, ReplaceQuestionDto, SetAssignmentsDto, SetAuthorDto, SetQuestionsDto, SetRulesDto, UpdateExamDto } from './dto';
+import { CreateExamDto, DeleteExamDto, ExamLifecycleDto, ExportExamQueryDto, ExportTableQueryDto, GenerateExamDto, PublishExamDto, ReconcileCandidatesDto, ReplaceQuestionDto, SetAssignmentsDto, SetAuthorDto, SetQuestionsDto, SetQuestionsPerAttemptDto, SetRulesDto, UpdateExamDto } from './dto';
 import { downloadHeaders, renderExam, renderTable } from '../../shared/documents/write';
-import { validateExamSchedule } from './exam-schedule';
+import { validateExamCalendar } from './exam-schedule';
 import { notifyAuthorChanged } from '../notifications/notices';
-import { examChanged, ExamsService } from './exams.service';
+import { assertQuestionsPerAttempt, examChanged, ExamsService } from './exams.service';
 import { planAutoFill, selectRandomQuestions } from './question-selection';
 import { nextUpdatedAt } from '../../shared/edit-version';
 import { checkScheduleConflicts } from './schedule-conflicts';
+
+function assertQuestionAvailability(shortages: { difficulty: string; requested: number; available: number; pinned: number }[]) {
+  if (!shortages.length) return;
+  const labels: Record<string, string> = { EASY: 'Dễ', MEDIUM: 'Trung bình', HARD: 'Khó' };
+  throw new BadRequestException({
+    code: 'INSUFFICIENT_QUESTIONS',
+    message: `Không đủ câu hỏi đã duyệt. ${shortages.map(({ difficulty, requested, available }) => `Mức ${labels[difficulty]} thiếu ${requested - available} câu (cần ${requested}, hiện có ${available})`).join('. ')}`,
+    details: { shortages },
+  });
+}
 
 @ApiTags('exams')
 @Controller('exams')
@@ -68,7 +79,7 @@ export class ExamsController {
         await checkScheduleConflicts(tx, latest, user.id, dto.confirmScheduleConflicts, [], [authorId]);
       }
       const updated = await tx.exam.update({ where: { id }, data: { authorId, updatedAt }, select: { id: true, title: true, authorId: true, author: { select: { id: true, displayName: true, email: true } } } });
-      await tx.auditLog.create({ data: { actorId: user.id, action: authorId ? 'Giao giảng viên ra đề' : 'Gỡ giảng viên ra đề', entityType: 'Kỳ thi', entityId: id, diff: { previousAuthorId: previous, authorId } } });
+      await recordAudit(tx, { data: { actorId: user.id, action: authorId ? 'Giao giảng viên ra đề' : 'Gỡ giảng viên ra đề', entityType: 'Kỳ thi', entityId: id, diff: { previousAuthorId: previous, authorId } } });
       await notifyAuthorChanged(tx, updated, previous, authorId, undefined, user.id);
       return updated;
     });
@@ -96,7 +107,7 @@ export class ExamsController {
       await tx.exam.delete({ where: { id } });
       // Thông báo giao ra đề cũ bị xóa theo kỳ thi; báo người ra đề để họ không tìm một bản nháp không còn.
       await notifyAuthorChanged(tx, exam, exam.authorId, null, 'deleted', user.id);
-      await tx.auditLog.create({ data: { actorId: user.id, action: 'Xóa kỳ thi nháp', entityType: 'Kỳ thi', entityId: id, diff: { title: exam.title } } });
+      await recordAudit(tx, { data: { actorId: user.id, action: 'Xóa kỳ thi nháp', entityType: 'Kỳ thi', entityId: id, diff: { title: exam.title } } });
       return { deleted: true };
     });
   }
@@ -105,9 +116,9 @@ export class ExamsController {
   async create(@Body() dto: CreateExamDto, @CurrentUser() user: AuthUser) {
     await this.assertTypePermission(user, dto.type, dto.subjectId, dto.semesterId);
     await this.ensureSubjectAccess(user, dto.subjectId);
-    await this.ensureVerifiedSemester(dto.semesterId);
+    const semester = await this.ensureVerifiedSemester(dto.semesterId);
     const opensAt = new Date(dto.opensAt); const closesAt = new Date(dto.closesAt);
-    validateExamSchedule({ ...dto, opensAt, closesAt });
+    validateExamCalendar({ ...dto, opensAt, closesAt }, semester, true);
     return this.prisma.exam.create({ data: { ...dto, opensAt, closesAt, creatorId: user.id } });
   }
 
@@ -116,13 +127,15 @@ export class ExamsController {
     const draft = await this.exams.assertDraft(id, user.id, expectedUpdatedAt);
     ExamsService.assertOrganizer(draft, user);
     this.assertDraftVersion(draft, expectedUpdatedAt);
-    await this.ensureVerifiedSemester(dto.semesterId);
     await this.assertTypePermission(user, dto.type, dto.subjectId, dto.semesterId);
     await this.ensureSubjectAccess(user, dto.subjectId);
     const opensAt = new Date(dto.opensAt); const closesAt = new Date(dto.closesAt);
-    validateExamSchedule({ ...dto, opensAt, closesAt });
     return this.mutateDraft(id, user.id, expectedUpdatedAt, async (tx, updatedAt) => {
       const latest = await tx.exam.findUniqueOrThrow({ where: { id } });
+      const semester = await this.ensureVerifiedSemester(dto.semesterId, tx);
+      const scheduleChanged = latest.opensAt.getTime() !== opensAt.getTime() || latest.closesAt.getTime() !== closesAt.getTime()
+        || latest.mode !== dto.mode || latest.durationSeconds !== dto.durationSeconds || latest.semesterId !== dto.semesterId;
+      validateExamCalendar({ ...dto, opensAt, closesAt }, semester, scheduleChanged);
       if (latest.subjectId !== dto.subjectId || latest.semesterId !== dto.semesterId || latest.type !== dto.type) {
         const [selected, scoped] = await Promise.all([tx.examSelection.count({ where: { examId: id } }), tx.examScope.count({ where: { examId: id } })]);
         if (selected || scoped) throw new BadRequestException('Đổi môn học, học kỳ hoặc loại kỳ thi cần xóa câu hỏi và phạm vi đã chọn trước');
@@ -137,10 +150,19 @@ export class ExamsController {
 
   @Put(':id/rules') @UseGuards(CsrfGuard)
   async rules(@Param('id') id: string, @Body() dto: SetRulesDto, @CurrentUser() user: AuthUser) {
-    await this.assertPaperDraft(id, user, dto.expectedUpdatedAt);
+    const exam = await this.assertPaperDraft(id, user, dto.expectedUpdatedAt);
     if (dto.rules.some((rule) => rule.difficulty === 'UNKNOWN')) throw new BadRequestException('Ma trận chỉ dùng độ khó Dễ, Trung bình hoặc Khó');
     if (new Set(dto.rules.map((rule) => rule.difficulty)).size !== dto.rules.length) throw new BadRequestException('Mỗi độ khó chỉ được cấu hình một lần');
     return this.mutateDraft(id, user.id, dto.expectedUpdatedAt, async (tx) => {
+      const groups = await tx.question.groupBy({
+        by: ['difficulty'], where: { subjectId: exam.subjectId, status: 'APPROVED' }, _count: true,
+      });
+      const available = new Map(groups.map((group) => [group.difficulty, group._count]));
+      const shortages = dto.rules.flatMap(({ difficulty, count }) => {
+        const total = available.get(difficulty) ?? 0;
+        return total < count ? [{ difficulty, requested: count, available: total, pinned: 0 }] : [];
+      });
+      assertQuestionAvailability(shortages);
       await tx.examRule.deleteMany({ where: { examId: id } });
       await tx.examRule.createMany({ data: dto.rules.map((rule) => ({ ...rule, examId: id, weight: new Prisma.Decimal(rule.weight) })) });
       return { success: true };
@@ -159,14 +181,7 @@ export class ExamsController {
     const pool: Record<string, { id: string }[]> = {};
     for (const rule of rules) pool[rule.difficulty] = await this.prisma.question.findMany({ where: { subjectId: exam.subjectId, difficulty: rule.difficulty, status: 'APPROVED' }, select: { id: true }, orderBy: { id: 'asc' } });
     const { picks, shortages } = planAutoFill(rules.map((rule) => ({ difficulty: rule.difficulty, count: rule.count, weight: Number(rule.weight) })), pinned, pool, randomBytes(16).toString('hex'));
-    if (shortages.length) {
-      const labels: Record<string, string> = { EASY: 'Dễ', MEDIUM: 'Trung bình', HARD: 'Khó' };
-      throw new BadRequestException({
-        code: 'INSUFFICIENT_QUESTIONS',
-        message: `Không đủ câu hỏi đã duyệt: ${shortages.map((item) => `${labels[item.difficulty] ?? item.difficulty} cần ${item.requested}, hiện có ${item.available}${item.pinned ? ` (gồm ${item.pinned} câu ghim)` : ''}`).join('; ')}`,
-        details: { shortages },
-      });
-    }
+    assertQuestionAvailability(shortages);
     const { updatedAt } = await this.replaceSelections(id, user.id, dto.expectedUpdatedAt, picks.map((pick) => ({ questionId: pick.questionId, weight: new Prisma.Decimal(pick.weight), pinned: pick.pinned })));
     return { count: picks.length, pinned: pinned.length, droppedPinned: pinnedRows.length - usable.length, updatedAt };
   }
@@ -201,8 +216,8 @@ export class ExamsController {
       ? exam.selections.map((item) => ({ content: item.question.content, options: item.question.options.map((o) => ({ content: o.content, isCorrect: o.isCorrect })), difficulty: item.question.difficulty, weight: Number(item.weight), explanation: item.question.explanation }))
       : exam.questions.map((item) => ({ content: item.content, options: item.options.map((o) => ({ content: o.content, isCorrect: o.isCorrect })), difficulty: item.difficultySnapshot, weight: Number(item.weight), explanation: item.explanation }));
     if (!questions.length) throw new BadRequestException('Đề chưa có câu hỏi để xuất');
-    const file = await renderExam(query.format, { title: exam.title, subject: exam.subject?.name, semester: exam.semester?.name, durationMinutes: Math.round(exam.durationSeconds / 60), questions, includeAnswers, status: exam.status === 'DRAFT' ? 'Bản nháp — chưa công bố' : undefined });
-    await this.prisma.auditLog.create({ data: { actorId: user.id, action: includeAnswers ? 'Xuất đề thi kèm đáp án' : 'Xuất đề thi', entityType: 'Kỳ thi', entityId: id, diff: { format: query.format, includeAnswers, questionCount: questions.length } } });
+    const file = await renderExam(query.format, { title: exam.title, subject: exam.subject?.name, semester: exam.semester?.name, durationMinutes: Math.round(exam.durationSeconds / 60), questions, questionsPerAttempt: exam.questionsPerAttempt, includeAnswers, status: exam.status === 'DRAFT' ? 'Bản nháp — chưa công bố' : undefined });
+    await recordAudit(this.prisma, { data: { actorId: user.id, action: includeAnswers ? 'Xuất đề thi kèm đáp án' : 'Xuất đề thi', entityType: 'Kỳ thi', entityId: id, diff: { format: query.format, includeAnswers, questionCount: questions.length } } });
     res.set(downloadHeaders(file, `${exam.title}${includeAnswers ? ' - dap an' : ''}`));
     return new StreamableFile(file.buffer);
   }
@@ -225,7 +240,7 @@ export class ExamsController {
       return [index + 1, item.student.studentProfile?.studentCode ?? '', item.student.displayName, item.student.email, item.status === 'ELIGIBLE' ? 'Đủ điều kiện' : 'Đã thu hồi', attempt ? statusLabel[attempt.status] ?? attempt.status : 'Chưa làm', score];
     });
     const file = await renderTable(query.format, { title: `Danh sách thí sinh — ${exam.title}`, subtitle: `${exam.subject.name} · ${items.length} thí sinh · xuất lúc ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`, sheetName: 'Thí sinh', headers: ['STT', 'Mã SV', 'Họ và tên', 'Email', 'Quyền dự thi', 'Bài làm', 'Điểm'], rows, widths: [0.5, 1, 2, 2.4, 1.1, 1, 0.6] });
-    await this.prisma.auditLog.create({ data: { actorId: user.id, action: 'Xuất danh sách thí sinh', entityType: 'Kỳ thi', entityId: id, diff: { format: query.format, count: items.length } } });
+    await recordAudit(this.prisma, { data: { actorId: user.id, action: 'Xuất danh sách thí sinh', entityType: 'Kỳ thi', entityId: id, diff: { format: query.format, count: items.length } } });
     res.set(downloadHeaders(file, `Thi sinh - ${exam.title}`));
     return new StreamableFile(file.buffer);
   }
@@ -239,6 +254,18 @@ export class ExamsController {
     if (count !== ids.length) throw new BadRequestException('Có câu hỏi chưa duyệt hoặc sai môn');
     const { updatedAt } = await this.replaceSelections(id, user.id, dto.expectedUpdatedAt, dto.questions.map((item) => ({ questionId: item.questionId, weight: new Prisma.Decimal(item.weight), pinned: Boolean(item.pinned) })));
     return { count, updatedAt };
+  }
+
+  @Put(':id/questions-per-attempt') @UseGuards(CsrfGuard)
+  async questionsPerAttempt(@Param('id') id: string, @Body() dto: SetQuestionsPerAttemptDto, @CurrentUser() user: AuthUser) {
+    await this.assertPaperDraft(id, user, dto.expectedUpdatedAt);
+    return this.mutateDraft(id, user.id, dto.expectedUpdatedAt, async (tx) => {
+      const poolSize = await tx.examSelection.count({ where: { examId: id } });
+      assertQuestionsPerAttempt(dto.questionsPerAttempt, poolSize);
+      return tx.exam.update({
+        where: { id }, data: { questionsPerAttempt: dto.questionsPerAttempt }, select: { questionsPerAttempt: true },
+      });
+    });
   }
 
   @Get(':id/scope-preview')
@@ -299,9 +326,10 @@ export class ExamsController {
   @Get(':id/publish-preview')
   async publishPreview(@Param('id') id: string, @CurrentUser() user: AuthUser) { await this.assertPaperDraft(id, user); return this.exams.previewPublish(id, user); }
 
-  private async ensureVerifiedSemester(id: string) {
-    const semester = await this.prisma.semester.findUnique({ where: { id } });
+  private async ensureVerifiedSemester(id: string, db: Prisma.TransactionClient = this.prisma) {
+    const semester = await db.semester.findUnique({ where: { id } });
     if (!semester?.mappingVerified) throw new BadRequestException('Học kỳ chưa tồn tại hoặc chưa được xác nhận bởi quản trị viên');
+    return semester;
   }
 
   private async assertTypePermission(user: AuthUser, type: CreateExamDto['type'], subjectId: string, semesterId: string) {

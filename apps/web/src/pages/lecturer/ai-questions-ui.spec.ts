@@ -167,7 +167,7 @@ it.each([[true, true], [false, false]])('does not check when disabled=%s or docu
   const { page, calls, upload } = await subjectPage(async () => subjectMismatch, disabled, ready);
   try {
     await upload();
-    await page.getByText(`Trạng thái tài liệu: ${ready ? 'READY' : 'PENDING'}. Tài liệu phải sẵn sàng trước khi chọn làm nguồn.`).waitFor();
+    await page.getByText(`Trạng thái tài liệu: ${ready ? 'Sẵn sàng' : 'Chờ duyệt'}. Tài liệu phải sẵn sàng trước khi chọn làm nguồn.`).waitFor();
     await page.getByRole('combobox', { name: 'Môn học' }).selectOption('b');
     expect(calls).toEqual([]);
     expect(await page.locator('.subject-check').innerText()).toBe('');
@@ -369,7 +369,7 @@ it('sinh tiếp được: nút luôn thấy ở cửa sổ thấp, Tạo lượt
     await restart.click();
     await page.getByText('Chưa có tác vụ AI').waitFor({ timeout: 3000 });
     expect(await page.evaluate(() => [location.search, sessionStorage.getItem('examai.ai.lastJob')])).toEqual(['', null]);
-    expect(await page.getByText('tai-lieu.docx - READY').count()).toBe(1);
+    expect(await page.getByText('tai-lieu.docx', { exact: true }).count()).toBe(1);
     await submit.click();
     await expect.poll(() => posts).toBe(2);
     expect(errors).toEqual([]);

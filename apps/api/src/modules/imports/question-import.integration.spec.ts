@@ -24,6 +24,13 @@ const raw = {
   source: suffix,
 };
 describe('question import review transaction', () => {
+  it('dịch lỗi cấu trúc CSV thành thông báo dòng và số cột', async () => {
+    const file = {
+      originalname: 'loi.csv',
+      buffer: Buffer.from('a,b,c,d,e,f,g,h\n1,2,3,4,5,6,7,8\n1,2,3,4,5,6,7,8\n1,2'),
+    } as Express.Multer.File;
+    await expect(controller.preview(file, owner, subjectId)).rejects.toMatchObject({ status: 400, message: 'Dòng 4 có 2 cột, cần 8 cột' });
+  });
   beforeAll(async () => {
     vi.stubEnv('AI_PROVIDER', 'mock');
     const users = await Promise.all(
@@ -63,7 +70,7 @@ describe('question import review transaction', () => {
     const batch = await controller.preview(
       file([
         { ...raw, id: 'flow-1' },
-        { ...raw, id: 'flow-2', correct_answer: '' },
+        { ...raw, question: 'Dữ liệu huấn luyện dùng để làm gì?', id: 'flow-2', correct_answer: '' },
       ]),
       owner,
     );
@@ -125,8 +132,8 @@ describe('question import review transaction', () => {
   it('skips excluded and erroneous rows, preserves FILE/MANUAL and rejects >10 row numbers', async () => {
     const batch = await controller.preview(
       file([
-        { ...raw, id: 'source-file', difficulty: 'EASY' },
-        { ...raw, id: 'source-manual' },
+        { ...raw, question: 'Tập kiểm thử được dùng khi nào?', id: 'source-file', difficulty: 'EASY' },
+        { ...raw, question: 'Vì sao cần đánh giá mô hình?', id: 'source-manual' },
         { ...raw, correct_answer: '' },
         { ...raw, id: 'excluded' },
       ]),
@@ -160,7 +167,8 @@ describe('question import review transaction', () => {
     expect(rows.map((r) => r.difficultySource)).toEqual(['FILE', 'MANUAL']);
   });
   it('keeps UNKNOWN when suggestions declined and prevents duplicate commit races', async () => {
-    const batch = await controller.preview(file([{ ...raw, id: 'race' }]), owner);
+    const raceRow = { ...raw, question: 'Thiên lệch xuất hiện từ đâu?', id: 'race' };
+    const batch = await controller.preview(file([raceRow]), owner);
     await controller.suggestDifficulty(batch.id, {}, owner);
     const results = await Promise.allSettled([
       controller.commit(batch.id, { subjectId, acceptAiDifficulty: false }, owner),
@@ -170,8 +178,25 @@ describe('question import review transaction', () => {
     expect(
       await prisma.question.findFirst({ where: { source: suffix, externalId: 'race' } }),
     ).toMatchObject({ difficulty: 'UNKNOWN', difficultySource: null });
-    const repeat = await controller.preview(file([{ ...raw, id: 'race' }]), owner);
+    const repeat = await controller.preview(file([raceRow]), owner);
     expect((await controller.commit(repeat.id, { subjectId }, owner)).skipped).toBe(1);
+  });
+  it('bỏ qua câu trùng hoàn toàn trong CSV và đối chiếu lại với ngân hàng khi nhập', async () => {
+    const csv = (count: number) => ({
+      originalname: 'cau-hoi.csv',
+      buffer: Buffer.from([
+        'question,option_A,option_B,option_C,option_D,correct_answer,source,difficulty',
+        ...Array.from({ length: count }, () => 'Thu do cua Viet Nam la?,Ha Noi,Hue,Da Nang,Can Tho,0,kiem-thu,EASY'),
+      ].join('\n')),
+    }) as Express.Multer.File;
+    const initial = await controller.preview(csv(2), owner, subjectId);
+    expect(initial.summary).toMatchObject({ duplicates: 1 });
+    expect(initial.rows[1].hints).toContainEqual(expect.objectContaining({ message: expect.stringContaining('Trùng hoàn toàn với dòng 1') }));
+    const beforeCommit = await controller.preview(csv(1), owner, subjectId);
+    expect(await controller.commit(initial.id, { subjectId }, owner)).toMatchObject({ imported: 1, skipped: 1 });
+    expect(await controller.commit(beforeCommit.id, { subjectId }, owner)).toMatchObject({ imported: 0, skipped: 1 });
+    const repeat = await controller.preview(csv(1), owner, subjectId);
+    expect(repeat.rows[0].hints).toContainEqual(expect.objectContaining({ code: 'DUPLICATE_BANK' }));
   });
   it('enforces expiry and paginates all rows including errors', async () => {
     const batch = await controller.preview(

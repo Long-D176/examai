@@ -29,7 +29,7 @@ function DeleteDialog({ label, path, items, preferredId, onClose, onDeleted }: {
     <div className="exam-action-body"><p>Chỉ xóa mục chưa có dữ liệu liên quan. Không xóa dây chuyền bài thi, bài làm hay điểm.</p>
       <label>Chọn {label}<select autoFocus value={id} disabled={busy} onChange={(e) => { setId(e.target.value); setConfirmation(''); setError(''); }}>{items.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}</select></label>
       <label>Nhập mã để xác nhận: {selected?.code}<input value={confirmation} disabled={busy} onChange={(e) => setConfirmation(e.target.value)} autoComplete="off" /></label>
-      <label>Lý do xóa<input value={reason} disabled={busy} onChange={(e) => setReason(e.target.value)} /></label>
+      <label>Lý do xóa<input value={reason} maxLength={1000} disabled={busy} onChange={(e) => setReason(e.target.value)} /></label>
       {error && <p role="alert">{error}</p>}
     </div><footer><button className="button secondary" disabled={busy} onClick={onClose}>Hủy</button><button className="button exam-danger-button" disabled={busy || !selected?.code || confirmation !== selected.code || reason.trim().length < 3} onClick={() => void remove()}>{busy ? 'Đang xóa…' : 'Xác nhận xóa'}</button></footer>
   </dialog>;

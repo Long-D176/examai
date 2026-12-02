@@ -78,7 +78,7 @@ describe('question import analysis', () => {
     expect(committedDifficulty(first, true).difficultySource).toBe('FILE');
   });
   it('generates stable row and batch hint codes, scoped duplicate and similarity hints', () => {
-    const rows = [reviewRow(raw, 1), reviewRow({ ...raw, id: '2' }, 2)];
+    const rows = [reviewRow(raw, 1), reviewRow({ ...raw, id: '2', question: `${raw.question}!` }, 2)];
     const analysis = enrichHints(
       { rows, hints: [] },
       [{ id: 'bank', content: raw.question, correctOption: raw.options[0] }],
@@ -88,17 +88,16 @@ describe('question import analysis', () => {
       expect.arrayContaining([
         'UNKNOWN_DIFFICULTY',
         'MISSING_EXPLANATION',
-        'NEAR_DUPLICATE_FILE',
-        'SIMILAR_BANK',
         'DUPLICATE_EXTERNAL_ID',
       ]),
     );
+    expect(rows[1].hints.map((h) => h.code)).toEqual(expect.arrayContaining(['NEAR_DUPLICATE_FILE', 'SIMILAR_BANK']));
     expect(analysis.hints.map((h) => h.code)).toEqual(
       expect.arrayContaining([
         'ANSWER_SKEW',
         'MISSING_EXPLANATION_RATE',
         'DIFFICULTY_SKEW',
-        'DUPLICATE_EXTERNAL_IDS',
+        'DUPLICATE_ROWS',
         'REVIEW_REQUIRED',
       ]),
     );
@@ -119,6 +118,12 @@ describe('question import analysis', () => {
       1,
     );
     expect(row.hints.some((h) => h.code === 'LONG_CORRECT_ANSWER')).toBe(true);
+  });
+  it.each(['=', '@'])('cảnh báo ký tự công thức %s nhưng vẫn giữ nguyên nội dung nhập', (prefix) => {
+    const row = reviewRow({ ...raw, question: `${prefix} Hai cộng hai bằng bao nhiêu?`, options: ['-3', '4', '5', '6'] }, 1);
+    expect(row.status).toBe('VALID');
+    expect(row.data.options[0].content).toBe('-3');
+    expect(row.hints).toContainEqual(expect.objectContaining({ code: 'FORMULA_PREFIX' }));
   });
   it('lexical subject fallback ranks only supplied subjects and labels lack of evidence', () => {
     expect(

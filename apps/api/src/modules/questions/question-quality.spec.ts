@@ -21,6 +21,16 @@ describe('question quality', () => {
     expect(assessQuestionQuality({ ...valid, content: 'Câu nào đúng? A. Một B. Hai C. Sáu D. Bảy' })).toContainEqual(expect.objectContaining({ code: 'OPTIONS_MISMATCH', severity: 'WARNING' }));
   });
   it('finds near duplicates with Jaccard word overlap', () => expect(nearDuplicatePairs([{ id: 'a', content: 'Trong toán học tổng của hai và ba bằng bao nhiêu?' }, { id: 'b', content: 'Trong toán học tổng của hai và ba bằng bao nhiêu!' }])).toHaveLength(1));
+  it('distinguishes short expressions and disregards spacing around operators', () => {
+    const questions = ['1+1 = ?', '2+2 = ?', '3+3 = ?', '5-1 = ?', '2*3 = ?'].map((content, index) => ({ id: String(index), content }));
+    expect(nearDuplicatePairs(questions)).toEqual([]);
+    expect(nearDuplicatePairs([...questions, { id: 'copy', content: '1 + 1=?' }])).toEqual([{ firstId: '0', secondId: 'copy', similarity: 1 }]);
+    expect(nearDuplicatePairs([{ id: 'a', content: '?' }, { id: 'b', content: '!' }])).toEqual([]);
+  });
+  it('distinguishes identical prompts with disjoint answer choices', () => {
+    const content = 'Trong toán học tổng của hai và ba bằng bao nhiêu?';
+    expect(nearDuplicatePairs([{ id: 'a', content, options: [{ content: '5' }] }, { id: 'b', content, options: [{ content: '3' }] }])).toEqual([]);
+  });
 });
 
 describe('AI audit flags', () => {

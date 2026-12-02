@@ -8,8 +8,11 @@ import {
   Param,
   Post,
   Query,
+  Res,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { ExamStatus, ExamType } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -23,6 +26,7 @@ import { PublishResultsDto } from './dto';
 import { analyzeQuestionMetrics, MIN_QUESTION_RESPONSES } from './question-analysis';
 import { auditSnapshotQuality } from './snapshot-quality';
 import { notifyResultsPublished } from '../notifications/notices';
+import { downloadHeaders, renderTable } from '../../shared/documents/write';
 
 @ApiTags('reports')
 @Controller('exams/:id')
@@ -35,8 +39,9 @@ export class ReportsController {
   ) {}
 
   private async assertReadAccess(id: string, user: AuthUser) {
-    const exam = await this.prisma.exam.findFirst({ where: { id, ...(user.role === 'TECHNICIAN' ? {} : { OR: [{ creatorId: user.id }, { authorId: user.id }] }) }, select: { id: true } });
+    const exam = await this.prisma.exam.findFirst({ where: { id, ...(user.role === 'TECHNICIAN' ? {} : { OR: [{ creatorId: user.id }, { authorId: user.id }] }) }, select: { id: true, questionsPerAttempt: true } });
     if (!exam) throw new NotFoundException('Không tìm thấy kỳ thi trong phạm vi báo cáo');
+    return exam;
   }
 
   @Get('attempts')
@@ -90,9 +95,10 @@ export class ReportsController {
 
   @Get('statistics')
   async statistics(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    await this.assertReadAccess(id, user);
+    const exam = await this.assertReadAccess(id, user);
     const examQuestions = await this.prisma.examQuestion.findMany({ where: { examId: id }, select: { id: true, content: true, context: true, source: true, difficultySnapshot: true, baseOrder: true, options: { select: { content: true, isCorrect: true } } }, orderBy: { baseOrder: 'asc' } });
     const snapshotQualityFindings = auditSnapshotQuality(examQuestions);
+    const pooled = exam.questionsPerAttempt != null && exam.questionsPerAttempt < examQuestions.length;
     const attempts = await this.prisma.attempt.findMany({
       where: { examId: id, status: { in: ['SUBMITTED', 'AUTO_SUBMITTED'] } },
       select: {
@@ -143,7 +149,6 @@ export class ReportsController {
     const ranked = [...attempts]
       .filter((attempt) => attempt.score !== null)
       .sort((a, b) => Number(b.score) - Number(a.score));
-    const groupSize = ranked.length >= 2 ? Math.max(1, Math.ceil(ranked.length * 0.27)) : 0;
     const questionMap = new Map<
       string,
       {
@@ -183,24 +188,27 @@ export class ReportsController {
     const questionStats = [...questionMap.values()]
       .sort((a, b) => a.order - b.order)
       .map((row) => {
-        const sufficient = row.answered >= MIN_QUESTION_RESPONSES;
+        const samples = pooled ? row.samples : row.answered;
+        const rankedRecipients = pooled ? ranked.filter((attempt) => row.byAttempt.has(attempt.id)) : ranked;
+        const groupSize = rankedRecipients.length >= 2 ? Math.max(1, Math.ceil(rankedRecipients.length * 0.27)) : 0;
+        const sufficient = samples >= MIN_QUESTION_RESPONSES;
         const topRate = sufficient && groupSize
-          ? ranked.slice(0, groupSize).filter((attempt) => row.byAttempt.get(attempt.id)).length /
+          ? rankedRecipients.slice(0, groupSize).filter((attempt) => row.byAttempt.get(attempt.id)).length /
             groupSize
           : null;
         const bottomRate = sufficient && groupSize
-          ? ranked.slice(-groupSize).filter((attempt) => row.byAttempt.get(attempt.id)).length /
+          ? rankedRecipients.slice(-groupSize).filter((attempt) => row.byAttempt.get(attempt.id)).length /
             groupSize
           : null;
         const discriminationIndex =
           topRate === null || bottomRate === null ? null : topRate - bottomRate;
-        const metrics = analyzeQuestionMetrics(row.answered, row.correct, discriminationIndex);
+        const metrics = analyzeQuestionMetrics(samples, row.correct, discriminationIndex);
         return {
           questionId: row.questionId,
-          content: row.content,
+          content: user.role === 'TECHNICIAN' ? `Câu ${row.order + 1}` : row.content,
           correctCount: row.correct,
           answeredCount: row.answered,
-          sampleCount: row.answered,
+          sampleCount: samples,
           encounteredCount: row.samples,
           correctRate: metrics.correctRate,
           empiricalDifficulty: metrics.empiricalDifficulty,
@@ -238,7 +246,7 @@ export class ReportsController {
             id: true,
             displayOrder: true,
             timeSpentSeconds: true,
-            examQuestion: { select: { content: true } },
+            examQuestion: user.role === 'TECHNICIAN' ? false : { select: { content: true } },
           },
         },
       },
@@ -252,7 +260,7 @@ export class ReportsController {
         questions: attempt.questions.map((question) => ({
           attemptQuestionId: question.id,
           order: question.displayOrder + 1,
-          content: question.examQuestion.content,
+          content: user.role === 'TECHNICIAN' ? `Câu ${question.displayOrder + 1}` : question.examQuestion.content,
           timeSpentSeconds: question.timeSpentSeconds,
         })),
       })),
@@ -305,14 +313,18 @@ export class AdminReportsController {
     @Query('type') type?: string,
     @Query('creatorId') creatorId?: string,
     @Query('status') status?: string,
+    @Query('search') search = '',
   ) {
     if (type && !Object.values(ExamType).includes(type as ExamType)) throw new BadRequestException('Loại kỳ thi không hợp lệ');
-    if (status && !Object.values(ExamStatus).includes(status as ExamStatus)) throw new BadRequestException('Trạng thái kỳ thi không hợp lệ');
-    const items = await this.prisma.exam.findMany({
-      where: { ...(subjectId ? { subjectId } : {}), ...(semesterId ? { semesterId } : {}), ...(type ? { type: type as ExamType } : {}), ...(creatorId ? { creatorId } : {}), ...(status ? { status: status as ExamStatus } : {}) },
+    if (status && status !== 'all' && status !== 'reported' && !Object.values(ExamStatus).includes(status as ExamStatus)) throw new BadRequestException('Trạng thái kỳ thi không hợp lệ');
+    const all = await this.prisma.exam.findMany({
+      where: { ...(subjectId ? { subjectId } : {}), ...(semesterId ? { semesterId } : {}), ...(type ? { type: type as ExamType } : {}), ...(creatorId ? { creatorId } : {}),
+        ...(status === 'reported' ? { status: { in: ['PUBLISHED', 'CLOSED'] } } : status && status !== 'all' ? { status: status as ExamStatus } : {}) },
       include: { subject: true, semester: true, creator: { select: { id: true, displayName: true } }, _count: { select: { attempts: true, candidates: true } } },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
     });
+    const term = search.trim().toLocaleLowerCase('vi');
+    const items = term ? all.filter(({ title }) => title.toLocaleLowerCase('vi').includes(term)) : all;
     const groups = await this.prisma.attempt.groupBy({
       by: ['examId'],
       where: { examId: { in: items.map((exam) => exam.id) }, status: { in: ['SUBMITTED', 'AUTO_SUBMITTED'] } },
@@ -329,6 +341,30 @@ export class AdminReportsController {
         averageScore: group?._avg.score == null ? null : Number(group._avg.score),
       };
     }) };
+  }
+
+  @Get('exams/export')
+  async exportExams(
+    @Res({ passthrough: true }) response: Response,
+    @Query('subjectId') subjectId?: string,
+    @Query('semesterId') semesterId?: string,
+    @Query('type') type?: string,
+    @Query('creatorId') creatorId?: string,
+    @Query('status') status?: string,
+    @Query('search') search?: string,
+  ) {
+    const { items } = await this.exams(subjectId, semesterId, type, creatorId, status, search);
+    const labels = { DRAFT: 'Bản nháp', PUBLISHED: 'Đã công bố', CLOSED: 'Đã đóng' };
+    const file = await renderTable('xlsx', {
+      title: 'Báo cáo kết quả kỳ thi',
+      headers: ['Kỳ thi', 'Môn học', 'Học kỳ', 'Người tổ chức', 'Trạng thái', 'Thí sinh', 'Bài đã nộp', 'Bài có điểm', 'Điểm trung bình'],
+      rows: items.map((exam) => [
+        exam.title, exam.subject?.name, exam.semester?.name, exam.creator.displayName, labels[exam.status],
+        exam._count.candidates, exam.submittedCount, exam.scoredCount, exam.averageScore,
+      ]),
+    });
+    response.set(downloadHeaders(file, 'bao-cao-ket-qua'));
+    return new StreamableFile(file.buffer);
   }
 }
 

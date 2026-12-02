@@ -8,6 +8,7 @@ import { Bot, Check, FileText, Lightbulb, Pencil, Plus, Save, Send, Sparkles, Up
 import { SubjectCheck } from './SubjectCheck';
 import { NavLink } from 'react-router-dom';
 import { api } from '../../api';
+import { formatFileSize, normalizeIntegerInput, statusLabel } from '../../format';
 import type { AiCandidate, AiConfig, AiJob, ErrorProp, Subject } from '../../types';
 import { Badge, Empty, Field, Notice, PageIntro, Panel } from '../../ui';
 import { forgetJobId, rememberedJobId, rememberJobId } from './ai-last-job';
@@ -187,6 +188,11 @@ export function AiQuestions({ setError }: ErrorProp) {
   async function upload(file?: File) {
     if (!file || busy || uploadingPdf.current) return;
     if (!isPdfFile(file)) { setError(PDF_FILE_ERROR); return; }
+    if (!file.size) {
+      setFileFeedback(`${file.name} · ${formatFileSize(0)} · Tệp tài liệu rỗng.`);
+      setError('Tệp tài liệu rỗng (0 B).');
+      return;
+    }
     const form = new FormData();
     form.append('file', file);
     uploadingPdf.current = true;
@@ -200,8 +206,8 @@ export function AiQuestions({ setError }: ErrorProp) {
       );
       setDoc(d.id);
       setDocSize(file.size);
-      setFileFeedback(`Đã nhận ${file.name}. Trạng thái: ${d.status}.`);
-      setDocName(`${file.name} - ${d.status}`);
+      setFileFeedback(`Đã nhận ${file.name}. Trạng thái: ${statusLabel(d.status)}.`);
+      setDocName(file.name);
       setDocumentStatus(d.status);
       if (d.message) setError(d.message);
     } catch (err) {
@@ -216,6 +222,8 @@ export function AiQuestions({ setError }: ErrorProp) {
     if (aiConfig?.disabled) { e.preventDefault(); return; }
     e.preventDefault();
     const d = new FormData(e.currentTarget);
+    const count = Number(d.get('count'));
+    if (!Number.isInteger(count) || count < 1 || count > 20) { setError('Số câu từ 1 đến 20.'); return; }
     setBusy(true);
     try {
       const j = await api<{ id: string; status: string; isMock?: boolean; createdAt?: string; warnings?: string[]; suggestedCount?: number }>('/ai/jobs', {
@@ -223,13 +231,13 @@ export function AiQuestions({ setError }: ErrorProp) {
         body: JSON.stringify({
           subjectId,
           difficulty: d.get('difficulty'),
-          count: Number(d.get('count')),
+          count,
           documentIds: doc && documentStatus === 'READY' ? [doc] : [],
         }),
       });
-      setJob({ ...j, requestedCount: Number(d.get('count')), candidates: [] } as typeof job & object);
+      setJob({ ...j, requestedCount: count, candidates: [] } as typeof job & object);
       setEditingCandidate(null);
-      setWarning(shortDocumentWarning(j, Number(d.get('count'))));
+      setWarning(shortDocumentWarning(j, count));
       setJobId(j.id);
       rememberJobId(j.id);
       const params = new URLSearchParams(window.location.search); params.set('job', j.id); window.history.replaceState(window.history.state, '', `${window.location.pathname}?${params.toString()}`);
@@ -317,7 +325,7 @@ export function AiQuestions({ setError }: ErrorProp) {
       <div className="ai-layout" ref={layout}>
         {aiConfig?.disabled && <Notice tone="info">Chức năng AI đang tắt trên máy chủ này</Notice>}
         <Panel title="Cấu hình tạo câu hỏi">
-          <form className="form-grid" onSubmit={generate}>
+          <form className="form-grid" onSubmit={generate} noValidate>
             <Field label="Tài liệu nguồn">
               <label
                 className={`file-pick upload-box pdf-upload${draggingPdf && !busy ? ' is-dragging' : ''}`}
@@ -325,7 +333,7 @@ export function AiQuestions({ setError }: ErrorProp) {
               >
                 <Upload size={20} />
                 <span>{docName || (documentRequired ? 'Chọn tài liệu nguồn (bắt buộc)' : 'Không dùng tài liệu (chế độ demo có thể sinh câu không kèm nguồn)')}</span>
-                <small>{busy ? 'Đang xử lý…' : docName ? `${Math.max(1, Math.round(docSize / 1024))} KB · bấm để chọn tệp khác` : 'PDF, DOCX, XLSX, CSV, TXT, MD'}</small>
+                <small>{busy ? 'Đang xử lý…' : docName ? `${formatFileSize(docSize)} · bấm để chọn tệp khác` : 'PDF, DOCX, XLSX, CSV, TXT, MD'}</small>
                 <input type="file" accept={KNOWLEDGE_ACCEPT} disabled={busy} onChange={(event) => {
                   const file = event.currentTarget.files?.[0];
                   event.currentTarget.value = '';
@@ -334,7 +342,7 @@ export function AiQuestions({ setError }: ErrorProp) {
               </label>
               {doc && !documentRequired && <button type="button" className="button ghost small" onClick={() => { setDoc(''); setDocName(''); setDocumentStatus(''); }}>Bỏ tài liệu, tiếp tục không dùng nguồn</button>}
               <small className="field-help">Bấm để chọn hoặc thả một tệp ở bất kỳ đâu trên trang: PDF, Word (.docx), Excel (.xlsx), CSV, TXT hoặc Markdown.</small>
-              {docName && <small className="field-help">Trạng thái tài liệu: {documentStatus}. Tài liệu phải sẵn sàng trước khi chọn làm nguồn.</small>}
+              {docName && <small className="field-help">Trạng thái tài liệu: {statusLabel(documentStatus)}. Tài liệu phải sẵn sàng trước khi chọn làm nguồn.</small>}
             </Field>
             <Field label="Môn học">
               <select ref={subjectSelect} value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
@@ -356,7 +364,7 @@ export function AiQuestions({ setError }: ErrorProp) {
                 </select>
               </Field>
               <Field label="Số câu">
-                <input name="count" type="number" min="1" max="20" defaultValue="5" />
+                <input name="count" type="number" min="1" max="20" defaultValue="5" onBlur={(event) => { event.currentTarget.value = normalizeIntegerInput(event.currentTarget.value); }} />
               </Field>
             </div>
             <div className="ai-submit-bar">

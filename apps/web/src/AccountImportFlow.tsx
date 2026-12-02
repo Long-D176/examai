@@ -184,7 +184,7 @@ export function AccountImportFlow({ subjects, subjectsLoading, subjectsError, se
                 </select>
               </Field>
               <Field label="Tên miền email khi tệp thiếu email">
-                <input value={emailDomain} placeholder="vd: sv.truong.edu.vn" onChange={(e) => setEmailDomain(e.target.value)} />
+                <input maxLength={120} value={emailDomain} placeholder="vd: sv.truong.edu.vn" onChange={(e) => setEmailDomain(e.target.value)} />
               </Field>
             </div>
             <SubjectPicker loading={subjectsLoading} subjects={subjects} value={bulkSubjectIds} onChange={setBulkSubjectIds} disabled={busy} compact label="Gán thêm môn cho mọi giảng viên trong tệp" hint="Các môn được cộng thêm vào môn ghi trong tệp." />
@@ -222,7 +222,7 @@ export function AccountImportFlow({ subjects, subjectsLoading, subjectsError, se
               <p><strong>{missingEmail} sinh viên thiếu email.</strong> Tạo email từ mã SV theo tên miền, ví dụ <code>{(preview.rows.find(isFixable)?.studentCode ?? 'sv001').toLowerCase()}@{emailDomain.trim().replace(/^@/, '') || 'sv.truong.edu.vn'}</code></p>
               <div className="email-fix-input">
                 <span aria-hidden="true">@</span>
-                <input className="email-domain-field" aria-label="Tên miền email" value={emailDomain} placeholder="sv.truong.edu.vn" autoFocus disabled={busy} onChange={(e) => { setEmailDomain(e.target.value); setPreviewValid(false); }} />
+                <input className="email-domain-field" aria-label="Tên miền email" maxLength={120} value={emailDomain} placeholder="sv.truong.edu.vn" autoFocus disabled={busy} onChange={(e) => { setEmailDomain(e.target.value); setPreviewValid(false); }} />
                 <button type="submit" className="button secondary small" disabled={busy || !/^@?[^\s@]+\.[^\s@]+$/.test(emailDomain.trim())}>{busy ? <Loader2 size={15} className="spin" aria-hidden="true" /> : null}Áp dụng</button>
               </div>
             </form>}

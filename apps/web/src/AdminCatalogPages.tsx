@@ -1,3 +1,4 @@
+import { LimitedInput } from './ui';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { BookOpen, ChevronRight, Pencil, Plus, Search, Trash2, UserRoundCog, Users } from 'lucide-react';
 import { NavLink, useSearchParams } from 'react-router-dom';
@@ -156,8 +157,8 @@ export function AdminSemesters({ setError }: ErrorProp) {
             {editing.mappingVerified === false && (
               <p className="admin-form-note">Kiểm tra lịch học kỳ chính thức trước khi xác nhận để môn học trong học kỳ có thể dùng khi tạo kỳ thi.</p>
             )}
-            <Field label="Mã học kỳ"><input name="code" defaultValue={editing.code} readOnly /></Field>
-            <Field label="Tên học kỳ"><input name="name" defaultValue={editing.name} required minLength={2} /></Field>
+            <Field label="Mã học kỳ"><LimitedInput maxLength={50} name="code" defaultValue={editing.code} readOnly /></Field>
+            <Field label="Tên học kỳ"><LimitedInput maxLength={200} name="name" defaultValue={editing.name} required minLength={2} /></Field>
             <Field label="Năm học"><input name="academicYear" defaultValue={editing.academicYear} readOnly /></Field>
             <Field label="Ngày bắt đầu"><input name="startsAt" type="date" defaultValue={editing.startsAt.slice(0, 10)} required /></Field>
             <Field label="Ngày kết thúc"><input name="endsAt" type="date" defaultValue={editing.endsAt.slice(0, 10)} required /></Field>
@@ -398,8 +399,8 @@ export function AdminSubjects({ setError }: ErrorProp) {
               })();
             }}
           >
-            <Field label="Mã môn"><input name="code" defaultValue={modal.subject?.code} minLength={2} required /></Field>
-            <Field label="Tên môn"><input name="name" defaultValue={modal.subject?.name} minLength={2} required /></Field>
+            <Field label="Mã môn"><LimitedInput maxLength={50} name="code" defaultValue={modal.subject?.code} minLength={2} required /></Field>
+            <Field label="Tên môn"><LimitedInput maxLength={200} name="name" defaultValue={modal.subject?.name} minLength={2} required /></Field>
             <FormError message={formError} />
             <DialogActions onCancel={() => setModal(null)} submit={busy ? 'Đang lưu…' : modal.subject ? 'Lưu thay đổi' : 'Tạo môn học'} disabled={busy} />
           </form>
@@ -416,7 +417,7 @@ export function AdminSubjects({ setError }: ErrorProp) {
               void submit(path, modal.topic ? 'PATCH' : 'POST', { ...body, ...(modal.topic ? { expectedUpdatedAt: modal.topic.updatedAt } : {}) }).then((ok) => ok && setModal(null));
             }}
           >
-            <Field label="Tên chủ đề"><input name="name" defaultValue={modal.topic?.name} minLength={2} required /></Field>
+            <Field label="Tên chủ đề"><LimitedInput maxLength={200} name="name" defaultValue={modal.topic?.name} minLength={2} required /></Field>
             <FormError message={formError} />
             <DialogActions onCancel={() => setModal(null)} submit={busy ? 'Đang lưu…' : 'Lưu chủ đề'} disabled={busy} />
           </form>

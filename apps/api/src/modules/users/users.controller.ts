@@ -1,3 +1,4 @@
+import { recordAudit } from '../../shared/audit-log';
 import { assertSubjectsExist, addLecturerSubjects } from './lecturer-subjects';
 import {
   BadRequestException,
@@ -69,7 +70,7 @@ export class UsersController {
         where: { userId: id, revokedAt: null },
         data: { revokedAt: new Date() },
       });
-      await tx.auditLog.create({
+      await recordAudit(tx, {
         data: {
           actorId: actor.id,
           action: 'Đặt lại mật khẩu',
@@ -167,7 +168,7 @@ export class UsersController {
       assertConflictsConfirmed(conflicts, dto.confirmConflicts);
       await tx.enrollment.updateMany({ where: { studentId: id, sectionId: { notIn: dto.classIds }, status: 'ENROLLED' }, data: { status: 'WITHDRAWN', withdrawnAt: new Date() } });
       for (const sectionId of dto.classIds) await tx.enrollment.upsert({ where: { sectionId_studentId: { sectionId, studentId: id } }, create: { sectionId, studentId: id }, update: { status: 'ENROLLED', withdrawnAt: null } });
-      await tx.auditLog.create({ data: { actorId: actor.id, action: 'Cập nhật đăng ký học', entityType: 'Người dùng', entityId: id, ...(conflicts.length ? { diff: conflictAuditDiff(conflicts) } : {}) } });
+      await recordAudit(tx, { data: { actorId: actor.id, action: 'Cập nhật đăng ký học', entityType: 'Người dùng', entityId: id, ...(conflicts.length ? { diff: conflictAuditDiff(conflicts) } : {}) } });
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
     return { success: true, count: dto.classIds.length };
   }
@@ -193,7 +194,7 @@ export class UsersController {
         await tx.lecturerSubject.createMany({
           data: dto.subjectIds.map((subjectId) => ({ lecturerId: id, subjectId })),
         });
-      await tx.auditLog.create({
+      await recordAudit(tx, {
         data: {
           actorId: actor.id,
           action: 'Phân công môn học',
@@ -235,7 +236,7 @@ export class UsersController {
     await this.prisma.$transaction(async (tx) => {
       for (const section of changing) {
         await tx.courseSection.update({ where: { id: section.id }, data: { lecturerId: id } });
-        await tx.auditLog.create({
+        await recordAudit(tx, {
           data: {
             actorId: actor.id,
             action: 'Phân công lớp học phần',
@@ -286,7 +287,7 @@ export class UsersController {
         },
       });
       const subjectCount = await addLecturerSubjects(tx, result.id, subjectIds);
-      await tx.auditLog.create({
+      await recordAudit(tx, {
         data: {
           actorId: actor.id,
           action: 'Tạo tài khoản', ...(subjectIds.length ? { diff: { subjectIds } } : {}),
@@ -343,7 +344,7 @@ export class UsersController {
           data: { revokedAt: new Date() },
         });
       }
-      await tx.auditLog.create({
+      await recordAudit(tx, {
         data: {
           actorId: currentUser.id,
           action:

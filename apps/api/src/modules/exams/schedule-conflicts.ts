@@ -1,3 +1,4 @@
+import { recordAudit } from '../../shared/audit-log';
 import { ConflictException } from '@nestjs/common';
 import type { Exam, Prisma } from '@prisma/client';
 
@@ -84,7 +85,7 @@ export async function checkScheduleConflicts(
       details: { conflicts },
     });
   }
-  await tx.auditLog.create({ data: {
+  await recordAudit(tx, { data: {
     actorId, action: 'Xác nhận trùng lịch thi', entityType: 'Kỳ thi', entityId: exam.id,
     diff: {
       opensAt: exam.opensAt.toISOString(), closesAt: exam.closesAt.toISOString(),

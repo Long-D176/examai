@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { ReactNode, useEffect, useId, useRef, useState, type InputHTMLAttributes } from 'react';
 import { AlertCircle, BarChart3, CheckCircle2, ChevronDown, ClipboardCheck, FileQuestion, Layers3, ShieldCheck, Users, X } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { getExamDisplayStatus } from './exam-status';
@@ -141,6 +141,18 @@ export function Field({ label, children }: { label: string; children: ReactNode 
       {children}
     </label>
   );
+}
+
+export function LimitedInput({ maxLength, onChange, ...props }: InputHTMLAttributes<HTMLInputElement> & { maxLength: number }) {
+  const [length, setLength] = useState(String(props.defaultValue ?? '').length);
+  const count = props.value === undefined ? length : String(props.value).length;
+  return <>
+    <input {...props} maxLength={maxLength} onChange={(event) => {
+      setLength(event.currentTarget.value.length);
+      onChange?.(event);
+    }} />
+    {count >= maxLength * 0.8 && <small className="field-help" aria-hidden="true">{count}/{maxLength} ký tự</small>}
+  </>;
 }
 
 export function Close({ onClick }: { onClick: () => void }) {

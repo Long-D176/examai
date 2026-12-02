@@ -1,3 +1,4 @@
+import { recordAudit } from '../../shared/audit-log';
 import { readDocxQuestions } from './docx-questions';
 import { questionDocxTemplate } from './docx-template';
 import {
@@ -34,7 +35,7 @@ import {
   retryOnTransactionConflict,
 } from '../../shared/transaction-conflict';
 import { QuestionsService } from '../questions/questions.service';
-import { DocumentReadError, readTable } from '../../shared/documents/read';
+import { csvReadError, DocumentReadError, readTable } from '../../shared/documents/read';
 import { contentDisposition, renderTable } from '../../shared/documents/write';
 import { notifyReviewRequested } from '../notifications/notices';
 import { aiChat } from '../../shared/ai-chat';
@@ -43,6 +44,8 @@ import {
   normalize,
   reviewRow,
   enrichHints,
+  exactQuestionKey,
+  exactDuplicateHint,
   lexicalSubject,
   mockDifficulty,
   committedDifficulty,
@@ -239,23 +242,26 @@ export class ImportsController {
           where: {
             subjectId,
             subject: { lecturerAssignments: { some: { lecturerId: ownerId } } },
-            OR: [{ ownerId }, { status: 'APPROVED' }],
+            status: { not: 'ARCHIVED' },
           },
           select: {
             id: true,
             content: true,
-            options: { where: { isCorrect: true }, select: { content: true } },
+            ownerId: true,
+            status: true,
+            options: { select: { content: true, isCorrect: true } },
           },
         })
       : [];
     enrichHints(
       a,
-      bank.map((q) => ({
+      bank.filter((q) => q.ownerId === ownerId || q.status === 'APPROVED').map((q) => ({
         id: q.id,
         content: q.content,
-        correctOption: q.options[0]?.content ?? '',
+        correctOption: q.options.find((option) => option.isCorrect)?.content ?? '',
       })),
       new Set(existing.map((q) => `${q.source}\0${q.externalId}`)),
+      new Map(bank.map((question) => [exactQuestionKey(question), null])),
     );
   }
   private view(batch: ImportBatch, a: Analysis, page = 1, filter = 'ALL') {
@@ -565,14 +571,20 @@ export class ImportsController {
         let skipped = 0;
         let aiDifficultyCount = 0;
         const rows = a.rows.filter((r) => r.status === 'VALID' && !r.excluded);
+        const existing = await tx.question.findMany({
+          where: { subjectId: mapping.subjectId, status: { not: 'ARCHIVED' } },
+          select: { content: true, options: { select: { content: true, isCorrect: true } } },
+        });
+        const seen = new Map<string, number | null>(existing.map((question) => [exactQuestionKey(question), null]));
         for (const row of rows) {
           const data = normalize(row.data as unknown as RawQuestion);
           if (
-            data.externalId &&
+            exactDuplicateHint({ ...row, data }, seen) ||
+            (data.externalId &&
             (await tx.question.findFirst({
               where: { source: data.source, externalId: data.externalId },
               select: { id: true },
-            }))
+            })))
           ) {
             skipped++;
             continue;
@@ -626,7 +638,7 @@ export class ImportsController {
           user.id,
           `import:${id}`,
         );
-        await tx.auditLog.create({
+        await recordAudit(tx, {
           data: {
             actorId: user.id,
             action: 'QUESTION_IMPORT_COMMIT',
@@ -692,7 +704,8 @@ export class ImportsController {
           bom: true,
         }) as RawQuestion[];
     } catch (error) {
-      throw new BadRequestException(`Không thể đọc tệp: ${String(error)}`);
+      if (name.endsWith('.csv')) throw new BadRequestException(csvReadError(error).message);
+      throw new BadRequestException('Không đọc được tệp. Hãy kiểm tra cú pháp JSON hoặc JSONL.');
     }
     throw new BadRequestException('Chỉ hỗ trợ CSV, Excel (.xlsx), Word (.docx), JSON hoặc JSONL');
   }

@@ -1,3 +1,4 @@
+import { recordAudit } from '../../shared/audit-log';
 import { Body, Controller, Get, Post, Query, Res, StreamableFile, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiConsumes, ApiTags } from '@nestjs/swagger';
@@ -62,7 +63,7 @@ export class StudentRosterController {
       ? [i + 1, u.studentProfile?.studentCode ?? '', u.displayName, u.email, u.enrollments.map((e) => e.section.code).join(', '), u.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa']
       : [i + 1, u.studentProfile?.studentCode ?? '', u.displayName, u.email, ROLE_LABEL[u.role] ?? u.role, u.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa', u.role === 'LECTURER' ? u.subjectAssignments.map(item => item.subject.code).join('; ') : '']);
     const file = await renderTable(query.format, { title: studentsOnly ? 'Danh sách sinh viên' : 'Danh sách người dùng', subtitle: `${users.length} tài khoản · xuất lúc ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`, sheetName: studentsOnly ? 'Sinh viên' : 'Người dùng', headers, rows, widths: studentsOnly ? [0.5, 1.1, 2, 2.4, 1.4, 0.9] : [0.5, 1.1, 2, 2.4, 1.1, 0.9, 1.6] });
-    await this.prisma.auditLog.create({ data: { actorId: actor.id, action: 'Xuất danh sách người dùng', entityType: 'Người dùng', entityId: 'export', diff: { format: query.format, count: users.length, role: query.role || null } } });
+    await recordAudit(this.prisma, { data: { actorId: actor.id, action: 'Xuất danh sách người dùng', entityType: 'Người dùng', entityId: 'export', diff: { format: query.format, count: users.length, role: query.role || null } } });
     res.set(downloadHeaders(file, studentsOnly ? 'Danh sach sinh vien' : 'Danh sach nguoi dung'));
     return new StreamableFile(file.buffer);
   }

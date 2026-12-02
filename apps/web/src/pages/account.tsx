@@ -6,7 +6,7 @@ import { roleLabel } from '../format';
 import type { Role, User } from '../types';
 import { Avatar, Badge, Notice, PageIntro, PageLoading, Panel } from '../ui';
 
-export function ChangePassword({ onChanged, onCancel, role, required = false }: { onChanged: () => void; onCancel: () => void; role: Role; required?: boolean }) {
+export function ChangePassword({ onChanged, onCancel, role, required = false, onLogout, logoutBusy = false }: { onChanged: () => void; onCancel: () => void; role: Role; required?: boolean; onLogout?: () => void; logoutBusy?: boolean }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [visible, setVisible] = useState<Record<string, boolean>>({});
@@ -32,8 +32,15 @@ export function ChangePassword({ onChanged, onCancel, role, required = false }: 
     const newPassword = String(values.get('newPassword') ?? '');
     const confirmPassword = String(values.get('confirmPassword') ?? '');
     if (busy) return;
-    if (newPassword !== confirmPassword) { (form.elements.namedItem('confirmPassword') as HTMLElement | null)?.focus(); return; }
-    if (newPassword === currentPassword) { (form.elements.namedItem('newPassword') as HTMLElement | null)?.focus(); return; }
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      const missing = !currentPassword ? 'currentPassword' : !newPassword ? 'newPassword' : 'confirmPassword';
+      setError('Hãy nhập mật khẩu hiện tại, mật khẩu mới và xác nhận mật khẩu mới.');
+      (form.elements.namedItem(missing) as HTMLElement | null)?.focus();
+      return;
+    }
+    if (newPassword.length < 8) { setError('Mật khẩu mới phải có ít nhất 8 ký tự.'); return; }
+    if (newPassword !== confirmPassword) { setError('Xác nhận mật khẩu mới không khớp.'); (form.elements.namedItem('confirmPassword') as HTMLElement | null)?.focus(); return; }
+    if (newPassword === currentPassword) { setError('Mật khẩu mới phải khác mật khẩu hiện tại.'); (form.elements.namedItem('newPassword') as HTMLElement | null)?.focus(); return; }
     setBusy(true);
     setError('');
     try {
@@ -57,7 +64,7 @@ export function ChangePassword({ onChanged, onCancel, role, required = false }: 
         {required ? <p role="alert">Bạn cần đổi mật khẩu tạm trong lần đăng nhập đầu tiên để tiếp tục.</p> : <p>Đặt mật khẩu mới cho tài khoản ExamAI của bạn.</p>}
       </div>
       {error && <Notice tone="error" onClose={() => setError('')}>{error}</Notice>}
-      <form className="change-password-form" onSubmit={submit} aria-busy={busy}>
+      <form className="change-password-form" onSubmit={submit} aria-busy={busy} noValidate>
         {([['currentPassword', 'Mật khẩu hiện tại'], ['newPassword', 'Mật khẩu mới'], ['confirmPassword', 'Xác nhận mật khẩu mới']] as const).map(([name, label]) => <div className="password-field" key={name}>
           <label htmlFor={`${id}-${name}`}>{label}</label>
           <div className="password-input">
@@ -79,7 +86,11 @@ export function ChangePassword({ onChanged, onCancel, role, required = false }: 
         </div>)}
         <p className="password-session-note">Đổi thành công sẽ kết thúc tất cả phiên đăng nhập. Bạn cần đăng nhập lại.</p>
         {role === 'STUDENT' && !required && <p className="password-session-note">Nên đổi mật khẩu sau khi hoàn thành bài thi đang làm.</p>}
-        <div className="profile-actions">{!required && <button className="button secondary" type="reset" onClick={onCancel} disabled={busy}>Hủy</button>}<button className="button primary" disabled={busy} type="submit"><LockKeyhole size={17} aria-hidden="true" /> {busy ? 'Đang đổi...' : 'Đổi mật khẩu'}</button></div>
+        <div className="profile-actions">
+          {required && onLogout && <button className="button secondary" type="button" onClick={onLogout} disabled={busy || logoutBusy}>{logoutBusy ? 'Đang đăng xuất…' : 'Đăng xuất'}</button>}
+          {!required && <button className="button secondary" type="reset" onClick={onCancel} disabled={busy}>Hủy</button>}
+          <button className="button primary" disabled={busy || logoutBusy} type="submit"><LockKeyhole size={17} aria-hidden="true" /> {busy ? 'Đang đổi...' : 'Đổi mật khẩu'}</button>
+        </div>
       </form>
     </section>;
 }

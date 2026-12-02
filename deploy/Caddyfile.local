@@ -4,6 +4,7 @@
 }
 
 localhost {
+  encode zstd gzip
   tls internal
   header Strict-Transport-Security "max-age=31536000"
   reverse_proxy web:80
@@ -11,6 +12,7 @@ localhost {
 
 # Site Admin staging local; trình duyệt tự phân giải *.localhost.
 admin.localhost {
+  encode zstd gzip
   tls internal
   header Strict-Transport-Security "max-age=31536000"
   reverse_proxy owner-web:80

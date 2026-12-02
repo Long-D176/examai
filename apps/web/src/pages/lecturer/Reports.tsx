@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart3 } from 'lucide-react';
-import { api } from '../../api';
+import { BarChart3, Download } from 'lucide-react';
+import { api, apiDownload } from '../../api';
 import { useUrlFilters } from '../../FilterBar';
 import type { ErrorProp, Exam, User } from '../../types';
 import { DashboardSkeleton, Empty, PageIntro } from '../../ui';
@@ -17,7 +17,8 @@ export function Reports({ user, setError }: ErrorProp & { user: User }) {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [publishing, setPublishing] = useState(false);
-  const { filters, update, active, clear, query, setQuery } = useUrlFilters(reportDefaults);
+  const [exporting, setExporting] = useState(false);
+  const { filters, update, active, clear, query, setQuery, page, setPage } = useUrlFilters(reportDefaults);
   const selected = query.get('examId');
   const effectiveFilters = admin ? filters : {
     ...reportDefaults, search: filters.search, status: filters.status,
@@ -27,9 +28,15 @@ export function Reports({ user, setError }: ErrorProp & { user: User }) {
   const title = admin ? 'Báo cáo toàn hệ thống' : 'Báo cáo kỳ thi của tôi';
   function href(id?: string) {
     const next = new URLSearchParams(query);
-    next.delete('page');
     if (id) next.set('examId', id); else next.delete('examId');
     return `?${next}`;
+  }
+  async function exportReport() {
+    setExporting(true);
+    try {
+      await apiDownload(`/admin/reports/exams/export?${new URLSearchParams(effectiveFilters)}`, 'bao-cao-ket-qua.xlsx');
+    } catch (error) { setError((error as Error).message); }
+    finally { setExporting(false); }
   }
   useEffect(() => {
     let live = true;
@@ -58,10 +65,11 @@ export function Reports({ user, setError }: ErrorProp & { user: User }) {
       </> : <Empty icon={BarChart3} title="Không tìm thấy kỳ thi trong phạm vi báo cáo"
         text="Kỳ thi không còn tồn tại hoặc bạn không có quyền xem. Quay lại danh sách báo cáo để chọn kỳ thi khác." />}
     </> : <>
-      <PageIntro title={title} description="Danh sách kỳ thi và số liệu tổng hợp của các kỳ thi khớp bộ lọc." />
+      <PageIntro title={title} description="Danh sách kỳ thi và số liệu tổng hợp của các kỳ thi khớp bộ lọc."
+        action={admin && <button className="button secondary" type="button" disabled={exporting || !exams.length} onClick={() => void exportReport()}><Download size={17} /> {exporting ? 'Đang xuất…' : 'Xuất Excel'}</button>} />
       <ReportFilters exams={availableExams} filters={effectiveFilters} update={update}
         active={active} clear={clear} admin={admin} count={exams.length} />
-      <ReportsOverview exams={exams} admin={admin} href={href} />
+      <ReportsOverview exams={exams} admin={admin} href={href} page={page} setPage={setPage} />
     </>}
   </div>;
 }

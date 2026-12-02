@@ -12,7 +12,7 @@ export type User = Omit<SessionUser, 'canReviewQuestions' | 'role'> & {
 
 export type Subject = { id: string; code: string; name: string };
 
-export type Semester = { id: string; code: string; name: string; academicYear: string; startsAt?: string; mappingVerified?: boolean };
+export type Semester = { id: string; code: string; name: string; academicYear: string; startsAt?: string; endsAt?: string; mappingVerified?: boolean };
 
 export type Question = {
   difficultySource?: 'FILE' | 'AI' | 'MANUAL' | null;
@@ -119,6 +119,7 @@ export type Exam = {
   _count?: { selections: number; scopes?: number; candidates?: number; assignments?: number; attempts: number };
   proctoringLevel?: ProctoringLevel;
   requireFullscreen?: boolean;
+  questionsPerAttempt?: number | null;
   blockCopyPaste?: boolean;
   maxTabSwitches?: number | null;
   autoSubmitOnLimit?: boolean;
@@ -162,6 +163,8 @@ export type Attempt = {
   frozen_seconds_total?: number;
   proctoring?: AttemptProctoring;
   questions: AttemptQuestion[];
+  question_count?: number;
+  answer_state?: Pick<AttemptQuestion, 'attempt_question_id' | 'selected_option_id' | 'revision' | 'flagged'>[];
 };
 
 export type AiCandidate = {

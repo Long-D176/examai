@@ -1,5 +1,13 @@
 import type { Role } from './types';
 
+export function formatFileSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+export const normalizeIntegerInput = (value: string) => value.replace(/^0+(?=\d)/u, '');
+
 export function statusTone(value: string) {
   const key = value.toUpperCase();
   return [
@@ -61,6 +69,8 @@ export function statusLabel(v: string) {
     RUNNING: 'Đang tạo',
     SUCCEEDED: 'Hoàn thành',
     FAILED: 'Thất bại',
+    READY: 'Sẵn sàng',
+    NEEDS_OCR: 'Cần nhận dạng văn bản',
     ACCEPTED: 'Đã đưa vào ngân hàng',
     REJECTED: 'Đã từ chối',
     ACTIVE: 'Đang hoạt động',

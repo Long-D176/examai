@@ -86,9 +86,8 @@ export class AdminController {
     const localDate = new Date(now.getTime() + 7 * 3600000).toISOString().slice(0, 10);
     const sevenDaysAgo = new Date(new Date(`${localDate}T00:00:00+07:00`).getTime() - 6 * 86400000);
     const upcomingLimit = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-    const [activeUsers, classes, liveExams, pausedExams, alerts, roleGroups, sessions, attempts, exams] =
+    const [classes, liveExams, pausedExams, alerts, roleGroups, sessions, attempts, exams] =
       await Promise.all([
-        this.prisma.user.count({ where: { status: 'ACTIVE' } }),
         this.prisma.courseSection.count(),
         this.prisma.exam.count({
           where: { status: 'PUBLISHED', admissionPaused: false, opensAt: { lte: now }, ...openExamWhere(now) },
@@ -102,7 +101,7 @@ export class AdminController {
           this.prisma.knowledgeDocument.count({ where: { status: 'FAILED', createdAt: { gte: sevenDaysAgo } } }),
         ]).then(([jobs, documents]) => jobs + documents),
         this.prisma.user.groupBy({
-          where: { status: 'ACTIVE' },
+          where: { status: 'ACTIVE', role: { not: 'OWNER' } },
           by: ['role'],
           _count: { _all: true },
         }),
@@ -146,7 +145,7 @@ export class AdminController {
     });
     return {
       scope: { from: sevenDaysAgo, to: now },
-      totals: { activeUsers, classes, liveExams, pausedExams, alerts },
+      totals: { activeUsers: roleGroups.reduce((sum, item) => sum + item._count._all, 0), classes, liveExams, pausedExams, alerts },
       roles: roleGroups.map((item) => ({ role: item.role, count: item._count._all })),
       activity,
       exams: exams.map((exam) => ({ ...exam, assignments: exam.scopes.map((scope) => ({ class: scope.section })) })),

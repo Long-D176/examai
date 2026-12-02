@@ -1,3 +1,4 @@
+import { recordAudit } from '../../shared/audit-log';
 import { notifyQuestionsReviewed, notifyReviewRequested } from '../notifications/notices';
 import { SimilarQuestionsDto } from '../questions/similarity.dto';
 import {
@@ -63,10 +64,11 @@ export class QuestionsController {
     if (quality && !['issues', 'errors', ...QUALITY_CODES].includes(quality as never)) throw new BadRequestException('Bộ lọc chất lượng không hợp lệ');
     if (search && search.length > 200) throw new BadRequestException('Từ khóa tìm kiếm tối đa 200 ký tự');
     if (difficulty && !Object.values(Difficulty).includes(difficulty as Difficulty)) throw new ConflictException('Độ khó không hợp lệ');
+    const assignedSubjects = { lecturerAssignments: { some: { lecturerId: user.id } } };
     const where: Prisma.QuestionWhereInput = user.role === 'TECHNICIAN'
       ? { status: 'APPROVED', subjectId: exam!.subjectId, ...(difficulty ? { difficulty: difficulty as Difficulty } : {}), ...(search?.trim() ? { content: { contains: search.trim(), mode: 'insensitive' } } : {}) }
       : {
-                subject: { lecturerAssignments: { some: { lecturerId: user.id } } },
+                subject: assignedSubjects,
                 OR: [
                   { ownerId: user.id },
                   { status: 'APPROVED' },
@@ -78,7 +80,7 @@ export class QuestionsController {
                 ...(search?.trim() ? { content: { contains: search.trim(), mode: 'insensitive' } } : {}),
               };
     const summaryScope: Prisma.QuestionWhereInput = user.role === 'TECHNICIAN' ? where : {
-      subject: { lecturerAssignments: { some: { lecturerId: user.id } } },
+      subject: assignedSubjects,
       OR: [{ ownerId: user.id }, { status: 'APPROVED' }, ...(user.canReviewQuestions ? [{ status: 'PENDING' as const }] : [])],
     };
     const orderBy: Prisma.QuestionOrderByWithRelationInput[] = sort === 'subject' ? [{ subject: { name: 'asc' } }, { updatedAt: 'desc' }, { id: 'desc' }] : [{ updatedAt: sort === 'oldest' ? 'asc' : 'desc' }, { id: 'desc' }];
@@ -95,9 +97,13 @@ export class QuestionsController {
         if (matchesQualityFilter(issues, quality)) qualityIds.push(candidate.id);
       }
     }
-    const [scopedTotal, draftCount, pendingCount, approvedCount, archivedCount] = await this.prisma.$transaction([
+    const [subjects, scopedTotal, draftCount, pendingCount, approvedCount, archivedCount] = await this.prisma.$transaction([
+      this.prisma.subject.findMany({
+        where: exam ? { id: exam.subjectId } : assignedSubjects,
+        select: { id: true, name: true, code: true }, orderBy: { code: 'asc' },
+      }),
       this.prisma.question.count({ where }),
-      ...(['DRAFT', 'PENDING', 'APPROVED', 'ARCHIVED'] as const).map((value) => this.prisma.question.count({ where: { AND: [summaryScope, { status: value }] } })),
+      ...(['DRAFT', 'PENDING', 'APPROVED', 'ARCHIVED'] as const).map((value) => this.prisma.question.count({ where: { AND: [summaryScope, { status: value }] } })) as [Prisma.PrismaPromise<number>, Prisma.PrismaPromise<number>, Prisma.PrismaPromise<number>, Prisma.PrismaPromise<number>],
     ]);
     const total = qualityIds ? qualityIds.length : scopedTotal;
     const pageCount = Math.ceil(total / limit);
@@ -107,7 +113,7 @@ export class QuestionsController {
     const items = pageIds
       ? (await this.prisma.question.findMany({ where: { id: { in: pageIds } }, include })).sort((a, b) => pageIds.indexOf(a.id) - pageIds.indexOf(b.id))
       : await this.prisma.question.findMany({ where, include, orderBy, skip: (currentPage - 1) * limit, take: limit });
-    return { items: items.map((item) => ({ ...item, qualityIssues: assessQuestionQuality(item) })), ...(qualityCounts ? { qualityCounts } : {}), summary: { total: draftCount + pendingCount + approvedCount + archivedCount, byStatus: { DRAFT: draftCount, PENDING: pendingCount, APPROVED: approvedCount, ARCHIVED: archivedCount } }, pagination: { page: currentPage, limit, total, pageCount } };
+    return { subjects, items: items.map((item) => ({ ...item, qualityIssues: assessQuestionQuality(item) })), ...(qualityCounts ? { qualityCounts } : {}), summary: { total: draftCount + pendingCount + approvedCount + archivedCount, byStatus: { DRAFT: draftCount, PENDING: pendingCount, APPROVED: approvedCount, ARCHIVED: archivedCount } }, pagination: { page: currentPage, limit, total, pageCount } };
   }
 
   @Get(':id')
@@ -207,7 +213,7 @@ export class QuestionsController {
     const validIds = new Set(valid.map((question) => question.id));
     const approvedRows = approvedCount ? await tx.question.findMany({ where: { id: { in: [...validIds] }, status: 'APPROVED', reviewedById: user.id, reviewedAt }, select: { id: true } }) : [];
     for (const question of valid.filter(q => approvedRows.some(row => row.id === q.id))) {
-      await tx.auditLog.create({ data: { actorId: user.id, action: 'Duyệt câu hỏi hàng loạt', entityType: 'Câu hỏi', entityId: question.id, diff: { metadata: { selfApproval: question.ownerId === user.id }, version: question.version } } });
+      await recordAudit(tx, { data: { actorId: user.id, action: 'Duyệt câu hỏi hàng loạt', entityType: 'Câu hỏi', entityId: question.id, diff: { metadata: { selfApproval: question.ownerId === user.id }, version: question.version } } });
     }
     await notifyQuestionsReviewed(tx, valid.filter(q => approvedRows.some(row => row.id === q.id)), true, user.id);
     const currentIds = new Set(questions.map((question) => question.id));

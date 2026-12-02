@@ -1,3 +1,4 @@
+import { recordAudit } from '../../shared/audit-log';
 import { isFrozen, isExpired } from '@examai/contracts/exam-freeze';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -5,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { AuthUser } from '../../shared/auth.types';
 import type { ReconcileCandidatesDto } from './dto';
-import { validateExamSchedule } from './exam-schedule';
+import { validateExamCalendar } from './exam-schedule';
 import { AttemptsService } from '../attempts/attempts.service';
 import { assessQuestionQuality, nearDuplicatePairs } from '../questions/question-quality';
 import { notifyAuthorChanged, notifyExamPublished, notifyLifecycle, notifyRosterChanged } from '../notifications/notices';
@@ -15,6 +16,12 @@ import { checkScheduleConflicts, responsibleLecturers } from './schedule-conflic
 
 export function examChanged() {
   return new ConflictException({ code: 'EXAM_CHANGED', message: 'Dữ liệu kỳ thi đã thay đổi. Hãy tải lại bản mới trước khi lưu.' });
+}
+
+export function assertQuestionsPerAttempt(count: number | null | undefined, poolSize: number) {
+  if (count == null) return;
+  if (!Number.isInteger(count) || count < 1 || count > poolSize)
+    throw new BadRequestException({ code: 'EXAM_QUESTION_POOL_SIZE', message: `Số câu mỗi đề phải từ 1 đến số câu trong tập đề. Tập đề hiện có ${poolSize} câu.` });
 }
 
 @Injectable()
@@ -88,7 +95,7 @@ export class ExamsService {
           : { status: 'CLOSED' as const, admissionPaused: false, frozenAt: null };
         await tx.exam.update({ where: { id }, data: { ...changes, updatedAt: nextUpdatedAt(exam.updatedAt) } });
       }
-      const audit = await tx.auditLog.create({ data: { actorId: actor.id, action: `EXAM_${action}`, entityType: 'Kỳ thi', entityId: id, diff: { reason: reason.trim(), previousStatus: exam.status, attemptCount: attempts.length, finalized, extendedSeconds, extendedAttempts } } });
+      const audit = await recordAudit(tx, { data: { actorId: actor.id, action: `EXAM_${action}`, entityType: 'Kỳ thi', entityId: id, diff: { reason: reason.trim(), previousStatus: exam.status, attemptCount: attempts.length, finalized, extendedSeconds, extendedAttempts } } });
       // Kỳ thi bị xóa thì thông báo về nó cũng bị xóa theo (FK cascade); chỉ báo khi kỳ thi còn tồn tại.
       if (action !== 'DELETE') await notifyLifecycle(tx, exam, action, actor.id, audit.id, { frozenAt: exam.frozenAt ?? clock.now, extendedSeconds });
       return { success: true, action, finalized, extendedSeconds, extendedAttempts };
@@ -143,8 +150,9 @@ export class ExamsService {
     if (!exam.type || !exam.semesterId || !exam.semester?.mappingVerified) throw new BadRequestException('Loại kỳ thi hoặc học kỳ chưa được xác nhận');
     ExamsService.assertPaperEditor(exam, actor);
     if (exam.type === 'CENTRALIZED') await ExamsService.assertAuthorTeaches(tx, actor.id, exam.subjectId, exam.semesterId);
-    validateExamSchedule(exam);
+    validateExamCalendar(exam, exam.semester, true);
     if (!exam.selections.length) throw new BadRequestException('Kỳ thi chưa có câu hỏi');
+    assertQuestionsPerAttempt(exam.questionsPerAttempt, exam.selections.length);
     if (exam.selections.some((item) => item.question.status !== 'APPROVED' || item.question.subjectId !== exam.subjectId || Number(item.weight) <= 0)) throw new BadRequestException('Có câu hỏi hoặc trọng số không hợp lệ để công bố');
     this.assertQuestionQuality(exam.selections.map((item) => item.question));
     const sections = exam.type === 'CENTRALIZED'
@@ -157,7 +165,7 @@ export class ExamsService {
     const candidates = [...new Map(enrollments.map((item) => [item.studentId, { id: item.studentId, name: item.student.displayName, email: item.student.email, code: item.student.studentProfile?.studentCode ?? null }])).values()];
     if (!candidates.length) throw new BadRequestException('Không có sinh viên đủ điều kiện trong phạm vi kỳ thi');
     const token = createHash('sha256').update(JSON.stringify({
-      exam: [exam.id, exam.updatedAt, exam.title, exam.authorId, exam.subjectId, exam.semesterId, exam.type, exam.mode, exam.opensAt, exam.closesAt, exam.durationSeconds, exam.maxAttempts, exam.shuffleQuestions, exam.shuffleOptions],
+      exam: [exam.id, exam.updatedAt, exam.title, exam.authorId, exam.subjectId, exam.semesterId, exam.type, exam.mode, exam.opensAt, exam.closesAt, exam.durationSeconds, exam.maxAttempts, exam.shuffleQuestions, exam.shuffleOptions, exam.questionsPerAttempt],
       semester: exam.semester.mappingVerified,
       selections: exam.selections.map((item) => [item.questionId, item.baseOrder, item.weight.toString(), item.question.version, item.question.status, item.question.subjectId, item.question.content, item.question.explanation, item.question.context, item.question.options.map((option) => [option.id, option.position, option.content, option.isCorrect])]),
       rules: exam.rules.map((item) => [item.difficulty, item.count, item.weight.toString()]).sort(),
@@ -195,7 +203,8 @@ export class ExamsService {
           ExamsService.assertPaperEditor(exam, actor);
           if (exam.type === 'CENTRALIZED') await ExamsService.assertAuthorTeaches(tx, actor.id, exam.subjectId, exam.semesterId);
           if (!exam.selections.length) throw new BadRequestException('Kỳ thi chưa có câu hỏi');
-          validateExamSchedule(exam);
+          assertQuestionsPerAttempt(exam.questionsPerAttempt, exam.selections.length);
+          validateExamCalendar(exam, semester, true);
           if (exam.selections.some((item) => item.question.status !== 'APPROVED' || item.question.subjectId !== exam.subjectId)) throw new BadRequestException('Có câu hỏi không còn hợp lệ để công bố');
           this.assertQuestionQuality(exam.selections.map((item) => item.question));
 
@@ -221,7 +230,7 @@ export class ExamsService {
           await tx.candidateEnrollmentSource.createMany({ data: enrollmentRows.map((row) => ({ candidateId: candidateByStudent.get(row.studentId)!, sectionId: row.sectionId, studentId: row.studentId })), skipDuplicates: true });
 
           for (const item of exam.selections) await tx.examQuestion.create({ data: { examId: exam.id, originalQuestionId: item.question.id, originalQuestionVersion: item.question.version, content: item.question.content, contentHtml: item.question.contentHtml, explanation: item.question.explanation, explanationHtml: item.question.explanationHtml, context: item.question.context, difficultySnapshot: item.question.difficulty, weight: item.weight, baseOrder: item.baseOrder, shuffleOptions: exam.shuffleOptions, source: item.question.source, license: item.question.license, options: { create: item.question.options.map((option) => ({ content: option.content, contentHtml: option.contentHtml, position: option.position, isCorrect: option.isCorrect, fixedPosition: option.fixedPosition })) } } });
-          await tx.auditLog.create({ data: { actorId: actor.id, action: 'Công bố kỳ thi và chốt danh sách thí sinh', entityType: 'Kỳ thi', entityId: id, diff: { type: exam.type, sectionCount: sectionIds.length, candidateCount: studentIds.length } } });
+          await recordAudit(tx, { data: { actorId: actor.id, action: 'Công bố kỳ thi và chốt danh sách thí sinh', entityType: 'Kỳ thi', entityId: id, diff: { type: exam.type, sectionCount: sectionIds.length, candidateCount: studentIds.length } } });
           await notifyExamPublished(tx, exam, studentIds, actor.id);
           return tx.exam.update({ where: { id }, data: { status: 'PUBLISHED', publishedAt: new Date(), updatedAt: nextUpdatedAt(exam.updatedAt) }, include: { _count: { select: { scopes: true, candidates: true, questions: true } } } });
         }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
@@ -232,10 +241,26 @@ export class ExamsService {
   }
 
   private assertQuestionQuality(questions: { id: string; content: string; context: string | null; source: string; difficulty: string; options: { content: string; isCorrect: boolean }[] }[]) {
-    const invalid = questions.flatMap((question) => assessQuestionQuality(question).filter((issue) => issue.severity === 'ERROR').map((issue) => `${question.id}: ${issue.message}`));
-    const duplicates = nearDuplicatePairs(questions);
-    if (duplicates.length) invalid.push(...duplicates.map((pair) => `${pair.firstId} / ${pair.secondId}: câu trùng hoặc gần trùng (${Math.round(pair.similarity * 100)}% từ chung)`));
-    if (invalid.length) throw new BadRequestException(`Cần xử lý câu hỏi trước khi công bố: ${invalid.join('; ')}`);
+    const labels = new Map(questions.map(({ id, content }, index) => {
+      const characters = Array.from(content.replace(/\s+/gu, ' ').trim());
+      const excerpt = characters.length <= 80 ? characters.join('') : `${characters.slice(0, 79).join('')}…`;
+      return [id, `Câu ${index + 1} «${excerpt}»`];
+    }));
+    const issues = questions.flatMap((question) => assessQuestionQuality(question)
+      .filter((issue) => issue.severity === 'ERROR')
+      .map((issue) => ({ questionId: question.id, message: `${labels.get(question.id)} — ${issue.message}` })));
+    for (const pair of nearDuplicatePairs(questions)) {
+      const second = labels.get(pair.secondId)?.replace(/^Câu/u, 'câu');
+      issues.push({
+        questionId: pair.firstId,
+        message: `${labels.get(pair.firstId)} ${pair.similarity === 1 ? 'trùng' : 'gần trùng'} với ${second}`,
+      });
+    }
+    if (issues.length) throw new BadRequestException({
+      code: 'EXAM_QUESTION_QUALITY',
+      message: `Cần xử lý câu hỏi trước khi công bố. ${issues[0].message}`,
+      details: { issues },
+    });
   }
 
   async reconcileCandidates(id: string, actor: AuthUser, dto: ReconcileCandidatesDto) {
@@ -273,7 +298,7 @@ export class ExamsService {
       const candidates = await tx.examCandidate.findMany({ where: { examId: id, studentId: { in: desired } }, select: { id: true, studentId: true } });
       const byStudent = new Map(candidates.map((item) => [item.studentId, item.id]));
       await tx.candidateEnrollmentSource.createMany({ data: rows.filter((row) => byStudent.has(row.studentId)).map((row) => ({ candidateId: byStudent.get(row.studentId)!, sectionId: row.sectionId, studentId: row.studentId })), skipDuplicates: true });
-      await tx.auditLog.create({ data: { actorId: actor.id, action: 'Điều chỉnh danh sách thí sinh', entityType: 'Kỳ thi', entityId: id, diff: { ...diff, reason: dto.reason } } });
+      await recordAudit(tx, { data: { actorId: actor.id, action: 'Điều chỉnh danh sách thí sinh', entityType: 'Kỳ thi', entityId: id, diff: { ...diff, reason: dto.reason } } });
       await notifyRosterChanged(tx, exam, add, revoke, actor.id, undefined, add.filter(studentId => existingByStudent.has(studentId)));
       return diff;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));

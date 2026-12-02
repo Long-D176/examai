@@ -1,3 +1,4 @@
+import { recordAudit } from '../../shared/audit-log';
 import { assertSubjectsExist, addLecturerSubjects } from '../users/lecturer-subjects';
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
@@ -64,7 +65,7 @@ export class OwnerUsersController {
         ...(dto.role === 'STUDENT' && dto.studentCode ? { studentProfile: { create: { studentCode: studentCode! } } } : {}),
       }, select: userSelect });
       const subjectCount = await addLecturerSubjects(tx, user.id, subjectIds);
-      await tx.auditLog.create({ data: { actorId: actor.id, action: 'Tạo tài khoản', ...(subjectIds.length ? { diff: { subjectIds } } : {}), entityType: 'Người dùng', entityId: user.id } });
+      await recordAudit(tx, { data: { actorId: actor.id, action: 'Tạo tài khoản', ...(subjectIds.length ? { diff: { subjectIds } } : {}), entityType: 'Người dùng', entityId: user.id } });
       return { ...user, subjectCount };
     });
   }
@@ -73,7 +74,7 @@ export class OwnerUsersController {
     return this.mutate(id, actor, dto.totpCode, dto.status === 'LOCKED', async (tx) => {
       const user = await tx.user.update({ where: { id }, data: { status: dto.status, displayName: dto.displayName }, select: userSelect });
       if (dto.status === 'LOCKED') await tx.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
-      await tx.auditLog.create({ data: { actorId: actor.id, action: dto.status === 'LOCKED' ? 'Khóa tài khoản' : dto.status === 'ACTIVE' ? 'Mở khóa tài khoản' : 'Cập nhật tài khoản', entityType: 'Người dùng', entityId: id } });
+      await recordAudit(tx, { data: { actorId: actor.id, action: dto.status === 'LOCKED' ? 'Khóa tài khoản' : dto.status === 'ACTIVE' ? 'Mở khóa tài khoản' : 'Cập nhật tài khoản', entityType: 'Người dùng', entityId: id } });
       return user;
     });
   }
@@ -83,7 +84,7 @@ export class OwnerUsersController {
     return this.mutate(id, actor, dto.totpCode, true, async tx => {
       await tx.user.update({ where: { id }, data: { passwordHash, mustChangePassword: true } });
       await tx.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
-      await tx.auditLog.create({ data: { actorId: actor.id, action: 'Đặt lại mật khẩu', entityType: 'Người dùng', entityId: id } });
+      await recordAudit(tx, { data: { actorId: actor.id, action: 'Đặt lại mật khẩu', entityType: 'Người dùng', entityId: id } });
       return { success: true };
     }, false);
   }

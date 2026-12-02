@@ -1,3 +1,4 @@
+import { recordAudit } from '../../shared/audit-log';
 import { assertSubjectsExist, addLecturerSubjects } from './lecturer-subjects';
 import { subjectMatcher, type MatchedSubject, type SubjectIssue, type SubjectOption } from './subject-matching';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
@@ -127,7 +128,7 @@ export class AccountImportService {
           enrolled++;
         }
       }
-      await tx.auditLog.create({ data: { actorId: actor.id, action: 'Nhập danh sách tài khoản', entityType: 'Người dùng', entityId: section?.id ?? 'import', diff: { subjectAssignments: assignedSubjects, lecturersWithSubjects, created: createdIds.length, createdLecturers: createdIds.length - createdStudentIds.length, existing: valid.length - createdIds.length, enrolled, skipped: checked.length - valid.length, sectionId: section?.id ?? null, ...conflictAuditDiff(conflicts) } as Prisma.InputJsonValue } });
+      await recordAudit(tx, { data: { actorId: actor.id, action: 'Nhập danh sách tài khoản', entityType: 'Người dùng', entityId: section?.id ?? 'import', diff: { subjectAssignments: assignedSubjects, lecturersWithSubjects, created: createdIds.length, createdLecturers: createdIds.length - createdStudentIds.length, existing: valid.length - createdIds.length, enrolled, skipped: checked.length - valid.length, sectionId: section?.id ?? null, ...conflictAuditDiff(conflicts) } as Prisma.InputJsonValue } });
       return { created: createdIds.length, enrolled, assignedSubjects, lecturersWithSubjects };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 120_000 }));
     return {

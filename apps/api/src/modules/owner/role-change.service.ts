@@ -1,3 +1,4 @@
+import { recordAudit } from '../../shared/audit-log';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -86,7 +87,7 @@ export class RoleChangeService {
         select: { id: true, email: true, displayName: true, role: true, status: true, updatedAt: true },
       });
       await tx.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: now } });
-      await tx.auditLog.create({ data: { actorId: actor.id, action: 'Đổi vai trò', entityType: 'Người dùng', entityId: id, diff: diff as Prisma.InputJsonValue } });
+      await recordAudit(tx, { data: { actorId: actor.id, action: 'Đổi vai trò', entityType: 'Người dùng', entityId: id, diff: diff as Prisma.InputJsonValue } });
       return { user, effects: preview.effects };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 20_000 }));
   }

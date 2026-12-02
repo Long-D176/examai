@@ -3,6 +3,8 @@ import ExcelJS from 'exceljs';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import PDFDocument from 'pdfkit';
+import { spreadsheetCell } from '@examai/contracts/spreadsheet';
+export { spreadsheetCell } from '@examai/contracts/spreadsheet';
 
 export type TableFormat = 'csv' | 'xlsx' | 'pdf' | 'docx';
 export type ExamFormat = TableFormat | 'aiken';
@@ -21,10 +23,6 @@ const CONTENT_TYPES: Record<ExamFormat, string> = {
 
 type Cell = string | number | null | undefined;
 
-/** Ô bắt đầu bằng = + - @ bị Excel hiểu là công thức (CSV injection): thêm dấu nháy đơn phía trước. */
-export function spreadsheetCell(value: Cell): Cell {
-  return typeof value === 'string' && /^[=+\-@\t\r]/.test(value) ? "'" + value : value;
-}
 export function csvCell(value: Cell) {
   const safe = String(spreadsheetCell(value) ?? '');
   return `"${safe.replace(/"/g, '""')}"`;
@@ -190,12 +188,15 @@ export type ExamDocument = {
   /** Ghi chú trạng thái: "Bản nháp" hoặc "Đã công bố …" */
   status?: string;
   questions: ExportQuestion[];
+  questionsPerAttempt?: number | null;
   includeAnswers: boolean;
 };
 
 const LETTERS = 'ABCDEFGHIJ';
 const DIFFICULTY_LABEL: Record<string, string> = { EASY: 'Dễ', MEDIUM: 'Trung bình', HARD: 'Khó', UNKNOWN: 'Chưa rõ' };
 const fmtNumber = (value: number) => Number(value.toFixed(2)).toString().replace('.', ',');
+const sampledPaper = (input: ExamDocument) => input.questionsPerAttempt != null && input.questionsPerAttempt < input.questions.length;
+const poolNote = (input: ExamDocument) => sampledPaper(input) ? `Mỗi thí sinh nhận ${input.questionsPerAttempt} câu ngẫu nhiên` : '';
 
 /** Điểm từng câu trên thang 10 theo đúng công thức chấm: trọng số / tổng trọng số × 10. */
 export function questionPoints(questions: { weight: number }[]) {
@@ -214,7 +215,7 @@ function examRows(input: ExamDocument) {
     ...(input.includeAnswers ? [q.options.map((o, j) => (o.isCorrect ? LETTERS[j] : '')).join('')] : []),
     DIFFICULTY_LABEL[q.difficulty] ?? q.difficulty,
     q.weight,
-    Number(points[i].toFixed(2)),
+    sampledPaper(input) ? null : Number(points[i].toFixed(2)),
     ...(input.includeAnswers ? [q.explanation ?? ''] : []),
   ]);
   return { headers, rows };
@@ -230,7 +231,7 @@ export function toAiken(questions: ExportQuestion[]) {
 }
 
 function examMeta(input: ExamDocument) {
-  return [input.subject && `Môn: ${input.subject}`, input.semester && `Học kỳ: ${input.semester}`, `Thời gian: ${input.durationMinutes} phút`, `Số câu: ${input.questions.length}`].filter(Boolean).join('   ·   ');
+  return [input.subject && `Môn: ${input.subject}`, input.semester && `Học kỳ: ${input.semester}`, `Thời gian: ${input.durationMinutes} phút`, `Số câu trong tập đề: ${input.questions.length}`, poolNote(input)].filter(Boolean).join('   ·   ');
 }
 
 /** Đề thi: PDF/Word để in (đề, tùy chọn kèm đáp án + lời giải ở phần riêng), CSV/Excel để xử lý, Aiken để nạp vào LMS. */
@@ -243,6 +244,7 @@ export async function renderExam(format: ExamFormat, input: ExamDocument): Promi
     workbook.creator = 'ExamAI';
     const info = workbook.addWorksheet('Thông tin');
     info.addRows([['Kỳ thi', input.title], ['Môn học', input.subject ?? ''], ['Học kỳ', input.semester ?? ''], ['Thời gian (phút)', input.durationMinutes], ['Số câu', input.questions.length], ['Tổng trọng số', input.questions.reduce((s, q) => s + q.weight, 0)], ['Kèm đáp án', input.includeAnswers ? 'Có' : 'Không'], ['Trạng thái', input.status ?? '']]);
+    if (sampledPaper(input)) info.addRow(['Cách phát đề', poolNote(input)]);
     info.getColumn(1).font = { bold: true };
     info.getColumn(1).width = 20;
     info.getColumn(2).width = 60;
@@ -250,6 +252,9 @@ export async function renderExam(format: ExamFormat, input: ExamDocument): Promi
     return { buffer: await xlsxBuffer(workbook), contentType: CONTENT_TYPES.xlsx, extension: 'xlsx' };
   }
   const points = questionPoints(input.questions);
+  const marks = (index: number) => sampledPaper(input) ? `trọng số ${fmtNumber(input.questions[index].weight)}` : `${fmtNumber(points[index])} điểm`;
+  const marksColumn = sampledPaper(input) ? 'Trọng số' : 'Điểm';
+  const answerMarks = (index: number) => fmtNumber(sampledPaper(input) ? input.questions[index].weight : points[index]);
   if (format === 'docx') {
     const children: (Paragraph | Table)[] = [
       new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: input.title.toUpperCase(), bold: true, size: 30 })] }),
@@ -259,12 +264,12 @@ export async function renderExam(format: ExamFormat, input: ExamDocument): Promi
       new Paragraph({ text: '' }),
     ];
     input.questions.forEach((q, i) => {
-      children.push(new Paragraph({ spacing: { before: 160, after: 60 }, keepNext: true, children: [new TextRun({ text: `Câu ${i + 1}. `, bold: true }), new TextRun({ text: `(${fmtNumber(points[i])} điểm) `, italics: true, color: '6B7280' }), new TextRun({ text: q.content })] }));
+      children.push(new Paragraph({ spacing: { before: 160, after: 60 }, keepNext: true, children: [new TextRun({ text: `Câu ${i + 1}. `, bold: true }), new TextRun({ text: `(${marks(i)}) `, italics: true, color: '6B7280' }), new TextRun({ text: q.content })] }));
       q.options.forEach((o, j) => children.push(new Paragraph({ indent: { left: 400 }, keepNext: j < q.options.length - 1, children: [new TextRun({ text: `${LETTERS[j]}. `, bold: true }), new TextRun({ text: o.content })] })));
     });
     if (input.includeAnswers) {
       children.push(new Paragraph({ pageBreakBefore: true, heading: HeadingLevel.HEADING_1, children: [new TextRun({ text: 'ĐÁP ÁN VÀ LỜI GIẢI', bold: true })] }));
-      children.push(docxTable(['Câu', 'Đáp án', 'Độ khó', 'Điểm', 'Lời giải'], input.questions.map((q, i) => [i + 1, q.options.map((o, j) => (o.isCorrect ? LETTERS[j] : '')).join(''), DIFFICULTY_LABEL[q.difficulty] ?? q.difficulty, fmtNumber(points[i]), q.explanation ?? ''])));
+      children.push(docxTable(['Câu', 'Đáp án', 'Độ khó', marksColumn, 'Lời giải'], input.questions.map((q, i) => [i + 1, q.options.map((o, j) => (o.isCorrect ? LETTERS[j] : '')).join(''), DIFFICULTY_LABEL[q.difficulty] ?? q.difficulty, answerMarks(i), q.explanation ?? ''])));
     }
     const doc = new Document({ creator: 'ExamAI', title: input.title, styles: { default: { document: { run: { font: 'Times New Roman', size: 24 } } } }, sections: [{ children }] });
     return { buffer: await Packer.toBuffer(doc), contentType: CONTENT_TYPES.docx, extension: 'docx' };
@@ -281,7 +286,7 @@ export async function renderExam(format: ExamFormat, input: ExamDocument): Promi
     doc.font('regular').fontSize(10.5);
     const needed = doc.heightOfString(`Câu ${i + 1}. ${q.content}`, { width }) + q.options.reduce((h, o) => h + doc.heightOfString(`A. ${o.content}`, { width: width - 18 }) + 2, 0) + 12;
     if (doc.y + needed > doc.page.height - doc.page.margins.bottom && needed < doc.page.height / 2) doc.addPage();
-    doc.font('bold').fillColor('#111827').text(`Câu ${i + 1}. `, { continued: true }).font('italic').fillColor('#6b7280').text(`(${fmtNumber(points[i])} điểm) `, { continued: true }).font('regular').fillColor('#111827').text(q.content, { width });
+    doc.font('bold').fillColor('#111827').text(`Câu ${i + 1}. `, { continued: true }).font('italic').fillColor('#6b7280').text(`(${marks(i)}) `, { continued: true }).font('regular').fillColor('#111827').text(q.content, { width });
     doc.moveDown(0.2);
     q.options.forEach((o, j) => doc.font('bold').text(`${LETTERS[j]}. `, doc.page.margins.left + 18, doc.y, { continued: true, width: width - 18 }).font('regular').text(o.content));
     doc.x = doc.page.margins.left;
@@ -291,7 +296,7 @@ export async function renderExam(format: ExamFormat, input: ExamDocument): Promi
     doc.addPage();
     doc.font('bold').fontSize(13).fillColor('#111827').text('ĐÁP ÁN VÀ LỜI GIẢI');
     doc.moveDown(0.6);
-    pdfTable(doc, ['Câu', 'Đáp án', 'Độ khó', 'Điểm', 'Lời giải'], input.questions.map((q, i) => [i + 1, q.options.map((o, j) => (o.isCorrect ? LETTERS[j] : '')).join(''), DIFFICULTY_LABEL[q.difficulty] ?? q.difficulty, fmtNumber(points[i]), q.explanation ?? '']), [0.6, 0.8, 1.1, 0.8, 6]);
+    pdfTable(doc, ['Câu', 'Đáp án', 'Độ khó', marksColumn, 'Lời giải'], input.questions.map((q, i) => [i + 1, q.options.map((o, j) => (o.isCorrect ? LETTERS[j] : '')).join(''), DIFFICULTY_LABEL[q.difficulty] ?? q.difficulty, answerMarks(i), q.explanation ?? '']), [0.6, 0.8, 1.1, 0.8, 6]);
   }
   return { buffer: await finish(), contentType: CONTENT_TYPES.pdf, extension: 'pdf' };
 }

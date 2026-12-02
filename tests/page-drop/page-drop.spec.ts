@@ -39,7 +39,7 @@ async function setup(page: Page, screen: Screen) {
     await route.fulfill({ json: body });
   });
   await page.goto(screen === 'owner' ? 'http://127.0.0.1:5193' : screen === 'ai' ? '/lecturer/ai-questions' : screen === 'questions' ? '/lecturer/questions' : '/admin/users');
-  if (screen !== 'ai') await page.getByRole('button', { name: screen === 'questions' ? 'Upload câu hỏi' : 'Nhập danh sách', exact: true }).click();
+  if (screen !== 'ai') await page.getByRole('button', { name: screen === 'questions' ? 'Tải tệp câu hỏi' : 'Nhập danh sách', exact: true }).click();
   const zone = page.locator(screen === 'ai' ? 'label.pdf-upload' : screen === 'questions' ? '.qi-drop' : '.dropzone');
   await expect(zone).toBeVisible();
   return { zone, calls, hold: () => { hold = true; }, release: () => { hold = false; release?.(); } };
@@ -123,7 +123,7 @@ for (const screen of ['questions', 'ai', 'accounts', 'owner'] as const) {
     const state = await setup(page, screen);
     state.hold();
     await drag(page, ['ban-dau.CSV']);
-    if (screen !== 'ai') await page.getByRole('button', { name: screen === 'questions' ? 'Xem trước import' : 'Xem trước', exact: true }).click();
+    if (screen !== 'ai') await page.getByRole('button', { name: screen === 'questions' ? 'Xem trước khi nhập' : 'Xem trước', exact: true }).click();
     await expect.poll(() => state.calls.length).toBe(1);
     const url = page.url();
     await drag(page, ['thay-the.csv'], 'dragenter');

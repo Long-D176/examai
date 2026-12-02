@@ -34,6 +34,32 @@ test.afterAll(async () => {
   await prisma.$disconnect();
 });
 
+test('tải lại ba lần trên một màn hình và cảnh báo nhẹ khi thu nhỏ cửa sổ', async ({ page }) => {
+  await resetStudentAttempts(EXAM);
+  await setPolicy({ requireFullscreen: false, proctoringLevel: 'BASIC', maxTabSwitches: null });
+  await page.addInitScript(() => {
+    Object.defineProperty(screen, 'isExtended', { configurable: true, value: false });
+    Object.defineProperty(screen, 'availWidth', { configurable: true, value: 1080 });
+    Object.defineProperty(navigator, 'webdriver', { configurable: true, value: false });
+  });
+  await login(page, 'student@examai.local');
+  await openStudentExam(page, EXAM);
+  for (let index = 0; index < 3; index++) {
+    await page.reload();
+    await expect(page.locator('.question-stage')).toBeVisible();
+    await expect.poll(async () => (await latestAttempt()).events.filter(({ type }) => type === 'PAGE_RELOAD').length).toBe(index + 1);
+  }
+  expect((await latestAttempt()).events.map(({ type }) => type)).not.toContain('MULTI_MONITOR');
+  expect((await latestAttempt()).events.map(({ type }) => type)).not.toContain('CONCURRENT_CLIENT');
+  await page.setViewportSize({ width: 570, height: 700 });
+  await expect(page.locator('.proctor-warning')).toContainText('Cửa sổ bài thi đang nhỏ');
+  await expect(page.locator('.question-stage')).toBeVisible();
+  await waitForEvents(['RESIZE_SMALL']);
+  await page.evaluate(() => { Object.defineProperty(window, 'outerWidth', { configurable: true, value: innerWidth + 300 }); });
+  await expect(page.locator('.proctor-warning')).toContainText('Nếu đang mở công cụ phát triển', { timeout: 12_000 });
+  await waitForEvents(['DEVTOOLS_OPEN']);
+});
+
 test('student: rules, live warnings, idle-then-answer and server-side auto-submit on leave limit', async ({ page }) => {
   await resetStudentAttempts(EXAM);
   await setPolicy({ requireFullscreen: false, proctoringLevel: 'STRICT', maxTabSwitches: 2, autoSubmitOnLimit: true, idleThresholdSec: 15, idleNudge: true, blockCopyPaste: true, singleDevice: true });
@@ -108,7 +134,10 @@ test.describe('fullscreen', () => {
     await page.locator('.student-exam-card').filter({ hasText: EXAM }).getByRole('button', { name: 'Xem thông tin' }).click();
     await expect(page.getByText(/Bắt buộc làm bài ở chế độ toàn màn hình/)).toBeVisible();
     await page.getByRole('checkbox', { name: /Tôi đã đọc hướng dẫn/ }).check();
+    const startResponse = page.waitForResponse((response) => /\/exams\/[^/]+\/attempts$/u.test(new URL(response.url()).pathname) && response.request().method() === 'POST');
     await page.getByRole('button', { name: 'Bắt đầu làm bài' }).click();
+    const start = await startResponse;
+    expect(await start.json()).not.toHaveProperty('questions');
     await expect(page.locator('.question-stage')).toBeVisible();
     expect(await page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
     await expect(page.locator('.proctor-overlay')).toHaveCount(0);
@@ -116,19 +145,24 @@ test.describe('fullscreen', () => {
     // Thoát toàn màn hình (Esc hoặc chuyển sang ứng dụng khác): đề bị che hoàn toàn.
     await page.evaluate(() => document.exitFullscreen());
     await expect(page.getByText('Kỳ thi yêu cầu chế độ toàn màn hình')).toBeVisible();
-    await expect(page.locator('.attempt-layout')).toBeHidden();
+    await expect(page.locator('.attempt-layout')).toHaveCount(0);
+    const attemptPath = new URL(page.url()).pathname.replace('/student/', '/api/v1/');
+    const metadata = await page.request.get(attemptPath);
+    expect(await metadata.json()).toMatchObject({ question_count: expect.any(Number), answer_state: expect.any(Array) });
+    expect(await metadata.json()).not.toHaveProperty('questions');
+    expect(metadata.headers()['cache-control']).toBe('no-store');
     await page.waitForTimeout(1_200);
     await page.getByRole('button', { name: 'Bật toàn màn hình' }).click();
     await expect(page.locator('.proctor-overlay')).toHaveCount(0);
     await expect(page.locator('.question-stage')).toBeVisible();
-    await waitForEvents(['FULLSCREEN_EXIT', 'FULLSCREEN_ENTER']);
+    await waitForEvents(['FULLSCREEN_EXIT', 'FULLSCREEN_ENTER', 'QUESTIONS_DELIVERED']);
     const enter = (await latestAttempt()).events.find((e) => e.type === 'FULLSCREEN_ENTER')!;
     expect((enter.metadata as { outMs: number }).outMs).toBeGreaterThanOrEqual(1_000);
 
     // Tải lại trang (mất toàn màn hình): đề bị che ngay từ đầu.
     await page.reload();
     await expect(page.getByText('Kỳ thi yêu cầu chế độ toàn màn hình')).toBeVisible();
-    await expect(page.locator('.attempt-layout')).toBeHidden();
+    await expect(page.locator('.attempt-layout')).toHaveCount(0);
 
     // Nộp xong thì tự thoát toàn màn hình.
     await page.getByRole('button', { name: 'Bật toàn màn hình' }).click();
@@ -221,6 +255,9 @@ test('student: a second browser is blocked and the original cookie survives a ne
 
     const stranger = await other.newPage();
     await login(stranger, 'student@examai.local');
+    const remotePaper = await other.request.get(`/api/v1/attempts/${attempt.id}/questions`);
+    expect(remotePaper.status()).toBe(409);
+    expect(await remotePaper.json()).toMatchObject({ code: 'ATTEMPT_ON_OTHER_DEVICE' });
     const card = stranger.locator('.student-exam-card').filter({ hasText: EXAM });
     await expect(card.getByRole('button', { name: 'Tiếp tục làm bài' })).toHaveCount(0);
     await card.getByRole('button', { name: 'Xem thông tin thiết bị' }).click();

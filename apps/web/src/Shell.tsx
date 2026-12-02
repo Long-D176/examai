@@ -4,7 +4,7 @@ import { BarChart3, BookOpen, ChevronRight, ClipboardCheck, FileQuestion, Histor
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ThemeToggle } from './ThemeToggle';
 import { useReplayAnimation } from './hooks';
-import { api, setCsrfToken } from './api';
+import { api, NETWORK_ERROR_MESSAGE, setCsrfToken, watchRequestRecovery } from './api';
 import { roleLabel } from './format';
 import { Profile } from './pages/account';
 import { AiQuestions } from './pages/lecturer/AiQuestions';
@@ -124,11 +124,17 @@ export function Shell({ user, onLogout, onPasswordChanged }: { user: User; onLog
   const contentRef = useReplayAnimation<HTMLElement>(location.pathname, 'route-enter');
   // Thông báo lỗi chung gắn với trang phát sinh lỗi: sang trang khác thì ẩn, không để lỗi cũ treo trên mọi màn hình.
   const [errorState, setErrorState] = useState({ message: '', path: '' });
+  useEffect(() => watchRequestRecovery(() => {
+    setErrorState((state) => state.message.includes(NETWORK_ERROR_MESSAGE) ? { ...state, message: '' } : state);
+  }), []);
   const setError = useCallback((message: string) => setErrorState({ message, path: window.location.pathname }), []);
   const error = errorState.path === location.pathname ? errorState.message : '';
   const navigate = useNavigate();
   const nav = user.role === 'LECTURER' ? lecturerNav : user.role === 'STUDENT' ? studentNav : adminNav;
   const root = nav[0][0];
+  const roleDenied = location.state?.roleDenied === true;
+  const forbiddenPath = (user.role !== 'STUDENT' && /^\/student(?:\/|$)/u.test(location.pathname))
+    || (user.role !== 'LECTURER' && /^\/lecturer(?:\/|$)/u.test(location.pathname));
   const titleNav = user.role === 'TECHNICIAN' ? [...adminNav, ...adminTrainingNav, ...adminWorkspaceNav] : nav;
   const title =
     titleNav.find(([path]) => location.pathname.startsWith(path))?.[1] ??
@@ -227,6 +233,9 @@ export function Shell({ user, onLogout, onPasswordChanged }: { user: User; onLog
           </div>
         </header>
         <main className="content" ref={contentRef}>
+          {roleDenied && <Notice tone="warning" onClose={() => navigate(`${location.pathname}${location.search}`, { replace: true, state: null })}>
+            Bạn không có quyền truy cập trang này.
+          </Notice>}
           {error && (
             <Notice tone="error" onClose={() => setError('')}>
               {error}
@@ -299,7 +308,7 @@ export function Shell({ user, onLogout, onPasswordChanged }: { user: User; onLog
                 <Route path="/student/profile" element={<Profile user={user} onChanged={() => { setCsrfToken(''); onPasswordChanged(); navigate('/'); }} />} />
               </>
             )}
-            <Route path="*" element={<Navigate to={root} replace />} />
+            <Route path="*" element={<Navigate to={root} replace state={forbiddenPath ? { roleDenied: true } : null} />} />
           </Routes>
           </Suspense>
         </main>

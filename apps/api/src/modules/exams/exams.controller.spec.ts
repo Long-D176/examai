@@ -5,12 +5,13 @@ import type { AuthUser } from '../../shared/auth.types';
 import { CreateExamDto, SelectionDto } from './dto';
 import { ExamsController } from './exams.controller';
 
+const open = Date.now() + 3_600_000;
 const schedule = {
   subjectId: '11111111-1111-4111-8111-111111111111',
   semesterId: '22222222-2222-4222-8222-222222222222',
   title: 'Kỳ thi mẫu',
-  opensAt: '2026-09-22T01:00:00.000Z',
-  closesAt: '2026-09-22T02:00:00.000Z',
+  opensAt: new Date(open).toISOString(),
+  closesAt: new Date(open + 3_600_000).toISOString(),
   durationSeconds: 3_600,
   maxAttempts: 1,
 };
@@ -34,7 +35,7 @@ const admin: AuthUser = {
 function controller() {
   const prisma = {
     exam: { create: vi.fn().mockResolvedValue({ id: 'exam-1' }) },
-    semester: { findUnique: vi.fn().mockResolvedValue({ id: schedule.semesterId, mappingVerified: true }) },
+    semester: { findUnique: vi.fn().mockResolvedValue({ id: schedule.semesterId, mappingVerified: true, name: 'Học kỳ kiểm thử', startsAt: new Date(open - 86_400_000), endsAt: new Date(open + 172_800_000) }) },
     courseSection: { findFirst: vi.fn().mockResolvedValue({ id: 'section-1' }) },
   };
   const questions = {
@@ -114,7 +115,7 @@ describe('exam creation permissions', () => {
           ...schedule,
           type: 'CENTRALIZED',
           mode,
-          ...(mode === 'ASYNCHRONOUS' ? { closesAt: '2026-09-23T02:00:00.000Z' } : undefined),
+          ...(mode === 'ASYNCHRONOUS' ? { closesAt: new Date(open + 86_400_000).toISOString() } : undefined),
         },
         admin,
       );

@@ -14,7 +14,7 @@ describe('Lọc tệp thả toàn trang', () => {
   });
   it('không nhận đuôi giả hoặc không nằm trong accept', () => {
     for (const name of ['a.csv.exe', 'csv', 'a.xls', 'a']) {
-      expect(() => selectPageFile([file(name)], '.csv,.xlsx')).toThrow('Định dạng chưa được hỗ trợ');
+      expect(() => selectPageFile([file(name)], '.csv,.xlsx')).toThrow('Định dạng không hỗ trợ, chỉ nhận .csv, .xlsx.');
     }
   });
   it('giữ thông báo riêng của màn AI, kiểm số lượng trước định dạng', () => {

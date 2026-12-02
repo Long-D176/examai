@@ -1,3 +1,4 @@
+import { recordAudit } from '../../shared/audit-log';
 import { isFrozen } from '@examai/contracts/exam-freeze';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -8,7 +9,7 @@ import { assertAttemptTab } from '../attempts/attempt-device';
 import { AttemptSignals } from './attempt-signals';
 import { LEAVE_TYPES, signal } from './catalog';
 import type { HeartbeatDto, ProctorEventDto, ProctoringPolicyDto, ReviewDto } from './dto';
-import { analyzeAttempt, analyzeCollusion, classContext, clockOffset, scoreFlags, type AttemptInput } from './integrity';
+import { analyzeAttempt, analyzeCollusion, classContext, clockOffset, countActiveSessions, scoreFlags, type AttemptInput } from './integrity';
 import { parseCidrs, type RequestMeta } from './net';
 import { nextUpdatedAt } from '../../shared/edit-version';
 import { examChanged } from '../exams/exams.service';
@@ -34,7 +35,7 @@ export class ProctoringService {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtext(${attempt.examId}))`;
       await tx.$queryRaw`SELECT "id" FROM "Attempt" WHERE "id" = ${id}::uuid FOR UPDATE`;
       return run(tx);
-    });
+    }, { maxWait: 5_000 });
   }
   async ingest(attemptId: string, studentId: string, events: ProctorEventDto[], meta: RequestMeta) {
     await this.attempts.checkDevice(attemptId, studentId, meta, 'write');
@@ -55,7 +56,16 @@ export class ProctoringService {
     const now = new Date();
     const result = await (async () => {
       const existing = new Set((await tx.proctoringEvent.findMany({ where: { attemptId, clientEventId: { in: events.map((e) => e.clientEventId) } }, select: { clientEventId: true } })).map((e) => e.clientEventId));
-      const unique = events.filter((event, index) => !existing.has(event.clientEventId) && events.findIndex((other) => other.clientEventId === event.clientEventId) === index);
+      let monitorSeen = events.some((event) => event.type === 'MULTI_MONITOR')
+        && Boolean(await tx.proctoringEvent.findFirst({ where: { attemptId, type: 'MULTI_MONITOR' }, select: { id: true } }));
+      const unique = events.filter((event) => {
+        if (existing.has(event.clientEventId)) return false;
+        existing.add(event.clientEventId);
+        if (event.type !== 'MULTI_MONITOR') return true;
+        if (monitorSeen) return false;
+        monitorSeen = true;
+        return true;
+      });
       if (!unique.length) return { accepted: 0, leaves: 0 };
       const room = eventCap() - await tx.proctoringEvent.count({ where: { attemptId, source: 'client' } });
       if (room <= 0) throw new BadRequestException('Đã đạt giới hạn sự kiện');
@@ -146,7 +156,7 @@ export class ProctoringService {
       if (current.status === 'DRAFT' && !expectedUpdatedAt) throw new BadRequestException('Cần thời điểm cập nhật kỳ thi để lưu cấu hình giám sát');
       if (expectedUpdatedAt && Date.parse(expectedUpdatedAt) !== current.updatedAt.getTime()) throw examChanged();
       const saved = await tx.exam.update({ where: { id }, data: { ...data, updatedAt: nextUpdatedAt(current.updatedAt) } });
-      await tx.auditLog.create({ data: { actorId: user.id, action: 'Cập nhật cấu hình giám sát', entityType: 'Kỳ thi', entityId: id, diff: JSON.parse(JSON.stringify(policy)) as Prisma.InputJsonValue } });
+      await recordAudit(tx, { data: { actorId: user.id, action: 'Cập nhật cấu hình giám sát', entityType: 'Kỳ thi', entityId: id, diff: JSON.parse(JSON.stringify(policy)) as Prisma.InputJsonValue } });
       return saved;
     });
     return this.policyView(updated);
@@ -166,11 +176,14 @@ export class ProctoringService {
     });
     const studentIds = [...new Set(rows.map((row) => row.studentId))];
     const [sessions, prior] = await Promise.all([
-      this.prisma.session.findMany({ where: { userId: { in: studentIds } }, select: { userId: true, createdAt: true, expiresAt: true, revokedAt: true } }),
+      this.prisma.session.findMany({
+        where: { userId: { in: studentIds }, audience: 'APP', revokedAt: null, expiresAt: { gt: new Date() } },
+        select: { userId: true, createdAt: true, lastSeenAt: true },
+      }),
       this.prisma.attempt.findMany({ where: { studentId: { in: studentIds }, examId: { not: examId }, score: { not: null } }, select: { studentId: true, score: true } }),
     ]);
     const inputs: AttemptInput[] = rows.map((row) => {
-      const end = row.submittedAt ?? row.deadlineAt;
+      const end = new Date(Math.min(Date.now(), +(row.submittedAt ?? row.deadlineAt)));
       return {
         id: row.id, studentId: row.studentId, startedAt: row.startedAt, frozenSecondsTotal: row.frozenSecondsTotal, deadlineAt: row.deadlineAt, submittedAt: row.submittedAt,
         score: row.score === null ? null : Number(row.score), startIp: row.startIp, shuffleQuestions: exam.shuffleQuestions,
@@ -181,7 +194,7 @@ export class ProctoringService {
         })),
         answerLogs: row.answerLogs.map((log) => ({ attemptQuestionId: log.attemptQuestionId, selectedOptionId: log.selectedExamOptionId, savedAt: log.savedAt })),
         events: row.events.map((event) => ({ type: event.type, clientTime: event.clientTime, receivedAt: event.receivedAt, metadata: (event.metadata ?? null) as Record<string, unknown> | null })),
-        overlappingSessions: sessions.filter((s) => s.userId === row.studentId && s.createdAt <= end && s.expiresAt >= row.startedAt && (!s.revokedAt || s.revokedAt >= row.startedAt)).length,
+        overlappingSessions: countActiveSessions(sessions.filter((s) => s.userId === row.studentId), row.startedAt, end),
         priorScores: prior.filter((p) => p.studentId === row.studentId).map((p) => Number(p.score)),
       };
     });
@@ -286,7 +299,7 @@ export class ProctoringService {
     if (!attempt) throw new NotFoundException('Không tìm thấy bài làm');
     return this.prisma.$transaction(async (tx) => {
       const saved = await tx.attempt.update({ where: { id: attemptId }, data: { reviewStatus: dto.status, reviewNote: dto.note?.trim() || null, reviewedById: user.id, reviewedAt: new Date() }, select: { reviewStatus: true, reviewNote: true, reviewedAt: true } });
-      await tx.auditLog.create({ data: { actorId: user.id, action: dto.status === 'CONFIRMED' ? 'Xác nhận vi phạm quy chế thi' : dto.status === 'CLEARED' ? 'Bỏ cờ nghi vấn gian lận' : 'Đặt lại xét duyệt gian lận', entityType: 'Bài làm', entityId: attemptId, diff: { status: dto.status, note: dto.note ?? null } } });
+      await recordAudit(tx, { data: { actorId: user.id, action: dto.status === 'CONFIRMED' ? 'Xác nhận vi phạm quy chế thi' : dto.status === 'CLEARED' ? 'Bỏ cờ nghi vấn gian lận' : 'Đặt lại xét duyệt gian lận', entityType: 'Bài làm', entityId: attemptId, diff: { status: dto.status, note: dto.note ?? null } } });
       return { status: saved.reviewStatus, note: saved.reviewNote, reviewedAt: saved.reviewedAt };
     });
   }

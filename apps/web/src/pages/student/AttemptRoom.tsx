@@ -4,12 +4,12 @@ import { AlertTriangle, Check, CheckCircle2, ChevronLeft, ChevronRight, Clock3, 
 import { useNavigate, useParams } from 'react-router-dom';
 import { splitEmbeddedOptions } from '../../question-format';
 import { RichContent } from '../../rich-text';
-import { api, ApiRequestError } from '../../api';
+import { api, ApiRequestError, NETWORK_ERROR_MESSAGE } from '../../api';
 import { formatDate, formatScore, formatTime, formatDuration } from '../../format';
 import type { Attempt, AttemptResult, ErrorProp } from '../../types';
 import { useLatest } from '../../hooks';
 import { Modal, Notice, PageLoading } from '../../ui';
-import { instanceId, useProctor } from './useProctor';
+import { attemptTabId, fullscreenSupported, isFullscreen, useProctor } from './useProctor';
 
 type DeviceDetails = { started_at?: string; device_family?: string };
 const DEVICE_NAMES: Record<string, string> = {
@@ -21,13 +21,16 @@ export function AttemptRoom({ setError }: ErrorProp) {
   const { attemptId = '' } = useParams();
   const navigate = useNavigate();
   const [attempt, setAttempt] = useState<Attempt | null>(null);
+  const [fullscreen, setFullscreen] = useState(isFullscreen);
+  const [paperError, setPaperError] = useState('');
+  const [paperRetry, setPaperRetry] = useState(0);
   // id tăng mỗi lần để toast hiện lại kể cả khi nội dung trùng lần trước.
   const [freezeToast, setFreezeToast] = useState<{ id: number; text: string } | null>(null);
   const serverFrozen = !!attempt?.frozen;
   const stateRequest = useRef(false);
   const [current, setCurrent] = useState(0);
   const [loadError, setLoadError] = useState('');
-  const [client] = useState(instanceId);
+  const [client] = useState(attemptTabId);
   const [blockedDevice, setBlockedDevice] = useState<DeviceDetails | null>(null);
   const [superseded, setSuperseded] = useState(false);
   const blockedRef = useRef(false);
@@ -91,13 +94,14 @@ export function AttemptRoom({ setError }: ErrorProp) {
     syncRef.current = null; setRemoteChanged([]);
     blockedRef.current = false; setBlockedDevice(null); setSuperseded(false);
     setLoadError(''); setResult(null); setReceipt(null); setResultError('');
-    api<Attempt>(`/attempts/${attemptId}`, { headers: { 'x-exam-client': client } })
-      .then((d) => {
+    api<Omit<Attempt, 'questions'> & { questions?: Attempt['questions'] }>(`/attempts/${attemptId}`, { headers: { 'x-exam-client': client } })
+      .then((data) => {
         if (cancelled) return;
-        if (!Array.isArray(d.questions) || !d.questions.length || d.questions.some((q) => !q.attempt_question_id || !Array.isArray(q.options))) throw new Error('Dữ liệu câu hỏi không hợp lệ. Hãy tải lại bài thi.');
+        const d = { ...data, questions: data.questions ?? [] };
+        if (!d.proctoring?.require_fullscreen && (!Array.isArray(d.questions) || !d.questions.length || d.questions.some((q) => !q.attempt_question_id || !Array.isArray(q.options)))) throw new Error('Dữ liệu câu hỏi không hợp lệ. Hãy tải lại bài thi.');
         setAttempt(d);
         attemptRef.current = d; frozenRef.current = !!d.frozen;
-        for (const q of d.questions) queueRef.current.set(q.attempt_question_id, { option: q.selected_option_id, flagged: q.flagged, ackOption: q.selected_option_id, ackFlagged: q.flagged, revision: q.revision });
+        for (const q of d.answer_state ?? d.questions) queueRef.current.set(q.attempt_question_id, { option: q.selected_option_id, flagged: q.flagged, ackOption: q.selected_option_id, ackFlagged: q.flagged, revision: q.revision });
         syncClock(d);
         if (d.status !== 'IN_PROGRESS')
           void loadResult(attemptId);
@@ -178,6 +182,50 @@ export function AttemptRoom({ setError }: ErrorProp) {
   const policy = useMemo(() => attempt?.proctoring, [policyKey]);
   const proctorQuestion = useMemo(() => (activeQuestion ? { id: activeQuestion.attempt_question_id, words: activeQuestion.content.trim().split(/\s+/).length } : undefined), [activeQuestion]);
   const proctor = useProctor({ attemptId: attempt?.attempt_id, client, policy, active: attemptStatus === 'IN_PROGRESS' && !serverFrozen && !superseded && !blockedDevice, question: proctorQuestion, modalOpen: confirm, onEnded: () => void reconcileRef.current() });
+  const mustFullscreen = !!policy?.require_fullscreen;
+  const reportPaperError = useLatest((error: Error) => {
+    if (!handleAccessError(error) && !handleFrozenError(error)) setPaperError(error.message);
+  });
+  useEffect(() => {
+    if (paperError !== NETWORK_ERROR_MESSAGE) return;
+    const retry = () => setPaperRetry((previous) => previous + 1);
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [paperError]);
+  useEffect(() => {
+    if (!mustFullscreen) return;
+    function updateFullscreen() {
+      const entered = isFullscreen();
+      setFullscreen(entered);
+      if (!entered) {
+        setConfirm(false);
+        setAttempt((previous) => previous?.questions.length ? { ...previous, questions: [] } : previous);
+        if (attemptRef.current?.questions.length) attemptRef.current = { ...attemptRef.current, questions: [] };
+      }
+    }
+    updateFullscreen();
+    document.addEventListener('fullscreenchange', updateFullscreen);
+    return () => document.removeEventListener('fullscreenchange', updateFullscreen);
+  }, [mustFullscreen]);
+  useEffect(() => {
+    if (!mustFullscreen || !isFullscreen() || !fullscreen || !trackedAttemptId || attemptStatus !== 'IN_PROGRESS' || serverFrozen || superseded || blockedDevice) return;
+    const abort = new AbortController();
+    setPaperError('');
+    void api<{ questions: Attempt['questions'] }>(`/attempts/${trackedAttemptId}/questions`, {
+      headers: { 'x-exam-client': client }, signal: abort.signal,
+    }).then(({ questions }) => {
+      if (abort.signal.aborted || !isFullscreen() || attemptRef.current?.attempt_id !== trackedAttemptId) return;
+      if (!questions.length) throw new Error('Đề thi chưa có câu hỏi.');
+      const restored = questions.map((question) => {
+        const entry = queueRef.current.get(question.attempt_question_id);
+        return entry ? { ...question, selected_option_id: entry.option, flagged: entry.flagged, revision: entry.revision } : question;
+      });
+      setAttempt((previous) => previous?.attempt_id === trackedAttemptId ? { ...previous, questions: restored } : previous);
+    }).catch((error: Error) => {
+      if (!abort.signal.aborted) reportPaperError.current(error);
+    });
+    return () => abort.abort();
+  }, [mustFullscreen, fullscreen, trackedAttemptId, attemptStatus, serverFrozen, superseded, blockedDevice, paperRetry, client, reportPaperError]);
   function dirty() {
     return [...queueRef.current.values()].some((q) => q.option !== q.ackOption || q.flagged !== q.ackFlagged || q.pending || q.error);
   }
@@ -249,7 +297,7 @@ export function AttemptRoom({ setError }: ErrorProp) {
       if (attemptRef.current?.attempt_id !== identity) return;
       if (fresh.status !== 'IN_PROGRESS') { void reconcile(); return; }
       const changed: number[] = [];
-      fresh.questions.forEach((server, index) => {
+      (fresh.answer_state ?? fresh.questions).forEach((server, index) => {
         const item = queueRef.current.get(server.attempt_question_id);
         if (!item) return;
         item.error = undefined; item.retries = 0;
@@ -424,7 +472,7 @@ export function AttemptRoom({ setError }: ErrorProp) {
         <div>
           <p className="breadcrumb">Bài thi trực tuyến</p>
           <h1>{attempt.exam_title ?? (active ? 'Bài thi đang diễn ra' : 'Bài đã nộp')}</h1>
-          <p>{attempt.questions.length} câu hỏi</p>
+          <p>{attempt.question_count ?? attempt.questions.length} câu hỏi</p>
         </div>
         <div className="attempt-statuses">
           {attempt.student_name && <div className="attempt-identity"><UserRound size={20} /><strong>{attempt.student_name}</strong></div>}
@@ -469,7 +517,10 @@ export function AttemptRoom({ setError }: ErrorProp) {
         </Notice>
       )}
       {/* Sau khi nộp chỉ còn trang kết quả; khung làm bài và bảng điều hướng câu hỏi không hiện nữa. */}
-      {attempt.status === 'IN_PROGRESS' && <div className={`attempt-layout${policy?.block_copy_paste && proctor.enabled ? ' no-select' : ''}`} hidden={proctor.enabled && proctor.state.fullscreenNeeded} aria-hidden={proctor.enabled && proctor.state.fullscreenNeeded}>
+      {attempt.status === 'IN_PROGRESS' && mustFullscreen && fullscreen && !serverFrozen && !q && (paperError
+        ? <Notice tone="error">{paperError} <button type="button" className="button secondary small" onClick={() => setPaperRetry((value) => value + 1)}>Tải lại đề</button></Notice>
+        : <PageLoading compact />)}
+      {attempt.status === 'IN_PROGRESS' && (!mustFullscreen || fullscreen) && q && <div className={`attempt-layout${policy?.block_copy_paste && proctor.enabled ? ' no-select' : ''}`}>
         <section className="question-stage">
           {proctor.enabled && <div className="exam-watermark" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <span key={index}>{attempt.student_name ?? ''} · {attempt.attempt_id.slice(0, 8)}</span>)}</div>}
           <div className="question-counter">
@@ -681,9 +732,9 @@ export function AttemptRoom({ setError }: ErrorProp) {
           </div>
         </section>
       )}
-      {proctor.enabled && attempt.status === 'IN_PROGRESS' && !proctor.state.superseded && proctor.state.fullscreenNeeded && (
+      {mustFullscreen && !fullscreen && !serverFrozen && attempt.status === 'IN_PROGRESS' && !proctor.state.superseded && (
         <div className="proctor-overlay opaque" role="alertdialog" aria-labelledby="proctor-fullscreen-title">
-          <div><Maximize size={30} /><h2 id="proctor-fullscreen-title">Kỳ thi yêu cầu chế độ toàn màn hình</h2><p>Đề thi được ẩn cho tới khi bạn bật lại toàn màn hình. Mỗi lần thoát toàn màn hình và thời gian ở ngoài đều được ghi nhận. Đồng hồ làm bài vẫn chạy.</p><button type="button" className="button primary" onClick={() => void proctor.enterFullscreen()}>Bật toàn màn hình</button></div>
+          <div><Maximize size={30} /><h2 id="proctor-fullscreen-title">Kỳ thi yêu cầu chế độ toàn màn hình</h2><p>Đề thi được tải sau khi bạn bật toàn màn hình. Mỗi lần thoát và thời gian ở ngoài đều được ghi nhận. Đồng hồ làm bài vẫn chạy.</p>{fullscreenSupported() ? <button type="button" className="button primary" onClick={() => void proctor.enterFullscreen().then((entered) => setPaperError(entered ? '' : 'Trình duyệt chưa cho phép bật toàn màn hình. Hãy thử lại.'))}>Bật toàn màn hình</button> : <p>Trình duyệt này không hỗ trợ chế độ toàn màn hình cho trang thi.</p>}{paperError && <p role="alert">{paperError}</p>}</div>
         </div>
       )}
       {proctor.enabled && attempt.status === 'IN_PROGRESS' && proctor.state.nudge && !confirm && (

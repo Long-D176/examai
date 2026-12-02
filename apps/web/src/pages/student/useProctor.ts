@@ -44,25 +44,40 @@ const WARN: Record<string, string> = {
   COPY: 'Không được sao chép nội dung đề thi.', CUT: 'Không được sao chép nội dung đề thi.', PASTE: 'Không được dán nội dung vào bài thi.',
   PRINT_ATTEMPT: 'Không được in trang bài thi.', SAVE_ATTEMPT: 'Không được lưu trang bài thi.', DEVTOOLS_KEY: 'Phím tắt này bị chặn trong khi thi.',
   CONTEXT_MENU: 'Menu chuột phải bị tắt trong khi thi.', FULLSCREEN_EXIT: 'Bạn đã thoát toàn màn hình. Hãy quay lại chế độ toàn màn hình để tiếp tục.',
+  RESIZE_SMALL: 'Cửa sổ bài thi đang nhỏ. Bạn có thể mở rộng cửa sổ để dễ theo dõi đề.',
+  DEVTOOLS_OPEN: 'Kích thước khung hiển thị thay đổi. Nếu đang mở công cụ phát triển, hãy đóng để tiếp tục làm bài.',
 };
 
-/** Toàn màn hình theo API Fullscreen, hoặc toàn màn hình của trình duyệt (F11) — cửa sổ phủ kín màn hình. */
+/** Chỉ coi là toàn màn hình khi trình duyệt xác nhận qua API Fullscreen. */
 export function isFullscreen() {
-  if (document.fullscreenElement) return true;
-  return window.innerWidth >= screen.width - 2 && window.innerHeight >= screen.height - 2;
+  return Boolean(document.fullscreenElement);
 }
-/** Thiết bị không hỗ trợ (vd. iPhone): không khóa thí sinh ngoài bài, chỉ ghi nhận. */
 export function fullscreenSupported() {
   return document.fullscreenEnabled !== false && typeof document.documentElement.requestFullscreen === 'function';
 }
 /** Gọi trong chính sự kiện bấm nút (trình duyệt chỉ cho vào toàn màn hình khi có thao tác của người dùng). */
 export function requestExamFullscreen() {
-  if (!fullscreenSupported() || isFullscreen()) return Promise.resolve(true);
+  if (isFullscreen()) return Promise.resolve(true);
+  if (!fullscreenSupported()) return Promise.resolve(false);
   return document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => true, () => false);
 }
 
 export function instanceId() {
   return typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+let tabId: string | undefined;
+export function attemptTabId() {
+  if (tabId) return tabId;
+  tabId = instanceId();
+  try {
+    const key = 'examai-attempt-tab';
+    const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    const previous = sessionStorage.getItem(key);
+    if (navigation?.type === 'reload' && previous) tabId = previous;
+    else sessionStorage.setItem(key, tabId);
+  } catch { /* Trình duyệt có thể tắt bộ nhớ phiên. */ }
+  return tabId;
 }
 
 export function useProctor({ attemptId, client, policy, active, question, modalOpen, onEnded }: Options) {
@@ -76,6 +91,7 @@ export function useProctor({ attemptId, client, policy, active, question, modalO
   const questionRef = useRef(question);
   const onEndedRef = useRef(onEnded);
   const pausedRef = useRef(false);
+  const openedAttempt = useRef('');
   const modalRef = useRef(modalOpen);
   useEffect(() => { questionRef.current = question; onEndedRef.current = onEnded; modalRef.current = modalOpen; });
 
@@ -143,7 +159,13 @@ export function useProctor({ attemptId, client, policy, active, question, modalO
 
     // ----- Môi trường lúc vào thi -----
     const reopenKey = `examai-open-${attemptId}`;
-    try { if (sessionStorage.getItem(reopenKey)) emit('PAGE_RELOAD'); sessionStorage.setItem(reopenKey, '1'); } catch { /* chế độ riêng tư */ }
+    if (openedAttempt.current !== attemptId) {
+      openedAttempt.current = attemptId;
+      try {
+        if (sessionStorage.getItem(reopenKey)) { emit('PAGE_RELOAD'); void flush(true); }
+        sessionStorage.setItem(reopenKey, '1');
+      } catch { /* chế độ riêng tư */ }
+    }
     try { if (sessionStorage.getItem(`examai-consent-${attemptId}`) || sessionStorage.getItem('examai-consent-pending')) { emit('CONSENT_ACCEPTED'); sessionStorage.removeItem('examai-consent-pending'); sessionStorage.setItem(`examai-consent-${attemptId}`, '1'); } } catch { /* bỏ qua */ }
     if (navigator.webdriver) emit('AUTOMATION');
     try { if (window.top !== window.self) emit('IFRAME_EMBED'); } catch { emit('IFRAME_EMBED'); }
@@ -300,7 +322,11 @@ export function useProctor({ attemptId, client, policy, active, question, modalO
   const dismissNudge = useCallback(() => { idle.current?.input('other', Date.now()); setState((s) => ({ ...s, nudge: false })); }, []);
   const dismissWarning = useCallback(() => setState((s) => ({ ...s, warning: null })), []);
   const enterFullscreen = useCallback(async () => {
-    if (!(await requestExamFullscreen())) emit('FULLSCREEN_DENIED', { reason: 'rejected' });
+    if (!(await requestExamFullscreen())) {
+      emit('FULLSCREEN_DENIED', { reason: 'rejected' });
+      return false;
+    }
+    return isFullscreen();
   }, [emit]);
 
 

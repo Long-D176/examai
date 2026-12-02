@@ -219,7 +219,7 @@ export function analyzeAttempt(attempt: AttemptInput, context: ClassContext): At
   if (outliers.length) flags.push(flag('IDLE_OUTLIER', outliers.length, `${outliers.length} câu đứng yên lâu hơn 3 lần trung vị lớp`));
 
   // D. Phiên & IP
-  if ((attempt.overlappingSessions ?? 0) >= 2) flags.push(flag('CONCURRENT_LOGIN', attempt.overlappingSessions!, `${attempt.overlappingSessions} phiên đăng nhập còn hiệu lực trong lúc thi`));
+  if ((attempt.overlappingSessions ?? 0) >= 2) flags.push(flag('CONCURRENT_LOGIN', attempt.overlappingSessions!, `${attempt.overlappingSessions} phiên đăng nhập có hoạt động trong lúc thi`));
   const shared = attempt.startIp ? context.ipGroupSize.get(attempt.startIp) ?? 1 : 1;
   if (shared >= 2 && shared <= 3) flags.push(flag('SHARED_IP', shared, `Cùng IP với ${shared - 1} thí sinh khác`));
 
@@ -241,6 +241,10 @@ export function scoreFlags(flags: Pick<Flag, 'severity' | 'count'>[], collusionS
   if (collusionScore >= 50) score += 40; else if (collusionScore >= 30) score += 20;
   const riskScore = Math.min(100, Math.round(score));
   return { riskScore, riskLevel: (riskScore >= 60 ? 'HIGH' : riskScore >= 25 ? 'MEDIUM' : 'LOW') as AttemptAnalysis['riskLevel'] };
+}
+
+export function countActiveSessions(sessions: { createdAt: Date; lastSeenAt: Date }[], start: Date, end: Date) {
+  return sessions.filter(({ createdAt, lastSeenAt }) => lastSeenAt >= start && lastSeenAt <= end && lastSeenAt > createdAt).length;
 }
 
 export function classContext(attempts: AttemptInput[]): ClassContext {

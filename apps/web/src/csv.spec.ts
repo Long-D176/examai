@@ -2,12 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { downloadCsv, toCsv } from './csv';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(); });
-describe('CSV', () => {
+describe('Xuất CSV trên trình duyệt', () => {
   it('quotes every cell, escapes quotes and preserves commas/newlines', () => {
     expect(toCsv(['Họ tên'], [['An, "Bình"\nx'], [null], [7.5]])).toBe('"Họ tên"\r\n"An, ""Bình""\nx"\r\n""\r\n"7.5"');
   });
-  it('neutralizes formulas in headings and strings, preserving numeric negatives', () => {
-    expect(toCsv(['=H'], [['=1', '+1', '-1', '@a', '\tx', '\rx', -1]])).toBe('"\'=H"\r\n"\'=1","\'+1","\'-1","\'@a","\'\tx","\'\rx","-1"');
+  it('bảo vệ văn bản và giữ số âm ở các tệp tài khoản, báo cáo và giám sát', () => {
+    expect(toCsv(['@Tên'], [['=1'], ['+1'], ['-1'], ['\tô'], ['\rô'], [-1]]))
+      .toBe(['"\'@Tên"', '"\'=1"', '"\'+1"', '"\'-1"', '"\'\tô"', '"\'\rô"', '"-1"'].join('\r\n'));
   });
   it('downloads UTF-8 BOM and releases the object URL', async () => {
     vi.useFakeTimers();

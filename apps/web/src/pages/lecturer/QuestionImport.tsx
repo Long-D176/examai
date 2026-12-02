@@ -1,3 +1,4 @@
+import { SubjectCombobox } from '../../SubjectCombobox';
 import { PageFileDrop, selectPageFile } from '../../PageFileDrop';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
@@ -553,19 +554,7 @@ export function QuestionImport({
   const step = result ? 3 : preview ? 2 : 1;
   const select = (
     <Field label="Môn học">
-      <select
-        aria-label="Môn học"
-        value={subjectId}
-        disabled={busy}
-        onChange={(e) => changeView(filter, 1, e.target.value)}
-      >
-        <option value="">Để AI đề xuất</option>
-        {subjects.map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.name}
-          </option>
-        ))}
-      </select>
+      <SubjectCombobox hideLabel ariaLabel="Môn học" allLabel="Để AI đề xuất" subjects={subjects} value={subjectId} disabled={busy} onChange={(id) => changeView(filter, 1, id)} />
     </Field>
   );
   const suggestion = !subjectId ? preview?.subjectSuggestion : undefined;

@@ -1,3 +1,4 @@
+import { chooseSubject } from '../subject-combobox';
 import { test, expect, type APIRequestContext } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 import { authenticate, prefix, login } from './helpers';
@@ -35,7 +36,7 @@ test('Q02 import ba định dạng qua UI, BOM tiếng Việt và lỗi theo dò
     await expect(page.getByRole('article', { name: 'Dòng 5', exact: true })).toContainText('Thiếu hoặc sai đáp án đúng (A–D, hoặc 0–3 trong Excel/CSV)');
     await expect(page.locator('.qi-stem').first()).toHaveText(file.valid.question);
     await page.screenshot({ path: `test-results/qa100/screenshots/q02-${format}.png`, mask: [page.locator('.qi-rows')] });
-    await page.getByRole('combobox', { name: 'Môn học' }).selectOption({ index: 1 });
+    await chooseSubject(page.getByRole('button', { name: 'Môn học', exact: true }), { index: 1 });
     const commitResponse = page.waitForResponse(r => /\/imports\/[^/]+\/commit$/.test(r.url()));
     await page.getByRole('button', { name: 'Nhập 1 câu (chờ duyệt)' }).click();
     expect((await commitResponse).status()).toBe(201);

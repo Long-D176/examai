@@ -1,9 +1,10 @@
+import { chooseSubject } from '../subject-combobox';
 import { test, expect, request, type APIRequestContext } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 import { hash } from 'argon2';
 import { fixedSemesters } from '../../prisma/fixed-semesters';
 
-test('academic lifecycle through authenticated HTTP and three role screens', async ({ page }) => {
+test('academic lifecycle through authenticated HTTP and three role screens', async ({ page, baseURL }) => {
   const prisma = new PrismaClient();
   const suffix = Date.now().toString();
   const password = 'Acceptance123!';
@@ -14,7 +15,7 @@ test('academic lifecycle through authenticated HTTP and three role screens', asy
   const student = await prisma.user.create({ data: { email: `accept-an-${suffix}@test.local`, displayName: 'An', role: 'STUDENT', passwordHash } });
   const contexts: APIRequestContext[] = [];
   async function session(email: string) {
-    const context = await request.newContext({ baseURL: 'http://127.0.0.1:3001/api/v1/' });
+    const context = await request.newContext({ baseURL: new URL('/api/v1/', baseURL).href });
     contexts.push(context);
     const response = await context.post('auth/login', { data: { email, password } });
     expect(response.status()).toBe(201);
@@ -205,7 +206,7 @@ test('academic lifecycle through authenticated HTTP and three role screens', asy
       if (user.role === 'LECTURER') {
         await page.getByRole('searchbox', { name: 'Tìm lớp học phần' }).fill(section.code);
         await page.locator(`.class-card a[href*="sectionId=${section.id}"]`).click();
-        await expect(page.locator('.exam-create-form select[name="subjectId"]')).toHaveValue(subject.id);
+        await expect(page.locator('.exam-create-form input[type="hidden"][name="subjectId"]')).toHaveValue(subject.id);
         await expect(page.locator('.exam-create-form select[name="semesterId"]')).toHaveValue(semester.id);
         await expect(page.getByRole('button', { name: 'Lưu nháp và tiếp tục', exact: true })).toBeVisible();
         await page.getByRole('link', { name: 'Ngân hàng câu hỏi', exact: true }).click();
@@ -276,12 +277,12 @@ test('academic lifecycle through authenticated HTTP and three role screens', asy
         await page.locator('.admin-academics-page').screenshot({ path: 'test-results/screenshots/academic-create-buttons.png' });
         await page.getByRole('button', { name: 'Xóa môn học', exact: true }).click();
         const deleteSubjectDialog = page.getByRole('dialog');
-        await deleteSubjectDialog.getByRole('combobox', { name: 'Chọn môn học', exact: true }).selectOption(subject.id);
+        await chooseSubject(deleteSubjectDialog.getByRole('button', { name: 'Chọn môn học', exact: true }), { id: subject.id });
         await deleteSubjectDialog.getByLabel(`Nhập mã để xác nhận: ${subject.code}`).fill(subject.code);
         await deleteSubjectDialog.getByLabel('Lý do xóa').fill('Kiểm thử chặn dữ liệu đang dùng');
         await deleteSubjectDialog.getByRole('button', { name: 'Xác nhận xóa' }).click();
         await expect(deleteSubjectDialog.getByRole('alert')).toContainText('lớp học phần');
-        await deleteSubjectDialog.getByRole('combobox', { name: 'Chọn môn học', exact: true }).selectOption(unusedUiSubject.id);
+        await chooseSubject(deleteSubjectDialog.getByRole('button', { name: 'Chọn môn học', exact: true }), { id: unusedUiSubject.id });
         await expect(deleteSubjectDialog.getByRole('button', { name: 'Xác nhận xóa' })).toBeDisabled();
         await deleteSubjectDialog.getByLabel(`Nhập mã để xác nhận: ${unusedUiSubject.code}`).fill(unusedUiSubject.code);
         await deleteSubjectDialog.screenshot({ path: 'test-results/screenshots/academic-delete-confirmation.png' });

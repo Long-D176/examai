@@ -432,13 +432,6 @@ a {
 .account-profile-page .password-input:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
 .my-section-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 1rem; margin-bottom: 1.25rem; }
 .my-section-filters label { display: grid; gap: .5rem; }.my-section-filters select { width: 100%; min-height: 44px; }
-.subject-filter { position: relative; display: grid; gap: .5rem; min-width: 0; }
-.subject-filter-trigger { display: flex; align-items: center; justify-content: space-between; gap: .5rem; width: 100%; min-height: 46px; padding: .5rem .85rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); text-align: left; cursor: pointer; }
-.subject-filter-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.subject-filter-trigger svg, .subject-filter li svg { flex: 0 0 auto; }
-.subject-filter-popup { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; padding: .5rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); box-shadow: 0 12px 32px rgba(15, 23, 42, .18); }
-.subject-filter-popup ul { max-height: 240px; overflow-y: auto; margin: .5rem 0 0; padding: 0; list-style: none; }
-.subject-filter-popup li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 40px; padding: .5rem .6rem; border-radius: 6px; overflow-wrap: anywhere; cursor: pointer; }
-.subject-filter-popup li.active { background: color-mix(in srgb, var(--primary) 12%, transparent); }.subject-filter-popup p { margin: 0; padding: .5rem .6rem; color: var(--muted); }
 .my-section-layout { display: grid; grid-template-columns: minmax(260px, 33%) minmax(0, 1fr); gap: 1rem; margin-bottom: 1rem; }
 .my-section-list, .my-section-detail { margin: 0; min-width: 0; }.my-section-item { display: flex; justify-content: space-between; align-items: start; gap: .5rem; width: 100%; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); text-align: left; padding: 1rem; cursor: pointer; }
 .my-section-item.selected { background: #f7f7f7; border-left: 4px solid var(--primary); }.my-section-item span:first-child { display: grid; gap: .35rem; }.my-section-item small { color: var(--muted); }

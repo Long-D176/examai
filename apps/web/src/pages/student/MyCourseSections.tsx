@@ -5,7 +5,8 @@ import { getStudentExamState, studentExamStateLabel } from '../../exam-status';
 import { api } from '../../api';
 import type { Exam } from '../../types';
 import { Empty, Notice, PageIntro, PageLoading } from '../../ui';
-import { filtersForSubject, SubjectFilter } from './SubjectFilter';
+import { filtersForSubject } from './SubjectFilter';
+import { SubjectCombobox } from '../../SubjectCombobox';
 
 export type MySection = { status: string; section: { id: string; code: string; name: string; subject: { id: string; name: string; code?: string }; semester: { id: string; name: string }; lecturer: { displayName: string } } };
 
@@ -62,7 +63,7 @@ export function MyCourseSections() {
     <PageIntro title="Lớp học phần của tôi" description="Xem lớp đang đăng ký và thông tin giảng dạy" />
     <div className="panel my-section-filters" role="group" aria-label="Lọc lớp học phần">
       <label>Học kỳ<select value={draft.semester} onChange={(event) => applyFilter({ semester: event.target.value })}><option value="">Tất cả học kỳ</option>{semesters.map((semester) => <option key={semester.id} value={semester.id}>{semester.name}</option>)}</select></label>
-      <SubjectFilter subjects={subjects} value={draft.subject} onChange={(subject) => applyFilter(filtersForSubject(items, draft, subject))} />
+      <SubjectCombobox allLabel="Tất cả" subjects={subjects} value={draft.subject} onChange={(subject) => applyFilter(filtersForSubject(items, draft, subject))} />
       <label>Trạng thái<select value={draft.status} onChange={(event) => applyFilter({ status: event.target.value })}><option value="ENROLLED">Đang học</option><option value="COMPLETED">Đã hoàn thành</option><option value="WITHDRAWN">Đã rút</option></select></label>
     </div>
     {loading ? <PageLoading compact /> : error ? <Notice tone="error">Không tải được lớp học phần: {error} <button className="button secondary small" onClick={refresh}>Thử lại</button></Notice> : !items.length ? <Empty icon={BookOpen} title="Chưa có lớp học phần" text="Bạn chưa có lớp học phần. Liên hệ kỹ thuật viên để kiểm tra đăng ký học." /> : !filtered.length ? <Notice tone="info">Không có lớp học phần phù hợp. <button className="button secondary small" onClick={() => { const defaults = { semester: '', subject: '', status: 'ENROLLED' }; setDraft(defaults); update(defaults); }}>Xóa lọc</button></Notice> : <div className={`my-section-layout${mobileDetail ? ' showing-detail' : ''}`}>

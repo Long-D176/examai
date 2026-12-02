@@ -1,3 +1,4 @@
+import { SubjectCombobox } from '../../SubjectCombobox';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Search, Users } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
@@ -65,7 +66,7 @@ export function Classes({ setError }: ErrorProp) {
   return (
     <>
       <PageIntro title="Lớp của tôi" description="Các lớp học phần bạn được phân công giảng dạy và đăng ký học của từng lớp (chỉ đọc)." />
-      <div className="filterbar"><div className="searchbox"><Search size={18} aria-hidden="true"/><input aria-label="Tìm lớp học phần" type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Tìm theo mã hoặc tên lớp"/></div><select aria-label="Lọc lớp theo môn" value={subjectFilter} onChange={(event) => { setSubjectFilter(event.target.value); setPage(1); }}><option value="ALL">Tất cả môn</option>{subjects.map((subject) => <option key={subject.id} value={subject.id}>{subject.name}</option>)}</select><select aria-label="Lọc lớp theo học kỳ" value={semesterFilter} onChange={(event) => { setSemesterFilter(event.target.value); setPage(1); }}><option value="ALL">Tất cả học kỳ</option>{semesters.map((semester) => <option key={semester.id} value={semester.id}>{semester.name}</option>)}</select></div>
+      <div className="filterbar"><div className="searchbox"><Search size={18} aria-hidden="true"/><input aria-label="Tìm lớp học phần" type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Tìm theo mã hoặc tên lớp"/></div><SubjectCombobox hideLabel ariaLabel="Lọc lớp theo môn" allLabel="Tất cả môn" allValue="ALL" subjects={subjects} value={subjectFilter} onChange={(id) => { setSubjectFilter(id); setPage(1); }} /><select aria-label="Lọc lớp theo học kỳ" value={semesterFilter} onChange={(event) => { setSemesterFilter(event.target.value); setPage(1); }}><option value="ALL">Tất cả học kỳ</option>{semesters.map((semester) => <option key={semester.id} value={semester.id}>{semester.name}</option>)}</select></div>
       {notice && (
         <Notice tone="success" onClose={() => setNotice('')}>
           {notice}

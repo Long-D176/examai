@@ -1,3 +1,4 @@
+import { SubjectCombobox } from '../../SubjectCombobox';
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -223,14 +224,7 @@ export function Exams({ setError, user }: ErrorProp & { user: User }) {
               <LimitedInput aria-label="Tên kỳ thi" name="title" required maxLength={200} value={createTitle} onChange={(event) => setCreateTitle(event.target.value)} />
             </Field>
             <Field label="Môn học">
-              <select name="subjectId" required value={createSubjectId} onChange={(event) => { setCreateSubjectId(event.target.value); const first = validPairs.find((pair) => pair.subjectId === event.target.value); setCreateSemesterId(first?.semesterId ?? ''); }}>
-                <option value="">Chọn môn học</option>
-                {subjects.filter((s) => validPairs.some((pair) => pair.subjectId === s.id)).map((s) => (
-                  <option value={s.id} key={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
+              <SubjectCombobox hideLabel name="subjectId" ariaLabel="Môn học" required placeholder="Chọn môn học" subjects={subjects.filter((s) => validPairs.some((pair) => pair.subjectId === s.id))} value={createSubjectId} onChange={(id) => { setCreateSubjectId(id); const first = validPairs.find((pair) => pair.subjectId === id); setCreateSemesterId(first?.semesterId ?? ''); }} />
             </Field>
             {requestedUnverified ? <Notice tone="info">Lớp học phần này thuộc học kỳ chưa được xác nhận. Vui lòng liên hệ kỹ thuật viên để xác nhận học kỳ trước khi tạo kỳ thi cho lớp.</Notice> : unverifiedSectionCount > 0 ? <Notice tone="info">Có {unverifiedSectionCount} lớp thuộc học kỳ chưa được xác nhận. Kỹ thuật viên cần xác nhận học kỳ trước khi có thể tạo kỳ thi cho các lớp đó.</Notice> : null}
             {!validPairs.length && !unverifiedSectionCount && !loading && <Notice tone="info">Chưa có lớp học phần thuộc học kỳ đã được kỹ thuật viên xác nhận để tạo kỳ thi.</Notice>}

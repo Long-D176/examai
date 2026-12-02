@@ -1,3 +1,4 @@
+import { chooseSubject } from '../subject-combobox';
 import { test, expect } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 import { createStoryExam } from './story';
@@ -110,7 +111,7 @@ test('R05 báo cáo GV theo lớp xuất CSV đủ cột BOM số bài và Admin
   await expect(page.getByRole('heading', { name: 'Danh sách bài làm', exact: true })).toBeVisible();
   await login(page, 'admin@examai.local');
   await page.goto(`/admin/reports`);
-  await page.getByRole('combobox', { name: 'Môn học' }).selectOption(section.subjectId);
+  await chooseSubject(page.getByRole('button', { name: 'Môn học', exact: true }), { id: section.subjectId });
   await page.getByRole('combobox', { name: 'Học kỳ' }).selectOption(section.semesterId);
   await page.getByRole('combobox', { name: 'Loại kỳ thi' }).selectOption('CLASS_BASED');
   await page.getByRole('link', { name: `Xem báo cáo ${exam.title}`, exact: true }).click();

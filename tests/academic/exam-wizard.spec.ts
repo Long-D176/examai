@@ -27,7 +27,7 @@ test('four-step exam wizard saves, reviews and publishes a frozen roster', async
     await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
     await expect(page).toHaveURL(/\/lecturer\/dashboard$/);
     await page.goto(`/lecturer/exams?create=1&subjectId=${subject.id}&semesterId=${semester.id}`);
-    await expect(page.locator('.exam-create-form select[name="subjectId"]')).toHaveValue(subject.id);
+    await expect(page.locator('.exam-create-form input[type="hidden"][name="subjectId"]')).toHaveValue(subject.id);
     await page.getByLabel('Tên kỳ thi', { exact: true }).fill(`Bài thi wizard ${suffix}`);
     await page.getByLabel('Mở lúc').fill(localDateTime(new Date(Date.now() + 2 * 60 * 60_000)));
     await page.screenshot({ path: 'test-results/screenshots/exam-wizard-step-1.png', fullPage: true });

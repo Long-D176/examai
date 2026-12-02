@@ -1,3 +1,4 @@
+import { chooseSubject } from '../../../../../tests/subject-combobox';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { chromium, type Browser } from '@playwright/test';
 import { build } from 'vite';
@@ -45,7 +46,7 @@ async function subjectPage(respond: (subject: string) => Promise<SubjectVerdict>
   await page.goto('http://ai-ui.test/');
   await addAppStyles(page);
   await page.addScriptTag({ content: code });
-  await page.getByRole('combobox', { name: 'Môn học' }).waitFor();
+  await page.getByRole('button', { name: 'Môn học', exact: true }).waitFor();
   const upload = () => page.locator('input[type=file]').setInputFiles({ name: 'synthetic.txt', mimeType: 'text/plain', buffer: Buffer.from('Synthetic fixture') });
   return { page, calls, upload };
 }
@@ -59,8 +60,8 @@ it('subject mismatch switches only on click, caches pairs, returns focus and kee
     expect(calls).toEqual([]);
     await upload();
     await page.getByRole('button', { name: 'Chuyển sang', exact: false }).waitFor();
-    const select = page.getByRole('combobox', { name: 'Môn học' });
-    expect(await select.inputValue()).toBe('a');
+    const select = page.getByRole('button', { name: 'Môn học', exact: true });
+    expect(await select.textContent()).toBe('Mạng');
     expect(await page.locator('.ai-submit').isEnabled()).toBe(true);
     const box = (await page.locator('.ai-submit').boundingBox())!;
     expect(box.y).toBeGreaterThanOrEqual(0); expect(box.y + box.height).toBeLessThanOrEqual(650);
@@ -78,12 +79,12 @@ it('subject mismatch switches only on click, caches pairs, returns focus and kee
     }
     await page.getByRole('button', { name: 'Chuyển sang', exact: false }).click();
     await page.getByText('Tài liệu phù hợp với môn đã chọn.', { exact: false }).waitFor();
-    expect(await select.inputValue()).toBe('b');
+    expect(await select.textContent()).toBe(subjectMismatch.suggested!.name);
     expect(await select.evaluate(el => el === document.activeElement)).toBe(true);
-    await select.selectOption('a');
+    await chooseSubject(select, { id: 'a' });
     await page.getByRole('button', { name: 'Giữ môn đã chọn' }).click();
     expect(await page.locator('.subject-check-warning').count()).toBe(0);
-    await select.selectOption('b'); await select.selectOption('a');
+    await chooseSubject(select, { id: 'b' }); await chooseSubject(select, { id: 'a' });
     expect(await page.locator('.subject-check-warning').count()).toBe(0);
     expect(calls).toEqual(['doc1:a', 'doc1:b']);
     await upload();
@@ -132,10 +133,10 @@ it.each(['UNKNOWN', 'error'])('subject %s stays quiet and is not cached', async 
     await upload();
     await expect.poll(() => calls.length).toBe(1);
     await expect.poll(() => page.locator('.subject-check').innerText()).toBe('');
-    await page.getByRole('combobox', { name: 'Môn học' }).selectOption('b');
+    await chooseSubject(page.getByRole('button', { name: 'Môn học', exact: true }), { id: 'b' });
     await expect.poll(() => calls.length).toBe(2);
     await expect.poll(() => page.locator('.subject-check').innerText()).toBe('');
-    await page.getByRole('combobox', { name: 'Môn học' }).selectOption('a');
+    await chooseSubject(page.getByRole('button', { name: 'Môn học', exact: true }), { id: 'a' });
     await expect.poll(() => calls.length).toBe(3);
     await expect.poll(() => page.locator('.subject-check').innerText()).toBe('');
     expect(await page.evaluate(() => ((window as unknown as { errors?: string[] }).errors ?? []).filter(Boolean))).toEqual([]);
@@ -151,13 +152,13 @@ it('late subject response cannot replace the current selection or result', async
     await upload();
     await page.getByText('Đang đối chiếu tài liệu với môn đã chọn…').waitFor();
     expect(await page.locator('.ai-submit').isEnabled()).toBe(true);
-    await page.getByRole('combobox', { name: 'Môn học' }).selectOption('b');
+    await chooseSubject(page.getByRole('button', { name: 'Môn học', exact: true }), { id: 'b' });
     await page.getByText('Tài liệu phù hợp với môn đã chọn.', { exact: false }).waitFor();
     const response = page.waitForResponse(r => r.url().endsWith('/ai/subject-check'));
     release(subjectMismatch); await response;
-    expect(await page.getByRole('combobox', { name: 'Môn học' }).inputValue()).toBe('b');
+    expect(await page.getByRole('button', { name: 'Môn học', exact: true }).textContent()).toBe(subjectMismatch.suggested!.name);
     expect(await page.locator('.subject-check-warning').count()).toBe(0);
-    await page.getByRole('combobox', { name: 'Môn học' }).selectOption('a');
+    await chooseSubject(page.getByRole('button', { name: 'Môn học', exact: true }), { id: 'a' });
     await page.locator('.subject-check-warning').waitFor();
     expect(calls).toEqual(['doc1:a', 'doc1:b']);
   } finally { release(subjectMismatch); await page.close(); }
@@ -168,7 +169,7 @@ it.each([[true, true], [false, false]])('does not check when disabled=%s or docu
   try {
     await upload();
     await page.getByText(`Trạng thái tài liệu: ${ready ? 'Sẵn sàng' : 'Chờ duyệt'}. Tài liệu phải sẵn sàng trước khi chọn làm nguồn.`).waitFor();
-    await page.getByRole('combobox', { name: 'Môn học' }).selectOption('b');
+    await chooseSubject(page.getByRole('button', { name: 'Môn học', exact: true }), { id: 'b' });
     expect(calls).toEqual([]);
     expect(await page.locator('.subject-check').innerText()).toBe('');
   } finally { await page.close(); }
@@ -312,6 +313,7 @@ async function addAppStyles(page: Awaited<ReturnType<Browser['newPage']>>) {
     if (match) await page.addStyleTag({ content: readFileSync(`src/${match[1]}`, 'utf8').replace(/@import[^;]+;/g, '') });
   }
   await page.addStyleTag({ content: readFileSync('src/pages/lecturer/ai-questions.css', 'utf8') });
+  await page.addStyleTag({ content: readFileSync('src/SubjectCombobox.css', 'utf8') });
 }
 
 it('sinh tiếp được: nút luôn thấy ở cửa sổ thấp, Tạo lượt mới giữ tài liệu, đang chạy thì khoá; không lộ model', async () => {

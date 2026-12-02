@@ -1,3 +1,4 @@
+import { SubjectCombobox } from '../../SubjectCombobox';
 import { QuestionImport } from './QuestionImport';
 import { SimilarQuestions } from '../../SimilarQuestions';
 import { useEffect, useRef, useState } from 'react';
@@ -244,10 +245,7 @@ export function QuestionBank({ user, setError }: { user: User } & ErrorProp) {
             <h2>Bộ lọc câu hỏi</h2>
             <div className="question-filter-fields">
               <label className="field question-author-field"><span className="field-label">Tên giảng viên</span><input ref={authorField} type="search" aria-label="Tên giảng viên" maxLength={100} placeholder="Tìm theo họ tên hoặc email" value={authorInput} onChange={(event) => { setAuthorInput(event.target.value); resetSelection(); }} /></label>
-        <label className="field"><span className="field-label">Môn</span><select aria-label="Lọc theo môn" value={subjectFilter} onChange={(e) => { setSubjectFilter(e.target.value); updateUrlFilters(e.target.value, filter); resetSelection(); }}>
-          <option value="ALL">Tất cả môn học</option>
-          {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select></label>
+        <SubjectCombobox label="Môn" ariaLabel="Lọc theo môn" allLabel="Tất cả môn học" allValue="ALL" subjects={subjects} value={subjectFilter} onChange={(id) => { setSubjectFilter(id); updateUrlFilters(id, filter); resetSelection(); }} />
         <label className="field"><span className="field-label">Trạng thái</span><select aria-label="Lọc theo trạng thái" value={filter} onChange={(e) => { setFilter(e.target.value); updateUrlFilters(subjectFilter, e.target.value); resetSelection(); }}>
           <option value="ALL">Tất cả trạng thái</option>
           <option value="PENDING">Chờ duyệt</option>

@@ -108,7 +108,7 @@ export type Exam = {
   showExplanations?: boolean;
   resultsPublishedAt?: string | null;
   candidates?: { status: string }[];
-  subject?: { name: string };
+  subject?: { name: string; code?: string };
   semester?: Semester;
   attempts?: { id: string; status: string; deadlineAt?: string; submittedAt?: string | null; attemptNumber?: number; onOtherDevice?: boolean }[];
   rules?: ExamRule[];
@@ -133,7 +133,7 @@ export type ClassRoom = {
   code?: string;
   name: string;
   term: string;
-  subject: { name: string };
+  subject: { name: string; code?: string };
   semester?: Semester;
   lecturer?: { id: string; displayName: string };
   _count: { members: number };

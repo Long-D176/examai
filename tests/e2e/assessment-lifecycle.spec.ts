@@ -165,7 +165,7 @@ test('ghi thời gian từng câu, báo cáo và công bố kết quả', async 
     await expect(page.locator('.explanation').first()).toContainText(explanation);
     await login(page, 'admin@examai.local');
     await page.goto('/admin/reports');
-    await expect(page.getByRole('combobox', { name: 'Môn học', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Môn học', exact: true })).toBeVisible();
     await page.getByRole('link', { name: `Xem báo cáo ${title}`, exact: true }).click();
     // Kỹ thuật viên chỉ thấy số thứ tự câu, không thấy nội dung câu hỏi.
     await expect(page.getByText('Câu 1', { exact: true }).first()).toBeVisible();

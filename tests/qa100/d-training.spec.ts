@@ -1,3 +1,4 @@
+import { chooseSubject } from '../subject-combobox';
 import { test, expect } from '@playwright/test';
 import { adminStory } from './admin-story';
 import { authenticate, login, password, prefix } from './helpers';
@@ -116,7 +117,7 @@ test('D07 hộp xóa yêu cầu mã và lý do, chặn môn còn dữ liệu và
   await page.goto('/admin/subjects');
   await page.getByRole('button', { name: 'Xóa môn học', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Chọn môn học').selectOption(s.subject.id);
+  await chooseSubject(dialog.getByLabel('Chọn môn học'), { id: s.subject.id });
   await expect(dialog.getByRole('button', { name: 'Xác nhận xóa' })).toBeDisabled();
   await dialog.getByLabel('Nhập mã để xác nhận:', { exact: false }).fill(s.subject.code.toUpperCase());
   await dialog.getByLabel('Lý do xóa').fill('Kiểm thử ràng buộc môn có chủ đề');
@@ -128,7 +129,7 @@ test('D07 hộp xóa yêu cầu mã và lý do, chặn môn còn dữ liệu và
   expect((await request.delete(`${prefix}/subjects/${empty.id}`, { headers: s.headers, data: { confirmation: 'sai', reason: 'Kiểm thử xác nhận' } })).status()).toBe(400);
   await page.reload();
   await page.getByRole('button', { name: 'Xóa môn học', exact: true }).click();
-  await dialog.getByLabel('Chọn môn học').selectOption(empty.id);
+  await chooseSubject(dialog.getByLabel('Chọn môn học'), { id: empty.id });
   await dialog.getByLabel('Nhập mã để xác nhận:', { exact: false }).fill(empty.code);
   await dialog.getByLabel('Lý do xóa').fill('Xóa môn thử rỗng');
   await dialog.getByRole('button', { name: 'Xác nhận xóa' }).click();

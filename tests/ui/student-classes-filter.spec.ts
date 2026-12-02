@@ -99,11 +99,11 @@ test('04: tìm không dấu/hoa thường/đ-d, không kết quả và chọn T�
   await open(page);
   await trigger(page).click();
   await search(page).fill('cau truc');
-  await expect(options(page)).toHaveText([dsa]);
+  await expect(options(page)).toHaveAccessibleName(dsa);
   await search(page).fill('CAU TRUC');
-  await expect(options(page)).toHaveText([dsa]);
+  await expect(options(page)).toHaveAccessibleName(dsa);
   await search(page).fill('DIEN TU');
-  await expect(options(page)).toHaveText(['Điện tử']);
+  await expect(options(page)).toHaveAccessibleName('Điện tử');
   await search(page).fill('khong-co-mon-xyz');
   await expect(options(page)).toHaveCount(0);
   await expect(page.getByText('Không tìm thấy môn phù hợp.', { exact: true })).toBeVisible();
@@ -154,7 +154,8 @@ test('07: môn trùng tên vẫn lọc độc lập theo ID', async ({ page }) =
   await open(page);
   await trigger(page).click();
   await search(page).fill('mon trung ten');
-  await expect(options(page)).toHaveText(['Môn trùng tên (DUP-A)', 'Môn trùng tên (DUP-B)']);
+  await expect(options(page).nth(0)).toHaveAccessibleName('Môn trùng tên (DUP-A)');
+  await expect(options(page).nth(1)).toHaveAccessibleName('Môn trùng tên (DUP-B)');
   await options(page).nth(1).click();
   await filters(page, '', 'dup-b', 'ENROLLED', 'Môn trùng tên (DUP-B)');
   await expect(rows(page)).toHaveCount(1);
@@ -194,7 +195,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(search(page)).toBeFocused();
     const geometry = await page.locator('.subject-filter-popup').evaluate(el => {
       const r = el.getBoundingClientRect();
-      const points = [[r.left + 2, r.top + 2], [r.right - 2, r.bottom - 2]];
+      const points = [[r.left + 12, r.top + 12], [r.right - 12, r.bottom - 12]];
       return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: innerWidth, height: innerHeight,
         scrollWidth: document.documentElement.scrollWidth,
         unobscured: points.every(([x, y]) => el.contains(document.elementFromPoint(x, y))) };

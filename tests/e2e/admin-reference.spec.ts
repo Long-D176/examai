@@ -49,5 +49,7 @@ test('admin navigation and dashboard follow the ExamAI reference structure', asy
   await page.getByRole('link', { name: 'Tạo kỳ thi tập trung' }).click();
   await expect(page.getByRole('heading', { name: 'Tạo kỳ thi tập trung' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Các bước tạo kỳ thi' }).locator('[aria-current="step"]')).toContainText('Thông tin');
-  await expect(page.locator('select[name="subjectId"] option')).not.toHaveCount(0);
+  await page.getByRole('button', { name: 'Môn học', exact: true }).click();
+  await expect(page.getByRole('listbox').getByRole('option')).not.toHaveCount(0);
+  await page.getByRole('combobox', { name: 'Tìm môn học' }).press('Escape');
 });

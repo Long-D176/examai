@@ -1,3 +1,4 @@
+import { SubjectCombobox } from './SubjectCombobox';
 import { useEffect, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { api } from './api';
@@ -27,7 +28,7 @@ function DeleteDialog({ label, path, items, preferredId, onClose, onDeleted }: {
   return <dialog ref={ref} className="exam-action-dialog" aria-labelledby={`delete-${path.replaceAll('/', '-')}`} onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
     <header><h2 id={`delete-${path.replaceAll('/', '-')}`}>Xóa {label}</h2></header>
     <div className="exam-action-body"><p>Chỉ xóa mục chưa có dữ liệu liên quan. Không xóa dây chuyền bài thi, bài làm hay điểm.</p>
-      <label>Chọn {label}<select autoFocus value={id} disabled={busy} onChange={(e) => { setId(e.target.value); setConfirmation(''); setError(''); }}>{items.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}</select></label>
+      {path === '/subjects' ? <SubjectCombobox label={`Chọn ${label}`} ariaLabel={`Chọn ${label}`} subjects={items} value={id} disabled={busy} onChange={(id) => { setId(id); setConfirmation(''); setError(''); }} /> : <label>Chọn {label}<select autoFocus value={id} disabled={busy} onChange={(e) => { setId(e.target.value); setConfirmation(''); setError(''); }}>{items.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}</select></label>}
       <label>Nhập mã để xác nhận: {selected?.code}<input value={confirmation} disabled={busy} onChange={(e) => setConfirmation(e.target.value)} autoComplete="off" /></label>
       <label>Lý do xóa<input value={reason} maxLength={1000} disabled={busy} onChange={(e) => setReason(e.target.value)} /></label>
       {error && <p role="alert">{error}</p>}

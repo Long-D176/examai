@@ -1,4 +1,5 @@
-﻿import { FilterSearch } from '../../FilterBar';
+import { SubjectCombobox } from '../../SubjectCombobox';
+import { FilterSearch } from '../../FilterBar';
 import type { Exam } from '../../types';
 import { reportOptions, type ReportFilterValues, type ReportSelectKey } from './report-filters';
 
@@ -19,11 +20,11 @@ export function ReportFilters({ exams, filters, update, active, clear, admin, co
       {controls.filter(({ key }) => admin || key === 'status').map(({ key, label, all }) =>
         <label className="reports-control" key={key}>
           <span>{label}</span>
-          <select name={key} value={filters[key]} onChange={(event) => update({ ...filters, [key]: event.target.value })}>
+          {key === 'subjectId' ? <SubjectCombobox hideLabel ariaLabel={label} name={key} value={filters[key]} allLabel={all} subjects={reportOptions(exams, filters, key).map(({ value, label: text, count: total }) => ({ id: value, name: `${text} (${total})`, code: exams.find(exam => exam.subjectId === value)?.subject?.code }))} onChange={(id) => update({ ...filters, [key]: id })} /> : <select name={key} value={filters[key]} onChange={(event) => update({ ...filters, [key]: event.target.value })}>
             {all && <option value="">{all}</option>}
             {reportOptions(exams, filters, key).map(({ value, label: text, count: total }) =>
               <option value={value} key={value}>{text} ({total})</option>)}
-          </select>
+          </select>}
         </label>)}
       <label className="reports-control">
         <span>Tìm tên kỳ thi</span>

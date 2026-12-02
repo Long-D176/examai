@@ -1,3 +1,4 @@
+import { SubjectCombobox } from '../../SubjectCombobox';
 import { RichEditor } from '../../rich-editor';
 import { RichContent, textToHtml } from '../../rich-text';
 import { PageFileDrop } from '../../PageFileDrop';
@@ -111,7 +112,7 @@ export function AiQuestions({ setError }: ErrorProp) {
   const [warning, setWarning] = useState('');
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [subjectId, setSubjectId] = useState('');
-  const subjectSelect = useRef<HTMLSelectElement>(null);
+  const subjectSelect = useRef<HTMLButtonElement>(null);
   const [job, setJob] = useState<AiJob | null>(null);
   const [jobId, setJobId] = useState(() => new URLSearchParams(window.location.search).get('job') ?? rememberedJobId());
   const [doc, setDoc] = useState('');
@@ -345,13 +346,7 @@ export function AiQuestions({ setError }: ErrorProp) {
               {docName && <small className="field-help">Trạng thái tài liệu: {statusLabel(documentStatus)}. Tài liệu phải sẵn sàng trước khi chọn làm nguồn.</small>}
             </Field>
             <Field label="Môn học">
-              <select ref={subjectSelect} value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
-                {subjects.map((s) => (
-                  <option value={s.id} key={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
+              <SubjectCombobox hideLabel ariaLabel="Môn học" triggerRef={subjectSelect} subjects={subjects} value={subjectId} onChange={setSubjectId} />
             </Field>
             <SubjectCheck documentId={documentStatus === 'READY' ? doc : ''} subjectId={subjectId} disabled={!aiConfig || aiConfig.disabled}
               onSwitch={(id) => { setSubjectId(id); subjectSelect.current?.focus(); }} />

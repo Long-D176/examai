@@ -1,3 +1,4 @@
+import { chooseSubject } from '../subject-combobox';
 import { expect, test, type Page } from '@playwright/test';
 
 const trigger = (page: Page) => page.getByRole('button', { name: /^Bộ lọc/ });
@@ -6,7 +7,7 @@ async function mockApi(page: Page) {
   await page.route('**/api/v1/**', async route => {
     const url = new URL(route.request().url());
     let body: unknown = { items: [] };
-    const subjects = [{ id: 'subject', code: 'ANH1', name: 'Tiếng Anh 1' }];
+    const subjects = [{ id: 'subject', code: 'ANH1', name: 'Tiếng Anh 1' }, ...Array.from({ length: 24 }, (_, i) => ({ id: `subject-${i}`, code: `MH${i}`, name: `Môn học tổng hợp ${i + 1}` }))];
     if (url.pathname === '/api/v1/auth/me') body = { user: { id: 'lecturer', role: 'LECTURER', email: 'gv@example.test', displayName: 'Giảng viên demo', canReviewQuestions: true } };
     if (url.pathname === '/api/v1/notifications/unread-count') body = { count: 0 };
     if (url.pathname === '/api/v1/questions') {
@@ -53,7 +54,8 @@ test('lọc, chip, URL, debounce và xóa lựa chọn duyệt khi đổi bộ l
   await expect(page).toHaveURL(/status=PENDING/);
   await trigger(page).click();
   await page.getByRole('button', { name: 'Xóa bộ lọc', exact: true }).click();
-  for (const name of ['môn', 'trạng thái', 'độ khó', 'chất lượng']) await expect(page.getByLabel(`Lọc theo ${name}`)).toHaveValue('ALL');
+  await expect(page.getByLabel('Lọc theo môn')).toHaveText('Tất cả môn học');
+  for (const name of ['trạng thái', 'độ khó', 'chất lượng']) await expect(page.getByLabel(`Lọc theo ${name}`)).toHaveValue('ALL');
   await expect(author).toBeEmpty();
   await expect.poll(() => requests.at(-1)?.get('author')).toBe('');
   await page.keyboard.press('Escape');
@@ -84,7 +86,19 @@ for (const width of [1280, 390]) for (const theme of ['light', 'dark']) {
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width);
     if (width <= 640) expect(box.y + box.height).toBeCloseTo(900, 0);
-    await page.screenshot({ path: `output/bank-filters/${width}-${theme}.png`, fullPage: true });
+    await page.getByLabel('Lọc theo môn').click();
+    const popup = page.locator('.subject-combobox-popup');
+    await expect(popup).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Tìm môn học' })).toBeFocused();
+    const popupBox = (await popup.boundingBox())!;
+    expect(popupBox.x).toBeGreaterThanOrEqual(0);
+    expect(popupBox.x + popupBox.width).toBeLessThanOrEqual(width);
+    expect(popupBox.y + popupBox.height).toBeLessThanOrEqual(900);
+    expect(await popup.evaluate(el => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + 10, r.bottom - 10)); })).toBe(true);
+    await page.screenshot({ path: `output/subject-search/${width}-${theme}.png`, fullPage: true });
+    await page.keyboard.press('Escape');
+    await expect(popup).toHaveCount(0);
+    await expect(dialog).toBeVisible();
     await page.mouse.click(width - 10, 100);
     await expect(dialog).toHaveCount(0);
     await expect(trigger(page)).toBeFocused();
@@ -103,12 +117,12 @@ test('lớp được phân công: 10 lớp mỗi trang, quay về trang 1 khi đ
     await page.getByRole('button', { name: 'Trang lớp sau', exact: true }).click();
     await expect(page.locator('.class-entry')).toHaveCount(2);
     if (filter === 'search') await page.getByLabel('Tìm lớp học phần').fill('Lớp');
-    if (filter === 'subject') await page.getByLabel('Lọc lớp theo môn').selectOption('subject');
+    if (filter === 'subject') await chooseSubject(page.getByLabel('Lọc lớp theo môn'), { id: 'subject' });
     if (filter === 'semester') await page.getByLabel('Lọc lớp theo học kỳ').selectOption('semester');
     await expect.poll(() => requests.at(-1)?.get('page')).toBe('1');
     await expect(page.locator('.class-master .admin-pagination')).toHaveCount(0);
     await page.getByLabel('Tìm lớp học phần').fill('');
-    await page.getByLabel('Lọc lớp theo môn').selectOption('ALL');
+    await chooseSubject(page.getByLabel('Lọc lớp theo môn'), { id: 'ALL' });
     await page.getByLabel('Lọc lớp theo học kỳ').selectOption('ALL');
     await expect(page.locator('.class-entry')).toHaveCount(10);
   }

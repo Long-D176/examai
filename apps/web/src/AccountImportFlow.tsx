@@ -1,3 +1,4 @@
+import { SubjectCombobox } from './SubjectCombobox';
 import { PageFileDrop, selectPageFile } from './PageFileDrop';
 import { SubjectPicker, subjectCatalogHref, type SubjectOption } from './SubjectPicker';
 import { Fragment, useRef, useState, type ComponentType, type ReactNode } from 'react';
@@ -37,7 +38,7 @@ function SubjectEditor({ subjects, value, locked, issues, busy, onApply, onCance
   const lockedIds = new Set(locked.map(subject => subject.id));
   const combined = [...new Set([...ids, ...Object.values(choices)])].filter(id => !lockedIds.has(id));
   return <>
-    {ambiguous.map((issue, index) => <fieldset key={issue.token} className="subject-radios" disabled={busy}><legend>Chọn môn cho “{issue.token}”</legend>{issue.candidates?.map(subject => <label key={subject.id}><input type="radio" name={`resolve-${index}`} checked={choices[index] === subject.id} onChange={() => setChoices(current => ({ ...current, [index]: subject.id }))} />{subject.code} · {subject.name}</label>)}</fieldset>)}
+    {ambiguous.map((issue, index) => <fieldset key={issue.token} className="subject-radios" disabled={busy}><legend>Chọn môn cho “{issue.token}”</legend><SubjectCombobox hideLabel ariaLabel={`Chọn môn cho “${issue.token}”`} subjects={issue.candidates ?? []} value={choices[index] ?? ''} disabled={busy} onChange={(id) => setChoices(current => ({ ...current, [index]: id }))} /></fieldset>)}
     <SubjectPicker subjects={subjects} value={ids} onChange={setIds} locked={locked} disabled={busy} compact label="Chỉnh môn phụ trách" hint="Chỉ thêm môn mới. Các môn đã có được giữ nguyên." />
     <div className="modal-actions"><button type="button" className="button secondary" disabled={busy} onClick={onCancel}>Hủy chỉnh môn</button><button type="button" className="button secondary" disabled={busy || ambiguous.some((_, index) => !choices[index]) || combined.length > 50} onClick={() => onApply(combined)}>{label}</button></div>
     {combined.length > 50 && <p className="transfer-error" role="alert">Chọn tối đa 50 môn mỗi giảng viên.</p>}

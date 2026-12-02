@@ -1,3 +1,4 @@
+import { chooseSubject } from '../subject-combobox';
 import { expect, test, type Page } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 import { login, openAccount } from './helpers';
@@ -59,7 +60,7 @@ test('admin phân môn để giảng viên quản lý và duyệt câu hỏi dù
     await expect(page.getByText(/Đã lưu câu 1 vào bản nháp/)).toBeVisible();
     await page.locator('.composer-back').click();
     await page.getByRole('button', { name: /^Bộ lọc/ }).click();
-    await page.getByLabel('Lọc theo môn').selectOption({ label: code });
+    await chooseSubject(page.getByLabel('Lọc theo môn'), { label: code });
     await page.getByRole('button', { name: 'Xong', exact: true }).click();
     await expect(page.locator('.question-row')).toHaveCount(1);
     await openQuestion(page, 'Câu hỏi kiểm thử chức năng giảng viên');
@@ -79,7 +80,7 @@ test('admin phân môn để giảng viên quản lý và duyệt câu hỏi dù
     await login(page, sharedLecturerEmail);
     await page.goto('/lecturer/questions');
     await page.getByRole('button', { name: /^Bộ lọc/ }).click();
-    await page.getByLabel('Lọc theo môn').selectOption({ label: code });
+    await chooseSubject(page.getByLabel('Lọc theo môn'), { label: code });
     await page.getByRole('button', { name: 'Xong', exact: true }).click();
     const shared = await openQuestion(page, 'Câu hỏi đã chỉnh sửa');
     await expect(shared).toContainText('Chia sẻ bởi Giảng viên kiểm thử');
@@ -92,7 +93,7 @@ test('admin phân môn để giảng viên quản lý và duyệt câu hỏi dù
     await page.goto('/lecturer/questions');
     await page.getByRole('button', { name: 'Tải tệp câu hỏi', exact: true }).click();
     const upload = page; // chỉ một form đang mở
-    await upload.getByRole('combobox', { name: 'Môn học', exact: true }).selectOption({ label: code });
+    await chooseSubject(upload.getByRole('button', { name: 'Môn học', exact: true }), { label: code });
     await upload.getByLabel('Tệp câu hỏi').setInputFiles({
       name: `${code}.json`, mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify([{ id: `${code}-uploaded`, question: 'Câu hỏi được upload dùng chung', options: ['Một', 'Hai', 'Ba', 'Bốn'], correct_answer: 0, difficulty: 'EASY', source: 'e2e-upload' }])),
@@ -102,7 +103,7 @@ test('admin phân môn để giảng viên quản lý và duyệt câu hỏi dù
     await expect(page.getByText(/Đã tạo 1 câu chờ duyệt/)).toBeVisible();
     await page.getByRole('button', { name: 'Xem trong ngân hàng câu hỏi' }).click();
     await page.getByRole('button', { name: /^Bộ lọc/ }).click();
-    await page.getByLabel('Lọc theo môn').selectOption({ label: code });
+    await chooseSubject(page.getByLabel('Lọc theo môn'), { label: code });
     await page.getByRole('button', { name: 'Xong', exact: true }).click();
     await expect(page.locator('.question-row').filter({ hasText: 'Câu hỏi được upload dùng chung' })).toContainText('Chờ duyệt');
   } finally {

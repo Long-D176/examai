@@ -236,9 +236,10 @@ test('academic lifecycle through authenticated HTTP and three role screens', asy
         await page.locator('.subject-detail').getByRole('tab', { name: 'Ngân hàng câu hỏi', exact: true }).click();
         const bank = page.getByRole('region', { name: 'Ngân hàng câu hỏi theo môn' });
         await expect(bank.getByRole('heading', { name: 'Tổng số câu hỏi: 32' })).toBeVisible();
-        await bank.getByRole('combobox', { name: 'Trạng thái câu hỏi' }).selectOption('APPROVED');
-        await expect(bank.getByRole('cell', { name: question.id, exact: true })).toBeVisible();
-        await expect(bank.getByRole('row')).toHaveCount(4);
+        // Kỹ thuật viên chỉ thấy số liệu tổng hợp: không có bảng từng câu, kể cả mã câu.
+        await expect(bank.getByText('Theo trạng thái', { exact: true })).toBeVisible();
+        await expect(bank.getByRole('table')).toHaveCount(0);
+        await expect(bank).not.toContainText(question.id);
         await expect(bank).not.toContainText('PRIVATE_QUESTION_CONTENT');
         await bank.screenshot({ path: 'test-results/screenshots/subject-question-bank.png' });
         await page.locator('.subject-detail').getByRole('tab', { name: 'Thông tin' }).click();

@@ -113,14 +113,13 @@ test('6. Đổi hai bộ lọc trong cùng một nhịp không làm mất bộ l
   // Route đăng ký sau được ưu tiên: thêm một môn để có hai bộ lọc chọn được.
   await page.route('**/api/v1/subjects*', (route) => route.fulfill({ json: { items: [{ id: 'm1', code: 'M1', name: 'Môn một' }] } }));
   await page.goto(path);
-  await expect(page.getByRole('combobox', { name: 'Môn học' }).locator('option[value="m1"]')).toHaveCount(1);
-  // Hai sự kiện change phát liền nhau, trước khi React render lại: sự kiện sau dựng từ snapshot cũ (subjectId rỗng).
+  // Bộ lọc môn là combobox có tìm kiếm: mở danh sách để có dòng môn chọn được.
+  await page.getByRole('button', { name: 'Lọc theo môn học', exact: true }).click();
+  await expect(page.getByRole('option', { name: 'Môn một' })).toHaveCount(1);
+  // Hai thay đổi phát liền nhau trong cùng một task, trước khi React render lại: thay đổi sau dựng từ snapshot cũ (subjectId rỗng).
   await page.evaluate(() => {
-    const select = (label: string) => [...document.querySelectorAll('label')].find((item) => item.textContent?.trim().startsWith(label))!.querySelector('select')!;
-    const subject = select('Môn học');
-    const semester = select('Học kỳ');
-    subject.value = 'm1';
-    subject.dispatchEvent(new Event('change', { bubbles: true }));
+    const semester = [...document.querySelectorAll('label')].find((item) => item.textContent?.trim().startsWith('Học kỳ'))!.querySelector('select')!;
+    (document.querySelector('[role="option"][data-subject-id="m1"]') as HTMLElement).click();
     semester.value = 's1';
     semester.dispatchEvent(new Event('change', { bubbles: true }));
   });

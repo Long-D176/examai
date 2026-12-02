@@ -21,9 +21,11 @@ test('reviewer sees concrete quality warnings in the question bank', async ({ pa
     await page.goto('/lecturer/questions');
     await expect(page.getByRole('heading', { name: 'Ngân hàng câu hỏi' })).toBeVisible();
     // Bộ lọc "thiếu hình" chỉ giữ câu có cảnh báo đó, kèm số đếm theo mã.
+    await page.getByRole('button', { name: /^Bộ lọc/ }).click();
     await page.getByLabel('Lọc theo chất lượng').selectOption('MISSING_IMAGE');
     await expect(page.locator('.question-summary').filter({ hasText: content })).toBeVisible();
     await expect(page.getByLabel('Lọc theo chất lượng').locator('option[value="MISSING_IMAGE"]')).toHaveText(/\(\d+\)$/);
+    await page.getByRole('button', { name: 'Xong', exact: true }).click();
     const listed = await page.locator('.question-row').count();
     expect(listed).toBeGreaterThan(0);
     await page.locator('.question-summary').filter({ hasText: content }).click();

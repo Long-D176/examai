@@ -1,19 +1,39 @@
 import { QuestionImport } from './QuestionImport';
 import { SimilarQuestions } from '../../SimilarQuestions';
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Archive, CheckCircle2, ChevronLeft, ChevronRight, FileQuestion, Pencil, Plus, Search, Upload } from 'lucide-react';
+import { AlertTriangle, Archive, CheckCircle2, ChevronLeft, ChevronRight, FileQuestion, Filter, Pencil, Plus, Search, Upload, X } from 'lucide-react';
 import { splitEmbeddedOptions } from '../../question-format';
 import { api } from '../../api';
 import { difficultyLabel } from '../../format';
 import type { ErrorProp, Question, Subject, User } from '../../types';
 import { Badge, Empty, Modal, Notice, PageIntro, QuestionStemDetail, TableSkeleton } from '../../ui';
 import { useLatest } from '../../hooks';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Lock } from 'lucide-react';
 import { RichContent } from '../../rich-text';
 
 export function QuestionBank({ user, setError }: { user: User } & ErrorProp) {
   const navigate = useNavigate();
+  const [urlParams, setUrlParams] = useSearchParams();
+  const urlSubject = urlParams.get('subjectId') ?? 'ALL';
+  const urlStatus = urlParams.get('status') ?? 'ALL';
+  const [authorInput, setAuthorInput] = useState('');
+  const [author, setAuthor] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersButton = useRef<HTMLButtonElement>(null);
+  const filtersPanel = useRef<HTMLDivElement>(null);
+  const authorField = useRef<HTMLInputElement>(null);
+  function closeFilters() {
+    setFiltersOpen(false);
+    filtersButton.current?.focus();
+  }
+  function resetSelection() { setPage(1); setSelectedIds([]); }
+  function updateUrlFilters(subjectId: string, status: string) {
+    const next = new URLSearchParams(urlParams);
+    if (subjectId === 'ALL') next.delete('subjectId'); else next.set('subjectId', subjectId);
+    if (status === 'ALL') next.delete('status'); else next.set('status', status);
+    setUrlParams(next, { replace: true });
+  }
   const [subjectFilter, setSubjectFilter] = useState(() => new URLSearchParams(window.location.search).get('subjectId') ?? 'ALL');
   const [difficultyFilter, setDifficultyFilter] = useState('ALL');
   const [qualityFilter, setQualityFilter] = useState('ALL');
@@ -37,10 +57,64 @@ export function QuestionBank({ user, setError }: { user: User } & ErrorProp) {
   const [actionBusyId, setActionBusyId] = useState('');
   const [rejectBusy, setRejectBusy] = useState(false);
   const requestSequence = useRef(0);
+  useEffect(() => {
+    setSubjectFilter(urlSubject);
+    setFilter(urlStatus);
+    setPage(1);
+    setSelectedIds([]);
+  }, [urlSubject, urlStatus]);
+  useEffect(() => {
+    if (authorInput.trim() === author) return;
+    const timer = window.setTimeout(() => {
+      setAuthor(authorInput.trim());
+      setPage(1);
+      setSelectedIds([]);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [authorInput, author]);
+  useEffect(() => {
+    if (!filtersOpen) return;
+    authorField.current?.focus();
+    const dismiss = (event: PointerEvent) => {
+      if (event.target instanceof Node && !filtersPanel.current?.contains(event.target) && !filtersButton.current?.contains(event.target)) {
+        // Chặn focus mặc định của pointerdown ghi đè focus vừa trả về nút mở.
+        event.preventDefault();
+        setFiltersOpen(false);
+        filtersButton.current?.focus();
+      }
+    };
+    const keyboard = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setFiltersOpen(false);
+        filtersButton.current?.focus();
+      }
+      if (event.key === 'Tab') {
+        const fields = filtersPanel.current?.querySelectorAll<HTMLElement>('input, select, button');
+        const first = fields?.[0];
+        const last = fields?.[fields.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+      }
+    };
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('keydown', keyboard);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('keydown', keyboard);
+    };
+  }, [filtersOpen]);
+  const activeFilters = [
+    ...(authorInput.trim() ? [{ key: 'author', label: 'Giảng viên', value: authorInput.trim(), clear: () => { setAuthorInput(''); setAuthor(''); } }] : []),
+    ...(subjectFilter !== 'ALL' ? [{ key: 'subject', label: 'Môn', value: subjects.find((s) => s.id === subjectFilter)?.name ?? 'Môn đã chọn', clear: () => { setSubjectFilter('ALL'); updateUrlFilters('ALL', filter); } }] : []),
+    ...(filter !== 'ALL' ? [{ key: 'status', label: 'Trạng thái', value: ({ PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt', DRAFT: 'Bản nháp', ARCHIVED: 'Lưu trữ' } as Record<string, string>)[filter] ?? filter, clear: () => { setFilter('ALL'); updateUrlFilters(subjectFilter, 'ALL'); } }] : []),
+    ...(difficultyFilter !== 'ALL' ? [{ key: 'difficulty', label: 'Độ khó', value: difficultyLabel(difficultyFilter), clear: () => setDifficultyFilter('ALL') }] : []),
+    ...(qualityFilter !== 'ALL' ? [{ key: 'quality', label: 'Chất lượng', value: QUALITY_FILTERS.find(([value]) => value === qualityFilter)?.[1] ?? qualityFilter, clear: () => setQualityFilter('ALL') }] : []),
+  ];
   const refresh = (showLoading = true) => {
     const sequence = ++requestSequence.current;
     if (showLoading) setLoading(true);
-    return api<{ items: Question[]; pagination: typeof pagination; summary: typeof summary; subjects: Subject[]; qualityCounts?: Record<string, number> }>(`/questions?page=${page}&limit=25&sort=${sort === 'subject' ? 'subject' : 'recent'}&search=${encodeURIComponent(query)}${filter === 'ALL' ? '' : `&status=${filter}`}${subjectFilter === 'ALL' ? '' : `&subjectId=${subjectFilter}`}${difficultyFilter === 'ALL' ? '' : `&difficulty=${difficultyFilter}`}${qualityFilter === 'ALL' ? '' : `&quality=${qualityFilter}`}`)
+    return api<{ items: Question[]; pagination: typeof pagination; summary: typeof summary; subjects: Subject[]; qualityCounts?: Record<string, number> }>(`/questions?page=${page}&limit=25&sort=${sort === 'subject' ? 'subject' : 'recent'}&search=${encodeURIComponent(query)}&author=${encodeURIComponent(author)}${filter === 'ALL' ? '' : `&status=${filter}`}${subjectFilter === 'ALL' ? '' : `&subjectId=${subjectFilter}`}${difficultyFilter === 'ALL' ? '' : `&difficulty=${difficultyFilter}`}${qualityFilter === 'ALL' ? '' : `&quality=${qualityFilter}`}`)
       .then((q) => {
         if (sequence !== requestSequence.current) return;
         setQuestions(q.items);
@@ -55,7 +129,7 @@ export function QuestionBank({ user, setError }: { user: User } & ErrorProp) {
   const refreshRef = useLatest(refresh);
   useEffect(() => {
     void refreshRef.current();
-  }, [page, query, filter, subjectFilter, difficultyFilter, qualityFilter, sort, refreshRef]);
+  }, [page, query, author, filter, subjectFilter, difficultyFilter, qualityFilter, sort, refreshRef]);
   const visible = questions;
   const focusedQuestion = visible.find((question) => question.id === focusedQuestionId)
     ?? (lastChangedQuestion?.id === focusedQuestionId ? lastChangedQuestion : visible[0] ?? null);
@@ -163,28 +237,40 @@ export function QuestionBank({ user, setError }: { user: User } & ErrorProp) {
             placeholder="Tìm theo nội dung"
           />
         </div>
-        <select aria-label="Lọc theo môn" value={subjectFilter} onChange={(e) => { setSubjectFilter(e.target.value); setPage(1); setSelectedIds([]); }}>
+        <button ref={filtersButton} type="button" className={`button secondary question-filter-toggle${activeFilters.length ? ' active' : ''}`} aria-expanded={filtersOpen} aria-controls="question-filter-panel" onClick={() => filtersOpen ? closeFilters() : setFiltersOpen(true)}><Filter size={18} aria-hidden="true" />Bộ lọc{activeFilters.length ? ` · ${activeFilters.length}` : ''}</button>
+        {filtersOpen && <>
+          <div className="question-filter-backdrop" aria-hidden="true" />
+          <div ref={filtersPanel} id="question-filter-panel" className="question-filter-panel" role="dialog" aria-label="Bộ lọc câu hỏi">
+            <h2>Bộ lọc câu hỏi</h2>
+            <div className="question-filter-fields">
+              <label className="field question-author-field"><span className="field-label">Tên giảng viên</span><input ref={authorField} type="search" aria-label="Tên giảng viên" maxLength={100} placeholder="Tìm theo họ tên hoặc email" value={authorInput} onChange={(event) => { setAuthorInput(event.target.value); resetSelection(); }} /></label>
+        <label className="field"><span className="field-label">Môn</span><select aria-label="Lọc theo môn" value={subjectFilter} onChange={(e) => { setSubjectFilter(e.target.value); updateUrlFilters(e.target.value, filter); resetSelection(); }}>
           <option value="ALL">Tất cả môn học</option>
           {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-        <select aria-label="Lọc theo trạng thái" value={filter} onChange={(e) => { setFilter(e.target.value); setPage(1); setSelectedIds([]); }}>
+        </select></label>
+        <label className="field"><span className="field-label">Trạng thái</span><select aria-label="Lọc theo trạng thái" value={filter} onChange={(e) => { setFilter(e.target.value); updateUrlFilters(subjectFilter, e.target.value); resetSelection(); }}>
           <option value="ALL">Tất cả trạng thái</option>
           <option value="PENDING">Chờ duyệt</option>
           <option value="APPROVED">Đã duyệt</option>
           <option value="DRAFT">Bản nháp</option>
           <option value="ARCHIVED">Lưu trữ</option>
-        </select>
-        <select aria-label="Lọc theo độ khó" value={difficultyFilter} onChange={(e) => { setDifficultyFilter(e.target.value); setPage(1); setSelectedIds([]); }}>
+        </select></label>
+        <label className="field"><span className="field-label">Độ khó</span><select aria-label="Lọc theo độ khó" value={difficultyFilter} onChange={(e) => { setDifficultyFilter(e.target.value); resetSelection(); }}>
           <option value="ALL">Tất cả độ khó</option><option value="EASY">Dễ</option><option value="MEDIUM">Trung bình</option><option value="HARD">Khó</option><option value="UNKNOWN">Chưa phân loại</option>
-        </select>
-        <select aria-label="Lọc theo chất lượng" value={qualityFilter} onChange={(e) => { setQualityFilter(e.target.value); setPage(1); setSelectedIds([]); }}>
+        </select></label>
+        <label className="field"><span className="field-label">Chất lượng</span><select aria-label="Lọc theo chất lượng" value={qualityFilter} onChange={(e) => { setQualityFilter(e.target.value); resetSelection(); }}>
           <option value="ALL">Mọi chất lượng</option>
           {QUALITY_FILTERS.map(([value, label]) => <option key={value} value={value}>{label}{qualityCounts && value in qualityCounts ? ` (${qualityCounts[value]})` : ''}</option>)}
-        </select>
-        <select aria-label="Sắp xếp câu hỏi" value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); setSelectedIds([]); }}>
+        </select></label>
+        <label className="field"><span className="field-label">Sắp xếp</span><select aria-label="Sắp xếp câu hỏi" value={sort} onChange={(e) => { setSort(e.target.value); resetSelection(); }}>
           <option value="recent">Mới cập nhật</option><option value="subject">Theo môn (A-Z)</option>
-        </select>
+        </select></label>
+            </div>
+            <div className="question-filter-actions"><button type="button" className="button ghost" onClick={() => { setAuthorInput(''); setAuthor(''); setSubjectFilter('ALL'); setFilter('ALL'); setDifficultyFilter('ALL'); setQualityFilter('ALL'); updateUrlFilters('ALL', 'ALL'); resetSelection(); }}>Xóa bộ lọc</button><button type="button" className="button primary" onClick={closeFilters}>Xong</button></div>
+          </div>
+        </>}
       </div>
+      {activeFilters.length > 0 && <div className="question-filter-chips" aria-label="Bộ lọc đang áp dụng">{activeFilters.map((chip) => <span className="question-filter-chip" key={chip.key}><span>{chip.label}: {chip.value}</span><button type="button" aria-label={`Bỏ lọc ${chip.label.toLocaleLowerCase('vi')}`} onClick={() => { chip.clear(); resetSelection(); }}><X size={14} aria-hidden="true" /></button></span>)}</div>}
       {loading ? (
         <TableSkeleton />
       ) : (

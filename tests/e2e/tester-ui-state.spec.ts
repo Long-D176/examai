@@ -16,7 +16,9 @@ test('câu đã gửi duyệt cập nhật ngay và ngân hàng lấy môn theo 
     await page.getByRole('button', { name: new RegExp(question.content.slice(0, -1)) }).click();
     const detail = page.locator('.question-detail-panel');
     await expect(detail.getByText('Bản nháp')).toBeVisible();
+    await page.getByRole('button', { name: /^Bộ lọc/ }).click();
     await expect(page.getByLabel('Lọc theo môn').locator('option').filter({ hasText: section.subject.name })).toHaveCount(1);
+    await page.getByRole('button', { name: 'Xong', exact: true }).click();
     await expect(page.getByText('Bạn chưa được phân công môn học.', { exact: false })).toHaveCount(0);
     await detail.getByRole('button', { name: 'Gửi duyệt' }).click();
     await expect(detail.getByText('Chờ duyệt', { exact: true })).toBeVisible();

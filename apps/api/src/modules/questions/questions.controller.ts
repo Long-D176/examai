@@ -14,7 +14,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiTags, ApiOkResponse, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { Difficulty, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CurrentUser, Roles } from '../../shared/auth.decorators';
@@ -37,6 +37,7 @@ export class QuestionsController {
   ) {}
 
   @Get()
+  @ApiQuery({ name: 'author', required: false, schema: { type: 'string', maxLength: 100 }, description: 'Tìm họ tên hoặc email người tạo câu hỏi, không phân biệt hoa thường' })
   @Roles('TECHNICIAN', 'LECTURER')
   async list(
     @CurrentUser() user: AuthUser,
@@ -49,6 +50,7 @@ export class QuestionsController {
     @Query('difficulty') difficulty?: string,
     @Query('sort') sort?: string,
     @Query('quality') quality?: string,
+    @Query('author') author?: string,
   ) {
     const exam = user.role === 'TECHNICIAN' && examId
       ? await this.prisma.exam.findFirst({ where: { id: examId, creatorId: user.id, type: 'CENTRALIZED' } })
@@ -64,6 +66,7 @@ export class QuestionsController {
     if (quality && !['issues', 'errors', ...QUALITY_CODES].includes(quality as never)) throw new BadRequestException('Bộ lọc chất lượng không hợp lệ');
     if (search && search.length > 200) throw new BadRequestException('Từ khóa tìm kiếm tối đa 200 ký tự');
     if (difficulty && !Object.values(Difficulty).includes(difficulty as Difficulty)) throw new ConflictException('Độ khó không hợp lệ');
+    if (author !== undefined && (typeof author !== 'string' || author.length > 100)) throw new BadRequestException('Tên giảng viên phải là chuỗi tối đa 100 ký tự');
     const assignedSubjects = { lecturerAssignments: { some: { lecturerId: user.id } } };
     const where: Prisma.QuestionWhereInput = user.role === 'TECHNICIAN'
       ? { status: 'APPROVED', subjectId: exam!.subjectId, ...(difficulty ? { difficulty: difficulty as Difficulty } : {}), ...(search?.trim() ? { content: { contains: search.trim(), mode: 'insensitive' } } : {}) }
@@ -79,6 +82,12 @@ export class QuestionsController {
                 ...(difficulty ? { difficulty: difficulty as Difficulty } : {}),
                 ...(search?.trim() ? { content: { contains: search.trim(), mode: 'insensitive' } } : {}),
               };
+    if (author?.trim()) {
+      where.owner = { OR: [
+        { displayName: { contains: author.trim(), mode: 'insensitive' } },
+        { email: { contains: author.trim(), mode: 'insensitive' } },
+      ] };
+    }
     const summaryScope: Prisma.QuestionWhereInput = user.role === 'TECHNICIAN' ? where : {
       subject: assignedSubjects,
       OR: [{ ownerId: user.id }, { status: 'APPROVED' }, ...(user.canReviewQuestions ? [{ status: 'PENDING' as const }] : [])],

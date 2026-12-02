@@ -58,7 +58,9 @@ test('admin phân môn để giảng viên quản lý và duyệt câu hỏi dù
     await page.getByRole('button', { name: 'Lưu và soạn câu tiếp', exact: true }).click();
     await expect(page.getByText(/Đã lưu câu 1 vào bản nháp/)).toBeVisible();
     await page.locator('.composer-back').click();
+    await page.getByRole('button', { name: /^Bộ lọc/ }).click();
     await page.getByLabel('Lọc theo môn').selectOption({ label: code });
+    await page.getByRole('button', { name: 'Xong', exact: true }).click();
     await expect(page.locator('.question-row')).toHaveCount(1);
     await openQuestion(page, 'Câu hỏi kiểm thử chức năng giảng viên');
     await page.locator('.question-detail-actions').getByRole('button', { name: 'Chỉnh sửa' }).click();
@@ -76,7 +78,9 @@ test('admin phân môn để giảng viên quản lý và duyệt câu hỏi dù
     // Đồng nghiệp có quyền duyệt thấy câu dùng chung, không sửa được nhưng phê duyệt được.
     await login(page, sharedLecturerEmail);
     await page.goto('/lecturer/questions');
+    await page.getByRole('button', { name: /^Bộ lọc/ }).click();
     await page.getByLabel('Lọc theo môn').selectOption({ label: code });
+    await page.getByRole('button', { name: 'Xong', exact: true }).click();
     const shared = await openQuestion(page, 'Câu hỏi đã chỉnh sửa');
     await expect(shared).toContainText('Chia sẻ bởi Giảng viên kiểm thử');
     await expect(page.locator('.question-detail-actions')).toHaveCount(0);
@@ -97,7 +101,9 @@ test('admin phân môn để giảng viên quản lý và duyệt câu hỏi dù
     await page.getByRole('button', { name: /Nhập 1 câu/ }).click();
     await expect(page.getByText(/Đã tạo 1 câu chờ duyệt/)).toBeVisible();
     await page.getByRole('button', { name: 'Xem trong ngân hàng câu hỏi' }).click();
+    await page.getByRole('button', { name: /^Bộ lọc/ }).click();
     await page.getByLabel('Lọc theo môn').selectOption({ label: code });
+    await page.getByRole('button', { name: 'Xong', exact: true }).click();
     await expect(page.locator('.question-row').filter({ hasText: 'Câu hỏi được upload dùng chung' })).toContainText('Chờ duyệt');
   } finally {
     if (subjectId) {

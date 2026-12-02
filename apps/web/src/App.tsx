@@ -1,12 +1,13 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { ThemeToggle } from './ThemeToggle';
 import { api, setCsrfToken, watchRequestConflicts, watchSession, type ConflictPrompt } from './api';
 import { IDLE_NOTICE, startIdleLogout } from './idle-logout';
 import { Login } from './pages/Login';
-import { Shell } from './Shell';
 import type { User } from './types';
 import { Modal, Notice, PageLoading } from './ui';
-import { ChangePassword } from './pages/account';
+
+const Shell = lazy(() => import('./Shell').then((module) => ({ default: module.Shell })));
+const ChangePassword = lazy(() => import('./pages/account').then((module) => ({ default: module.ChangePassword })));
 
 const passwordRequiredKey = 'examai-password-required';
 function knownPasswordRequirement(value?: boolean) {
@@ -87,12 +88,12 @@ export function App() {
   }
   if (user?.mustChangePassword) return <main className="account-profile-page password-required-page">
     {logoutError && <Notice tone="error" onClose={() => setLogoutError('')}>{logoutError}</Notice>}
-    <ChangePassword role={user.role} required onChanged={passwordChanged} onCancel={() => undefined} onLogout={() => void logoutRequired()} logoutBusy={logoutBusy} />
+    <Suspense fallback={<PageLoading />}><ChangePassword role={user.role} required onChanged={passwordChanged} onCancel={() => undefined} onLogout={() => void logoutRequired()} logoutBusy={logoutBusy} /></Suspense>
   </main>;
   return (
     <>
       {!user && <ThemeToggle signedIn={false} />}
-      {user ? <Shell user={user} onLogout={() => setUser(null)} onPasswordChanged={() => { setLoginNotice('Đổi mật khẩu thành công. Vui lòng đăng nhập lại.'); setUser(null); }} /> : <Login onLogin={(value) => { setLoginNotice(''); setUser(value); }} notice={loginNotice} />}
+      {user ? <Suspense fallback={<PageLoading />}><Shell user={user} onLogout={() => setUser(null)} onPasswordChanged={passwordChanged} /></Suspense> : <Login onLogin={(value) => { setLoginNotice(''); setUser(value); }} notice={loginNotice} />}
       {conflicts[0] && <Modal title="Xác nhận khi có trùng lịch" onClose={() => finishConflict(false)}>
         <p>{conflicts[0].message}</p>
         <ul>{conflicts[0].items.map((item, index) => <li key={index}>{item}</li>)}</ul>

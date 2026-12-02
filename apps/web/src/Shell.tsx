@@ -6,23 +6,25 @@ import { ThemeToggle } from './ThemeToggle';
 import { useReplayAnimation } from './hooks';
 import { api, NETWORK_ERROR_MESSAGE, setCsrfToken, watchRequestRecovery } from './api';
 import { roleLabel } from './format';
-import { ChangePassword, Profile } from './pages/account';
-import { AiQuestions } from './pages/lecturer/AiQuestions';
-import { Classes } from './pages/lecturer/Classes';
-import { ExamDetail } from './pages/lecturer/ExamDetail';
-import { Exams } from './pages/lecturer/Exams';
-import { LecturerDashboard } from './pages/lecturer/LecturerDashboard';
-import { QuestionBank } from './pages/lecturer/QuestionBank';
-import { LecturerReports } from './pages/lecturer/LecturerReports';
-import { Reports } from './pages/lecturer/Reports';
-import { AttemptRoom } from './pages/student/AttemptRoom';
-import { MyCourseSections } from './pages/student/MyCourseSections';
-import { StudentExams, StudentHistory, StudentPreflight } from './pages/student/StudentExams';
 import type { User } from './types';
 import { Avatar, Brand, Notice, PageLoading } from './ui';
 
-// Trang chỉ dành cho Admin được tách chunk riêng: sinh viên và giảng viên không phải tải mã quản trị.
-// Trình soạn câu hỏi kéo theo TipTap/ProseMirror (~300 kB): chỉ tải khi giảng viên mở trang soạn.
+// Chỉ tải mã của trang đang mở, gồm trình soạn và các màn hình quản trị.
+const ChangePassword = lazy(() => import('./pages/account').then((module) => ({ default: module.ChangePassword })));
+const Profile = lazy(() => import('./pages/account').then((module) => ({ default: module.Profile })));
+const AiQuestions = lazy(() => import('./pages/lecturer/AiQuestions').then((module) => ({ default: module.AiQuestions })));
+const Classes = lazy(() => import('./pages/lecturer/Classes').then((module) => ({ default: module.Classes })));
+const ExamDetail = lazy(() => import('./pages/lecturer/ExamDetail').then((module) => ({ default: module.ExamDetail })));
+const Exams = lazy(() => import('./pages/lecturer/Exams').then((module) => ({ default: module.Exams })));
+const LecturerDashboard = lazy(() => import('./pages/lecturer/LecturerDashboard').then((module) => ({ default: module.LecturerDashboard })));
+const QuestionBank = lazy(() => import('./pages/lecturer/QuestionBank').then((module) => ({ default: module.QuestionBank })));
+const LecturerReports = lazy(() => import('./pages/lecturer/LecturerReports').then((module) => ({ default: module.LecturerReports })));
+const Reports = lazy(() => import('./pages/lecturer/Reports').then((module) => ({ default: module.Reports })));
+const AttemptRoom = lazy(() => import('./pages/student/AttemptRoom').then((module) => ({ default: module.AttemptRoom })));
+const MyCourseSections = lazy(() => import('./pages/student/MyCourseSections').then((module) => ({ default: module.MyCourseSections })));
+const StudentExams = lazy(() => import('./pages/student/StudentExams').then((module) => ({ default: module.StudentExams })));
+const StudentHistory = lazy(() => import('./pages/student/StudentExams').then((module) => ({ default: module.StudentHistory })));
+const StudentPreflight = lazy(() => import('./pages/student/StudentExams').then((module) => ({ default: module.StudentPreflight })));
 const QuestionComposer = lazy(() => import('./pages/lecturer/QuestionComposer').then((m) => ({ default: m.QuestionComposer })));
 export const AdminDashboard = lazy(() => import('./AdminPages').then((m) => ({ default: m.AdminDashboard })));
 

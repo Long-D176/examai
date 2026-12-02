@@ -4,6 +4,7 @@ import { Plugin } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
 import Subscript from '@tiptap/extension-subscript';
 import Superscript from '@tiptap/extension-superscript';
+import { sanitizeRichClipboard } from './rich-clipboard';
 import { Bold, Code, Italic, List, ListOrdered, Redo2, SquareCode, Strikethrough, Subscript as SubIcon, Superscript as SupIcon, Underline, Undo2 } from 'lucide-react';
 
 export type RichValue = { html: string; text: string };
@@ -78,6 +79,7 @@ export function RichEditor({
     content: initialHtml,
     shouldRerenderOnTransaction: true,
     editorProps: {
+      transformPastedHTML: sanitizeRichClipboard,
       attributes: {
         id,
         role: 'textbox',

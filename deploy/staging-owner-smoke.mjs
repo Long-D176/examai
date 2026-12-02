@@ -14,7 +14,7 @@ function call(host, path, { method = 'GET', body, headers = {} } = {}) {
     const request = https.request({ hostname: 'localhost', servername: host, port: 8443, path, method, rejectUnauthorized: false, headers: { host: `${host}:8443`, ...headers } }, (response) => {
       const chunks = [];
       response.on('data', (chunk) => chunks.push(chunk));
-      response.on('end', () => resolve({ status: response.statusCode, headers: response.headers, body: Buffer.concat(chunks).toString('utf8') }));
+      response.on('end', () => resolve({ status: response.statusCode, headers: response.headers, robotsTags: response.headersDistinct['x-robots-tag'], body: Buffer.concat(chunks).toString('utf8') }));
     });
     request.setTimeout(45000, () => request.destroy(new Error('Staging timeout')));
     request.on('error', reject);
@@ -55,7 +55,15 @@ const APP = 'localhost';
 const page = await call(ADMIN, '/');
 assert(page.status === 200 && page.body.includes('ExamAI Admin'), 'Site Admin không phục vụ SPA');
 assert(page.headers['strict-transport-security'], 'Site Admin thiếu HSTS');
-assert(/noindex/.test(String(page.headers['x-robots-tag'])), 'Site Admin thiếu noindex');
+assert(page.robotsTags?.length === 1 && page.robotsTags[0] === 'noindex, nofollow', 'Site Admin phải gửi đúng một X-Robots-Tag: noindex, nofollow');
+for (const [host, lines] of [
+  [ADMIN, ['User-agent: *', 'Disallow: /']],
+  [APP, ['User-agent: *', 'Disallow: /api/', 'Disallow: /admin/', 'Disallow: /lecturer/', 'Disallow: /student/']],
+]) {
+  const robots = await call(host, '/robots.txt');
+  assert(robots.status === 200 && /^text\/plain(?:;|$)/i.test(robots.headers['content-type'] ?? ''), `robots.txt của ${host} phải trả 200 và text/plain`);
+  assert(robots.body.trim().split(/\r?\n/).join('\n') === lines.join('\n'), `Nội dung robots.txt của ${host} không đúng`);
+}
 const csp = String(page.headers['content-security-policy'] ?? '');
 assert(csp.includes("script-src 'self'") && !csp.includes('unsafe-inline') && csp.includes("frame-ancestors 'none'"), 'CSP site Admin chưa đạt');
 

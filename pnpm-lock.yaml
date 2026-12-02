@@ -222,6 +222,9 @@ importers:
       dompurify:
         specifier: 3.4.18
         version: 3.4.18
+      htmlparser2:
+        specifier: 12.0.0
+        version: 12.0.0
       lucide-react:
         specifier: ^1.46.0
         version: 1.46.0(react@19.1.1)

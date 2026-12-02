@@ -5,6 +5,7 @@
 //   Tùy chọn: LOAD_STUDENTS=100 LOAD_DURATION_S=60 LOAD_SAVE_INTERVAL_MS=2000 LOAD_QUESTIONS=20
 import { PrismaClient } from '@prisma/client';
 import { hash } from 'argon2';
+import { randomUUID } from 'node:crypto';
 
 const API = `${process.env.API_ORIGIN ?? 'http://127.0.0.1:3001'}/api/v1`;
 const STUDENTS = Number(process.env.LOAD_STUDENTS ?? 100);
@@ -18,14 +19,16 @@ const THRESHOLDS = { save: 1000, submit: 2000, failRate: 0.01 };
 if (!new URL(process.env.DATABASE_URL ?? '').pathname.endsWith('_test')) throw new Error('Load test chỉ chạy trên database có tên kết thúc bằng _test');
 
 type Sample = { op: string; ms: number; status: number };
+type AttemptQuestion = { attempt_question_id: string; options: { id: string }[] };
+type Session = { cookie: string; csrf: string; tabId: string };
 const samples: Sample[] = [];
 const errorBodies: string[] = [];
 
-async function call(op: string, session: { cookie: string; csrf: string } | null, method: string, path: string, body?: unknown) {
+async function call(op: string, session: Session | null, method: string, path: string, body?: unknown) {
   const started = performance.now();
   const response = await fetch(API + path, {
     method,
-    headers: { 'content-type': 'application/json', ...(session ? { cookie: session.cookie, 'x-csrf-token': session.csrf } : {}) },
+    headers: { 'content-type': 'application/json', ...(session ? { cookie: session.cookie, 'x-csrf-token': session.csrf, 'x-exam-client': session.tabId } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   }).catch((error: unknown) => ({ status: 0, ok: false, json: async () => ({ error: String(error) }), headers: new Headers() }) as unknown as Response);
   samples.push({ op, ms: performance.now() - started, status: response.status });
@@ -62,18 +65,25 @@ async function main() {
     console.log(`Fixture: ${STUDENTS} sinh viên, ${QUESTIONS} câu, ${DURATION_MS / 1000}s, lưu mỗi ${SAVE_INTERVAL_MS}ms → ${API}`);
 
     const deadline = Date.now() + DURATION_MS;
-    await Promise.all(created.map(async (student, index) => {
+    const runs = await Promise.allSettled(created.map(async (student, index) => {
       await new Promise((resolve) => setTimeout(resolve, (index * 1000) / Math.max(1, STUDENTS / 10))); // tăng dần trong ~10s
       const login = await call('login', null, 'POST', '/auth/login', { email: student.email, password: PASSWORD });
       if (!login.ok) return;
       const cookies = login.headers.getSetCookie().map((value) => value.split(';')[0]);
-      const session = { cookie: cookies.join('; '), csrf: ((await login.json()) as { csrfToken: string }).csrfToken };
+      const session = { cookie: cookies.join('; '), csrf: ((await login.json()) as { csrfToken: string }).csrfToken, tabId: randomUUID() };
       const start = await call('start', session, 'POST', `/exams/${ids.exam}/attempts`);
       if (!start.ok) return;
-      const attempt = (await start.json()) as { attempt_id: string; questions: { attempt_question_id: string; options: { id: string }[] }[] };
+      const attempt = (await start.json()) as { attempt_id: string; questions?: AttemptQuestion[] };
+      let questions = attempt.questions;
+      if (!questions?.length) {
+        const paper = await call('paper', session, 'GET', `/attempts/${attempt.attempt_id}/questions`);
+        if (!paper.ok) return;
+        questions = ((await paper.json()) as { questions: AttemptQuestion[] }).questions;
+      }
+      if (!questions.length) throw new Error('API trả đề thi đo tải rỗng');
       const revisions = new Map<string, number>();
       while (Date.now() < deadline) {
-        const question = attempt.questions[Math.floor(Math.random() * attempt.questions.length)];
+        const question = questions[Math.floor(Math.random() * questions.length)];
         const revision = (revisions.get(question.attempt_question_id) ?? 0) + 1;
         const save = await call('save', session, 'PUT', `/attempts/${attempt.attempt_id}/answers/${question.attempt_question_id}`, { selected_option_id: question.options[Math.floor(Math.random() * 4)].id, revision, flagged: false });
         if (save.ok) revisions.set(question.attempt_question_id, revision);
@@ -82,15 +92,18 @@ async function main() {
       }
       await call('submit', session, 'POST', `/attempts/${attempt.attempt_id}/submit`);
     }));
+    const rejected = runs.find((result) => result.status === 'rejected');
+    if (rejected) throw rejected.reason;
 
     const ops = [...new Set(samples.map((sample) => sample.op))];
-    console.log('\nop       n      ok%    p50ms  p95ms  maxms  status');
+    console.log('\nop       n      ok%    p50ms  p95ms  p99ms  maxms  status');
     for (const op of ops) {
       const list = samples.filter((sample) => sample.op === op);
       const ok = list.filter((sample) => sample.status >= 200 && sample.status < 300);
       const statuses = Object.entries(list.reduce<Record<number, number>>((acc, sample) => ({ ...acc, [sample.status]: (acc[sample.status] ?? 0) + 1 }), {})).map(([code, count]) => `${code}:${count}`).join(' ');
       const ms = ok.map((sample) => sample.ms);
-      console.log(`${op.padEnd(8)} ${String(list.length).padEnd(6)} ${((ok.length / list.length) * 100).toFixed(1).padStart(5)}  ${percentile(ms, 50).toFixed(0).padStart(5)}  ${percentile(ms, 95).toFixed(0).padStart(5)}  ${Math.max(0, ...ms).toFixed(0).padStart(5)}  ${statuses}`);
+      const percentiles = [50, 95, 99].map((p) => percentile(ms, p).toFixed(0).padStart(5)).join('  ');
+      console.log(`${op.padEnd(8)} ${String(list.length).padEnd(6)} ${((ok.length / list.length) * 100).toFixed(1).padStart(5)}  ${percentiles}  ${Math.max(0, ...ms).toFixed(0).padStart(5)}  ${statuses}`);
     }
     const failed = samples.filter((sample) => sample.status === 0 || sample.status >= 400).length / samples.length;
     const p95 = (op: string) => percentile(samples.filter((sample) => sample.op === op && sample.status < 300).map((sample) => sample.ms), 95);

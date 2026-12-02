@@ -8,10 +8,12 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        // Thư viện ít thay đổi tách chunk riêng để trình duyệt giữ cache qua các lần cập nhật ứng dụng.
-        manualChunks: {
-          react: ['react', 'react-dom', 'react-router-dom'],
-          icons: ['lucide-react'],
+        onlyExplicitManualChunks: true,
+        manualChunks(id) {
+          if (!id.includes('/node_modules/')) return;
+          if (/\/node_modules\/(?:react|react-dom|react-router(?:-dom)?|scheduler)\//.test(id)) return 'react';
+          if (id.includes('/node_modules/lucide-react/')) return 'icons';
+          if (/\/node_modules\/(?:@tiptap\/|prosemirror-)/.test(id)) return 'editor';
         },
       },
     },

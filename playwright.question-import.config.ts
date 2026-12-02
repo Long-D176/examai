@@ -12,7 +12,9 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   use: {
-    baseURL: 'http://127.0.0.1:5188',
+    baseURL: process.env.QUESTION_IMPORT_EXTERNAL_SERVERS === 'true'
+      ? (process.env.E2E_WEB_ORIGIN ?? 'http://127.0.0.1:5188')
+      : 'http://127.0.0.1:5188',
     channel: process.env.PLAYWRIGHT_CHANNEL || 'chrome',
     trace: 'retain-on-failure',
   },

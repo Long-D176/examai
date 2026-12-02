@@ -46,7 +46,7 @@ for (const variant of ['light', 'dark-mobile'] as const)
     await page.goto('/lecturer/questions');
     await page.getByRole('button', { name: 'Tải tệp câu hỏi', exact: true }).click();
     const panel = page.locator('.question-import');
-    await expect(panel.getByLabel('Môn học', { exact: true })).toHaveValue('');
+    await expect(panel.getByRole('button', { name: 'Môn học', exact: true })).toHaveText('Để AI đề xuất');
     const name = variant === 'light' ? 'cau-hoi-hoc-may.xlsx' : 'cau-hoi-chua-co-do-kho.xlsx';
     const downloadPromise = page.waitForEvent('download');
     await panel.getByRole('button', { name: 'Tải mẫu CSV' }).click();

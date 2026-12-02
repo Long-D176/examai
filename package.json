@@ -11,7 +11,7 @@
     "build": "pnpm -r build",
     "lint": "pnpm -r lint && eslint .",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r test",
+    "test": "pnpm -r test && node --test deploy/robots.test.mjs",
     "test:ui": "playwright test --config playwright.ui.config.ts",
     "test:integration": "pnpm --filter @examai/api --filter @examai/worker test:integration",
     "test:security": "pnpm --filter @examai/api exec vitest run --config ../../tests/security/vitest.config.ts",

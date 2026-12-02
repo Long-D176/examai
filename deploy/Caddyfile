@@ -13,7 +13,6 @@ www.{$DOMAIN} {
 {$OWNER_DOMAIN} {
   encode zstd gzip
   header Strict-Transport-Security "max-age=31536000"
-  header X-Robots-Tag "noindex, nofollow"
   @blocked not remote_ip {$OWNER_ALLOW_IPS:0.0.0.0/0 ::/0}
   respond @blocked 403
   reverse_proxy owner-web:80

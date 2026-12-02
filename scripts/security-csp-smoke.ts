@@ -46,6 +46,10 @@ async function main() {
       const csp = owner ? ownerPolicy : productionPolicy;
       const page = await browser.newPage();
       const errors: string[] = [];
+      const scripts = new Set<string>();
+      page.on('request', (request) => {
+        if (request.resourceType() === 'script') scripts.add(new URL(request.url()).pathname);
+      });
       page.on('pageerror', (error) => errors.push(error.message));
       page.on('console', (message) => {
         if (/refused to apply inline style|applying inline style|inline style.+content security policy/i.test(message.text())) errors.push(message.text());
@@ -93,6 +97,11 @@ async function main() {
         }
       }
       const violations = await page.evaluate(() => (window as unknown as { violations: string[] }).violations);
+      if (['login', 'student', 'attempt'].includes(screen)) {
+        expect([...scripts].filter((asset) => /\/(editor|rich-editor|Admin[^/]*|ExamDetail|Reports|Lecturer[^/]*|QuestionBank|QuestionComposer)-/.test(asset))).toEqual([]);
+      }
+      if (screen === 'login') expect([...scripts].some((asset) => /\/Shell-/.test(asset))).toBe(false);
+      if (screen === 'lecturer') expect([...scripts].some((asset) => /\/editor-/.test(asset))).toBe(true);
       results.push({ screen, role, route, errors, violations });
       await page.close();
       if (errors.length || violations.length) throw new Error('Smoke CSP có lỗi, xem csp-smoke.json');

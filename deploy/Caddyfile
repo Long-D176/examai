@@ -4,6 +4,11 @@
   reverse_proxy web:80
 }
 
+www.{$DOMAIN} {
+  header Strict-Transport-Security "max-age=31536000"
+  redir https://{$DOMAIN}{uri} 308
+}
+
 # Site Admin (OWNER). Giới hạn IP chỉ là lớp phụ; TOTP luôn bắt buộc ở API.
 {$OWNER_DOMAIN} {
   encode zstd gzip

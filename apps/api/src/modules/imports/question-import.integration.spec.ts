@@ -31,6 +31,20 @@ describe('question import review transaction', () => {
     } as Express.Multer.File;
     await expect(controller.preview(file, owner, subjectId)).rejects.toMatchObject({ status: 400, message: 'Dòng 4 có 2 cột, cần 8 cột' });
   });
+  it.each([
+    ['cau-hoi.tsv', 'Câu hỏi\tA\tOption B\toptionC\tĐáp án D\tCorrect Answer\nSố nào chia hết cho bốn?\tHai\tBốn\tSáu\tMười\t1'],
+    ['cau-hoi.json', '[{"Câu hỏi":"Số nào chia hết cho bốn?","A":"Hai","Option B":"Bốn","optionC":"Sáu","Đáp án D":"Mười","Correct Answer":1}]'],
+    ['cau-hoi.jsonl', '{"Câu hỏi":"Số nào chia hết cho bốn?","OPTIONS":["Hai","Bốn","Sáu","Mười"],"Correct Answer":1}\n'],
+  ])('nhận tên cột biến thể trong %s', async (originalname, payload) => {
+    const preview = await controller.preview({ originalname, buffer: Buffer.from(payload) } as Express.Multer.File, owner);
+    expect(preview).toMatchObject({ total: 1, valid: 1, errors: [] });
+    expect(preview.rows[0].data.options[1]).toMatchObject({ content: 'Bốn', isCorrect: true });
+  });
+  it('phân biệt cột phương án thiếu với phương án trùng', async () => {
+    const preview = await controller.preview(file([{ question: raw.question, option_a: 'Một', option_b: 'Hai', correct_answer: 0 }]), owner);
+    expect(preview.rows[0].errors[0].message).toContain('Thiếu cột phương án option_C, option_D.');
+    expect(preview.rows[0].hints.map((hint) => hint.code)).not.toContain('DUPLICATE_OPTION');
+  });
   beforeAll(async () => {
     vi.stubEnv('AI_PROVIDER', 'mock');
     const users = await Promise.all(

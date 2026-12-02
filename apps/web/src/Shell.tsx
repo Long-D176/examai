@@ -1,12 +1,12 @@
 import { NotificationBell } from './NotificationBell';
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { BarChart3, BookOpen, ChevronRight, ClipboardCheck, FileQuestion, History, Home, LogOut, Menu, ScrollText, School, Sparkles, UserRound, Users, X } from 'lucide-react';
+import { BarChart3, BookOpen, ChevronRight, ClipboardCheck, FileQuestion, History, Home, LockKeyhole, LogOut, Menu, ScrollText, School, Sparkles, UserRound, Users, X } from 'lucide-react';
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ThemeToggle } from './ThemeToggle';
 import { useReplayAnimation } from './hooks';
 import { api, NETWORK_ERROR_MESSAGE, setCsrfToken, watchRequestRecovery } from './api';
 import { roleLabel } from './format';
-import { Profile } from './pages/account';
+import { ChangePassword, Profile } from './pages/account';
 import { AiQuestions } from './pages/lecturer/AiQuestions';
 import { Classes } from './pages/lecturer/Classes';
 import { ExamDetail } from './pages/lecturer/ExamDetail';
@@ -138,7 +138,12 @@ export function Shell({ user, onLogout, onPasswordChanged }: { user: User; onLog
   const titleNav = user.role === 'TECHNICIAN' ? [...adminNav, ...adminTrainingNav, ...adminWorkspaceNav] : nav;
   const title =
     titleNav.find(([path]) => location.pathname.startsWith(path))?.[1] ??
-    (location.pathname.endsWith('/profile') ? 'Hồ sơ của tôi' : location.pathname.includes('/attempts/') ? 'Làm bài thi' : 'Không gian làm việc');
+    (location.pathname === '/account/password' ? 'Đổi mật khẩu' : location.pathname.endsWith('/profile') ? 'Hồ sơ của tôi' : location.pathname.includes('/attempts/') ? 'Làm bài thi' : 'Không gian làm việc');
+  function passwordChanged() {
+    setCsrfToken('');
+    onPasswordChanged();
+    navigate('/');
+  }
   async function logout() {
     try {
       await api('/auth/logout', { method: 'POST' });
@@ -201,6 +206,7 @@ export function Shell({ user, onLogout, onPasswordChanged }: { user: User; onLog
           </div>
           {user.role !== 'TECHNICIAN' && <NavLink className="sidebar-profile-link" to={`/${user.role.toLowerCase()}/profile?tab=info`} title="Xem hồ sơ của tôi" aria-label="Xem hồ sơ của tôi" onClick={() => setDrawer(false)}><UserRound size={20} /></NavLink>}
         </div>
+        {user.role === 'TECHNICIAN' && <NavLink className="sidebar-password-link" to="/account/password" onClick={() => setDrawer(false)}><LockKeyhole size={18} aria-hidden="true" /> Đổi mật khẩu</NavLink>}
         <button className="sidebar-logout" onClick={logout}>
           <LogOut size={18} /> Đăng xuất
         </button>
@@ -213,6 +219,7 @@ export function Shell({ user, onLogout, onPasswordChanged }: { user: User; onLog
           <button className="icon-button" onClick={() => setDrawer(true)} aria-label="Mở menu"><Menu size={20} /></button>
           <Brand />
           <ThemeToggle signedIn />
+          <NavLink className="icon-button" to="/account/password" title="Đổi mật khẩu" aria-label="Đổi mật khẩu"><LockKeyhole size={20} aria-hidden="true" /></NavLink>
         </header>}
         <header className="topbar">
           <button
@@ -244,7 +251,9 @@ export function Shell({ user, onLogout, onPasswordChanged }: { user: User; onLog
           <Suspense fallback={<PageLoading />}>
           <Routes>
             <Route path="/" element={<Navigate to={root} replace />} />
-            {user.role !== 'TECHNICIAN' && <Route path="/account/password" element={<Navigate to={`/${user.role.toLowerCase()}/profile?tab=security`} replace />} />}
+            <Route path="/account/password" element={user.role === 'TECHNICIAN'
+              ? <div className="account-profile-page"><ChangePassword role={user.role} onChanged={passwordChanged} onCancel={() => navigate(root)} /></div>
+              : <Navigate to={`/${user.role.toLowerCase()}/profile?tab=security`} replace />} />
             {user.role === 'TECHNICIAN' && (
               <>
                 <Route path="/admin/dashboard" element={<AdminDashboard setError={setError} />} />
@@ -292,7 +301,7 @@ export function Shell({ user, onLogout, onPasswordChanged }: { user: User; onLog
                 />
                 <Route path="/lecturer/classes" element={<Classes setError={setError} />} />
                 <Route path="/lecturer/reports" element={<LecturerReports user={user} setError={setError} />} />
-                <Route path="/lecturer/profile" element={<Profile user={user} onChanged={() => { setCsrfToken(''); onPasswordChanged(); navigate('/'); }} />} />
+                <Route path="/lecturer/profile" element={<Profile user={user} onChanged={passwordChanged} />} />
               </>
             )}
             {user.role === 'STUDENT' && (
@@ -305,7 +314,7 @@ export function Shell({ user, onLogout, onPasswordChanged }: { user: User; onLog
                 />
                 <Route path="/student/history" element={<StudentHistory setError={setError} />} />
                 <Route path="/student/classes" element={<MyCourseSections />} />
-                <Route path="/student/profile" element={<Profile user={user} onChanged={() => { setCsrfToken(''); onPasswordChanged(); navigate('/'); }} />} />
+                <Route path="/student/profile" element={<Profile user={user} onChanged={passwordChanged} />} />
               </>
             )}
             <Route path="*" element={<Navigate to={root} replace state={forbiddenPath ? { roleDenied: true } : null} />} />

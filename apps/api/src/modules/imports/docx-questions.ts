@@ -2,43 +2,11 @@ import { BadRequestException } from '@nestjs/common';
 import { parseInWorker } from '../../shared/documents/parse-safety';
 import { detectKind, DocumentReadError, tablesFromHtml } from '../../shared/documents/read';
 import type { RawQuestion } from './import-analysis';
+import { columnKey, questionColumn } from './question-columns';
 
 export const NO_WORD_QUESTIONS =
   'Không tìm thấy câu hỏi trong tệp Word. Dùng bảng có cột như mẫu, hoặc viết theo dạng: Câu 1. … / A. … B. … C. … D. … / Đáp án: B';
 
-const key = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/gi, 'd')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '');
-const aliases: Record<string, string> = {
-  question: 'question',
-  content: 'question',
-  cauhoi: 'question',
-  noidungcauhoi: 'question',
-  correctanswer: 'correct_answer',
-  dapan: 'correct_answer',
-  dapandung: 'correct_answer',
-  difficulty: 'difficulty',
-  dokho: 'difficulty',
-  explanation: 'explanation',
-  loigiai: 'explanation',
-  giaithich: 'explanation',
-  context: 'context',
-  ngucanh: 'context',
-  id: 'id',
-  source: 'source',
-  nguon: 'source',
-  license: 'license',
-  giayphep: 'license',
-  bloomlevel: 'bloom_level',
-};
-for (const letter of ['A', 'B', 'C', 'D']) {
-  for (const prefix of ['', 'option', 'phuongan'])
-    aliases[prefix + letter.toLowerCase()] = `option_${letter}`;
-}
 const answerValue = (s: string) =>
   /^[a-d]$/i.test(s.trim())
     ? s.trim().toUpperCase().charCodeAt(0) - 65
@@ -47,12 +15,15 @@ const answerValue = (s: string) =>
       : s.trim();
 const difficultyValue = (s: string) =>
   ({ de: 'EASY', easy: 'EASY', trungbinh: 'MEDIUM', medium: 'MEDIUM', kho: 'HARD', hard: 'HARD' })[
-    key(s)
+    columnKey(s)
   ] ?? s.trim();
 
 /** Chỉ ánh xạ cột; lỗi dữ liệu được giữ lại cho bước Rà soát. */
 export function parseQuestionTable(table: string[][]): RawQuestion[] {
-  const headers = (table[0] ?? []).map((s) => aliases[key(s)]);
+  const headers = (table[0] ?? []).map((s) => {
+    const column = questionColumn(s);
+    return column === 'content' ? 'question' : column === 'bloomLevel' ? 'bloom_level' : column;
+  });
   if (!headers.includes('question')) return [];
   return table
     .slice(1)

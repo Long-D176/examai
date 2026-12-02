@@ -260,11 +260,11 @@ describe('Đọc câu hỏi Word', () => {
 
   it('controller chọn parser Word và giữ các trường chữ cho sửa dấu cách', async () => {
     const controller = new ImportsController(null!, null!) as unknown as {
-      parseAny(file: Express.Multer.File): Promise<Record<string, unknown>[]>;
+      parseAny(file: Express.Multer.File): Promise<{ rows: Record<string, unknown>[] }>;
       textFields(rows: Record<string, unknown>[]): unknown[];
     };
     const template = await questionDocxTemplate();
-    const rows = await controller.parseAny({
+    const { rows } = await controller.parseAny({
       originalname: 'test.DOCX',
       buffer: template.buffer,
     } as Express.Multer.File);
@@ -277,7 +277,7 @@ describe('Đọc câu hỏi Word', () => {
         originalname: 'test.doc',
         buffer: Buffer.from('test'),
       } as Express.Multer.File),
-    ).rejects.toThrow('Chỉ hỗ trợ CSV, Excel (.xlsx), Word (.docx), JSON hoặc JSONL');
+    ).rejects.toThrow('Chỉ hỗ trợ CSV, TSV, Excel (.xlsx), Word (.docx), JSON hoặc JSONL');
   });
 });
 

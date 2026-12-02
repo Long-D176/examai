@@ -401,7 +401,7 @@ export function QuestionImport({
     setFile(next);
     setFileInvalid(false);
     try {
-      selectPageFile([next], '.xlsx,.csv,.docx,.json,.jsonl');
+      selectPageFile([next], '.xlsx,.csv,.tsv,.docx,.json,.jsonl');
       if (!next.size) throw new Error('Tệp câu hỏi rỗng (0 B).');
       setError('');
     } catch (cause) { setFileInvalid(true); setError((cause as Error).message); }
@@ -594,7 +594,7 @@ export function QuestionImport({
       }
     >
       <div className="question-import">
-        <PageFileDrop enabled={!preview && !result && !busy} destination="câu hỏi" accept=".xlsx,.csv,.docx,.json,.jsonl" onFile={pickFile} onError={(message) => { setFileInvalid(true); setError(message); }} onDraggingChange={setOver} />
+        <PageFileDrop enabled={!preview && !result && !busy} destination="câu hỏi" accept=".xlsx,.csv,.tsv,.docx,.json,.jsonl" onFile={pickFile} onError={(message) => { setFileInvalid(true); setError(message); }} onDraggingChange={setOver} />
         <ol className="qi-steps" aria-label="Các bước nhập câu hỏi">
           {['Tải tệp', 'Rà soát', 'Hoàn tất'].map((name, i) => (
             <li
@@ -632,7 +632,7 @@ export function QuestionImport({
                     <small>
                       {busy ? 'Đang kiểm tra tệp…' : file
                         ? `${formatFileSize(file.size)} · ${fileInvalid ? 'Tệp lỗi, hãy chọn lại' : 'sẵn sàng kiểm tra'}`
-                        : 'Excel, CSV, Word, JSON hoặc JSONL · tối đa 5.000 dòng'}
+                        : 'Excel, CSV, TSV, Word, JSON hoặc JSONL · tối đa 5.000 dòng'}
                     </small>
                   </span>
                   <label className="button secondary">
@@ -642,7 +642,7 @@ export function QuestionImport({
                       name="file"
                       aria-label="Tệp câu hỏi"
                       type="file"
-                      accept=".xlsx,.csv,.docx,.json,.jsonl"
+                      accept=".xlsx,.csv,.tsv,.docx,.json,.jsonl"
                       disabled={busy}
                       onChange={(e) => { const next = e.target.files?.[0]; e.target.value = ''; if (next) pickFile(next); }}
                     />

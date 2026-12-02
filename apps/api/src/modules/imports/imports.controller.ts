@@ -40,6 +40,7 @@ import { contentDisposition, renderTable } from '../../shared/documents/write';
 import { notifyReviewRequested } from '../notifications/notices';
 import { aiChat } from '../../shared/ai-chat';
 import { buildDifficultyMessages, difficultySchema, parseDifficulty } from './difficulty';
+import { missingOptionsMessage, optionColumns, questionColumn } from './question-columns';
 import {
   normalize,
   reviewRow,
@@ -54,6 +55,7 @@ import {
   recheckRules,
   type RawQuestion,
   type Analysis,
+  type Hint,
 } from './import-analysis';
 
 class ImportMappingDto {
@@ -75,6 +77,39 @@ class SuggestDifficultyDto {
   rowNumbers?: number[];
 }
 const json = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
+
+type ParsedQuestions = { rows: RawQuestion[]; header?: string[] };
+
+function columnMapping({ rows, header }: ParsedQuestions) {
+  const names = header ?? [...new Set(rows.flatMap((row) => (
+    row && typeof row === 'object' && !Array.isArray(row) ? Object.keys(row) : []
+  )))];
+  const mapping = new Map(names.map((name) => [name, questionColumn(name)]));
+  if (header) {
+    const columns = new Set(mapping.values());
+    const missing = optionColumns.filter((column) => !columns.has(column));
+    if (missing.length) throw new BadRequestException(missingOptionsMessage(missing));
+    if (!columns.has('question') && !columns.has('content'))
+      throw new BadRequestException('Thiếu cột nội dung câu hỏi (question). Hãy thêm cột hoặc dùng tệp mẫu.');
+  }
+  const unknown = [...mapping].filter(([name, column]) => name.trim() && !column).map(([name]) => name.trim());
+  const hints: Hint[] = unknown.length ? [{
+    code: 'UNKNOWN_COLUMNS',
+    message: `Không nhận diện được cột ${unknown.slice(0, 10).map((name) => `“${name.slice(0, 80)}”`).join(', ')}${unknown.length > 10 ? ` và ${unknown.length - 10} cột khác` : ''}. Các cột này sẽ được bỏ qua.`,
+  }] : [];
+  return {
+    hints,
+    fields(row: RawQuestion): RawQuestion {
+      if (!row || typeof row !== 'object' || Array.isArray(row)) return row;
+      const fields = new Map<string, unknown>();
+      for (const [name, value] of Object.entries(row)) {
+        const column = mapping.get(name);
+        if (column && (column === name || fields.get(column) == null)) fields.set(column, value);
+      }
+      return Object.fromEntries(fields);
+    },
+  };
+}
 
 @ApiTags('imports')
 @Controller('imports')
@@ -147,17 +182,26 @@ export class ImportsController {
     @Body('subjectId') subjectId?: string,
   ) {
     if (!file) throw new BadRequestException('Thiếu tệp import');
-    const raw = await this.parseAny(file);
+    const parsed = await this.parseAny(file);
+    const raw = parsed.rows;
     if (raw.length > Number(process.env.MAX_IMPORT_ROWS ?? 5000))
       throw new BadRequestException('Tệp vượt quá 5000 dòng');
     if (subjectId) await this.questions.ensureSubjectAccess(user.id, subjectId);
-    const spacing = buildVietnameseSpacingRepair(this.textFields(raw));
-    const rows = raw.map((r, i) => {
+    const columns = columnMapping(parsed);
+    const fields = raw.map(columns.fields);
+    const spacing = buildVietnameseSpacingRepair(this.textFields(fields));
+    const rows = fields.map((r, i) => {
       const row = reviewRow(r, i + 1);
       if (row.status === 'VALID') row.data = normalize(r, spacing.repair);
+      row.raw = raw[i];
       return row;
     });
-    const analysis: Analysis = { rows, hints: [], ...(subjectId ? { subjectId } : {}) };
+    const analysis: Analysis = {
+      rows,
+      hints: [],
+      ...(columns.hints.length ? { columnHints: columns.hints } : {}),
+      ...(subjectId ? { subjectId } : {}),
+    };
     await this.enrich(analysis, user.id);
     const errors = rows.flatMap((r) => r.errors.map((e) => ({ rowNumber: r.rowNumber, ...e })));
     const batch = await this.prisma.importBatch.create({
@@ -662,10 +706,10 @@ export class ImportsController {
       throw error;
     }
   }
-  /** Excel: dòng đầu là tiêu đề cột (cùng tên cột với CSV), mỗi dòng sau là một câu hỏi. */
-  private async parseAny(file: Express.Multer.File): Promise<RawQuestion[]> {
+  /** Excel có thể bắt đầu bằng dòng tên bảng một ô, như tệp mẫu do hệ thống xuất. */
+  private async parseAny(file: Express.Multer.File): Promise<ParsedQuestions> {
     if (file.originalname.toLowerCase().endsWith('.docx'))
-      return readDocxQuestions(file.originalname, file.buffer);
+      return { rows: await readDocxQuestions(file.originalname, file.buffer) };
     if (!file.originalname.toLowerCase().endsWith('.xlsx')) return this.parse(file);
     let table: string[][];
     try {
@@ -675,39 +719,44 @@ export class ImportsController {
         error instanceof DocumentReadError ? error.message : 'Không thể đọc tệp Excel',
       );
     }
-    const [header, ...body] = table;
+    const hasTitle = table[0]?.filter(Boolean).length === 1 && (table[1]?.filter(Boolean).length ?? 0) > 1;
+    const [header, ...body] = hasTitle ? table.slice(1) : table;
     if (!header) throw new BadRequestException('Tệp Excel không có dữ liệu');
-    return body.map(
-      (cells) =>
-        Object.fromEntries(header.map((key, i) => [key.trim(), cells[i] ?? ''])) as RawQuestion,
-    );
+    return { header, rows: body.map((cells) =>
+      Object.fromEntries(header.map((key, i) => [key, cells[i] ?? ''])),
+    ) };
   }
 
-  private parse(file: Express.Multer.File): RawQuestion[] {
+  private parse(file: Express.Multer.File): ParsedQuestions {
     const text = file.buffer.toString('utf8').replace(/^\uFEFF/, '');
     const name = file.originalname.toLowerCase();
+    const delimited = name.endsWith('.tsv') ? 'TSV' : name.endsWith('.csv') ? 'CSV' : null;
     try {
       if (name.endsWith('.jsonl'))
-        return text
+        return { rows: text
           .split(/\r?\n/)
-          .filter(Boolean)
-          .map((line) => JSON.parse(line) as RawQuestion);
+          .filter((line) => line.trim())
+          .map((line) => JSON.parse(line) as RawQuestion) };
       if (name.endsWith('.json')) {
         const value = JSON.parse(text) as unknown;
         if (!Array.isArray(value)) throw new Error('JSON phải là một mảng');
-        return value as RawQuestion[];
+        return { rows: value as RawQuestion[] };
       }
-      if (name.endsWith('.csv'))
-        return parseCsv(text, {
-          columns: true,
+      if (delimited) {
+        let header: string[] | undefined;
+        const rows = parseCsv(text, {
+          columns: (names: string[]) => (header = names),
+          delimiter: delimited === 'TSV' ? '\t' : ',',
           skip_empty_lines: true,
           bom: true,
         }) as RawQuestion[];
+        return { rows, header };
+      }
     } catch (error) {
-      if (name.endsWith('.csv')) throw new BadRequestException(csvReadError(error).message);
+      if (delimited) throw new BadRequestException(csvReadError(error).message.replace('CSV', delimited));
       throw new BadRequestException('Không đọc được tệp. Hãy kiểm tra cú pháp JSON hoặc JSONL.');
     }
-    throw new BadRequestException('Chỉ hỗ trợ CSV, Excel (.xlsx), Word (.docx), JSON hoặc JSONL');
+    throw new BadRequestException('Chỉ hỗ trợ CSV, TSV, Excel (.xlsx), Word (.docx), JSON hoặc JSONL');
   }
 
   private textFields(rows: RawQuestion[]) {
@@ -715,7 +764,7 @@ export class ImportsController {
       if (!row || typeof row !== 'object') return [];
       const options = Array.isArray(row.options)
         ? row.options
-        : [row.option_A, row.option_B, row.option_C, row.option_D];
+        : optionColumns.map((column) => row[column]);
       return [row.question, row.content, ...options, row.explanation, row.context];
     });
   }

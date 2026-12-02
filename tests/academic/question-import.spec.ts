@@ -177,3 +177,45 @@ test('import HTTP enforces lecturer role and CSRF', async ({ request }) => {
     expect((await request.get('/api/v1/imports/template?format=csv')).status()).toBe(403);
   }
 });
+
+test('xem trước CSV chữ thường, báo cột lạ và chỉ rõ cột phương án thiếu', async ({ request }) => {
+  const loginResponse = await request.post('/api/v1/auth/login', {
+    data: { email: 'lecturer@examai.local', password: 'Demo123!' },
+  });
+  expect(loginResponse.status()).toBe(201);
+  const { csrfToken } = await loginResponse.json();
+  const headers = { 'x-csrf-token': csrfToken };
+  const upload = (name: string, mimeType: string, buffer: Buffer) =>
+    request.post('/api/v1/imports/preview', { headers, multipart: { file: { name, mimeType, buffer } } });
+  const csv = (text: string) => upload('cau-hoi.csv', 'text/csv', Buffer.from(text));
+  const columnNames = 'question,option_a,option_b,option_c,option_d,correct_answer,difficulty';
+  const values = 'Số nào là số nguyên tố?,Hai,Bốn,Sáu,Tám,0,EASY';
+  const result = await csv(`\uFEFF${columnNames},ghi chú nội bộ\n${values},Bỏ qua`);
+  expect(result.status()).toBe(201);
+  const preview = await result.json();
+  batches.push(preview.id);
+  expect(preview).toMatchObject({ total: 1, valid: 1, errors: [] });
+  expect(preview.rows[0].data.options[0]).toMatchObject({ content: 'Hai', isCorrect: true });
+  expect(preview.rows[0].raw.option_a).toBe('Hai');
+  expect(preview.hints).toContainEqual({
+    code: 'UNKNOWN_COLUMNS',
+    message: 'Không nhận diện được cột “ghi chú nội bộ”. Các cột này sẽ được bỏ qua.',
+  });
+  const reopened = await request.get(`/api/v1/imports/${preview.id}`);
+  expect((await reopened.json()).hints).toContainEqual(expect.objectContaining({ code: 'UNKNOWN_COLUMNS' }));
+
+  const incomplete = await csv('question,option_a,option_b,correct_answer\nSố nào là số chẵn?,Hai,Ba,0');
+  expect(incomplete.status()).toBe(400);
+  expect((await incomplete.json()).message).toBe('Thiếu cột phương án option_C, option_D. Hãy thêm các cột còn thiếu hoặc dùng tệp mẫu.');
+
+  for (const format of ['csv', 'xlsx', 'docx']) {
+    const template = await request.get(`/api/v1/imports/template?format=${format}`);
+    expect(template.status()).toBe(200);
+    const response = await upload(`mau.${format}`, template.headers()['content-type'], await template.body());
+    expect(response.status()).toBe(201);
+    const sample = await response.json();
+    batches.push(sample.id);
+    const sampleCount = format === 'docx' ? 3 : 1;
+    expect(sample).toMatchObject({ total: sampleCount, valid: sampleCount, errors: [] });
+  }
+});

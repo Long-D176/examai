@@ -2,6 +2,7 @@ import { Difficulty } from '@prisma/client';
 import { normalizeRichField } from '../../shared/rich-text';
 import { assessQuestionQuality, nearDuplicatePairs } from '../questions/question-quality';
 import { questionRuleErrors } from '../questions/question-rules';
+import { missingOptionsMessage, optionColumns } from './question-columns';
 import {
   createSimilarityIndex,
   normalizeSimilarity,
@@ -46,9 +47,11 @@ export function normalize(
   const content = stem.text;
   if (content.length > 20000) throw new Error('too_long: Nội dung quá dài');
   if (!content) throw new Error('empty_question: Nội dung câu hỏi trống');
-  const rawOptions = Array.isArray(row.options)
-    ? row.options
-    : [row.option_A, row.option_B, row.option_C, row.option_D];
+  const rawOptions = Array.isArray(row.options) ? row.options : optionColumns.map((column) => row[column]);
+  if (!Array.isArray(row.options)) {
+    const missing = optionColumns.filter((column) => !Object.hasOwn(row, column));
+    if (missing.length) throw new Error(`empty_option: ${missingOptionsMessage(missing)}`);
+  }
   const fields = rawOptions.map((value) => {
     const part = optionParts(value);
     return richField(part.content, part.contentHtml, repair);
@@ -115,6 +118,7 @@ export type ImportRow = {
 };
 export type Analysis = {
   rows: ImportRow[];
+  columnHints?: Hint[];
   subjectId?: string;
   subjectSuggestion?: { subjectId: string; reason: string; method: 'ai' | 'mock' | 'lexical' | 'single' };
   hints: Hint[];
@@ -132,7 +136,7 @@ export function reviewRow(raw: RawQuestion, rowNumber: number, previous?: Import
     errors.push({ code: message.split(':')[0], message });
     const values = Array.isArray(raw?.options)
       ? raw.options
-      : [raw?.option_A, raw?.option_B, raw?.option_C, raw?.option_D];
+      : optionColumns.map((column) => raw?.[column]);
     const stem = richField(raw?.content ?? raw?.question, raw?.contentHtml);
     const explanation = richField(raw?.explanation, raw?.explanationHtml);
     data = {
@@ -282,7 +286,7 @@ export function enrichHints(
     )
       row.hints.push({ code: 'SIMILAR_BANK', message: 'Có câu tương tự trong ngân hàng môn học.' });
   }
-  analysis.hints = batchHints(analysis.rows);
+  analysis.hints = [...(analysis.columnHints ?? []), ...batchHints(analysis.rows)];
   return analysis;
 }
 export function batchHints(rows: ImportRow[]): Hint[] {

@@ -63,6 +63,11 @@ Bootstrap admin khi chuẩn bị dữ liệu bằng `pnpm exec tsx scripts/boots
 Admin mới phải đổi mật khẩu lần đầu; mọi API nghiệp vụ bị chặn đến khi đổi. Admin tạo/reset/import user cũng bật cờ;
 đổi thành công thu hồi mọi phiên. Seed demo chỉ dùng development hoặc staging có ALLOW_DEMO_SEED=true.
 
+Trỏ cả `www.<DOMAIN>` về máy chủ production để Caddy cấp TLS cho tên này. Sau khi kết nối HTTPS,
+Caddy gửi HSTS và chuyển hướng 308 về `https://<DOMAIN>`, giữ nguyên đường dẫn và truy vấn.
+Khi bản phát hành thay tệp cấu hình, `remote-deploy.sh` đối chiếu tệp trên host với tệp trong container,
+kiểm tra cấu hình mới và tạo lại riêng container Caddy nếu nội dung khác nhau.
+
 ## Cron sao lưu mã hóa
 
 Khởi tạo repo restic một lần bằng tài khoản vận hành; bí mật repo/S3 lưu ngoài mã nguồn trong tệp quyền 600

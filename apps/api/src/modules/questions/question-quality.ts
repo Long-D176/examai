@@ -67,7 +67,8 @@ export function assessQuestionQuality(question: QualityQuestion): QualityIssue[]
   if (!content) add('EMPTY_STEM', 'ERROR', 'Nội dung câu hỏi rỗng');
   if (options.length !== 4) add('OPTION_COUNT', 'ERROR', 'Cần đúng 4 phương án');
   if (options.some((option) => !option)) add('EMPTY_OPTION', 'ERROR', 'Có phương án rỗng');
-  if (new Set(options).size !== options.length) add('DUPLICATE_OPTION', 'ERROR', 'Có phương án trùng nhau sau khi chuẩn hóa khoảng trắng');
+  const filledOptions = options.filter(Boolean);
+  if (new Set(filledOptions).size !== filledOptions.length) add('DUPLICATE_OPTION', 'ERROR', 'Có phương án trùng nhau sau khi chuẩn hóa khoảng trắng');
   if (question.options.filter((option) => option.isCorrect).length !== 1) add('CORRECT_COUNT', 'ERROR', 'Cần đúng một phương án đúng');
   if (question.difficulty === 'UNKNOWN') add('UNKNOWN_DIFFICULTY', 'ERROR', 'Chưa phân loại độ khó');
   if (options.some((option) => /(?:^|\s)câu\s*\d+\s*[:.)]/iu.test(option))) add('NEXT_QUESTION_IN_OPTION', 'WARNING', 'Phương án có dấu hiệu chứa câu hỏi kế tiếp');

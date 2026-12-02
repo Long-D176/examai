@@ -35,7 +35,7 @@ import {
   retryOnTransactionConflict,
 } from '../../shared/transaction-conflict';
 import { QuestionsService } from '../questions/questions.service';
-import { csvReadError, DocumentReadError, readTable } from '../../shared/documents/read';
+import { csvReadError, decodeImportText, DocumentReadError, readTable } from '../../shared/documents/read';
 import { contentDisposition, renderTable } from '../../shared/documents/write';
 import { notifyReviewRequested } from '../notifications/notices';
 import { aiChat } from '../../shared/ai-chat';
@@ -184,6 +184,7 @@ export class ImportsController {
     if (!file) throw new BadRequestException('Thiếu tệp import');
     const parsed = await this.parseAny(file);
     const raw = parsed.rows;
+    if (!raw.length) throw new BadRequestException('Tệp không có dòng dữ liệu câu hỏi. Hãy dùng tệp mẫu.');
     if (raw.length > Number(process.env.MAX_IMPORT_ROWS ?? 5000))
       throw new BadRequestException('Tệp vượt quá 5000 dòng');
     if (subjectId) await this.questions.ensureSubjectAccess(user.id, subjectId);
@@ -728,10 +729,13 @@ export class ImportsController {
   }
 
   private parse(file: Express.Multer.File): ParsedQuestions {
-    const text = file.buffer.toString('utf8').replace(/^\uFEFF/, '');
     const name = file.originalname.toLowerCase();
     const delimited = name.endsWith('.tsv') ? 'TSV' : name.endsWith('.csv') ? 'CSV' : null;
+    if (!delimited && !/\.jsonl?$/.test(name))
+      throw new BadRequestException('Chỉ hỗ trợ CSV, TSV, Excel (.xlsx), Word (.docx), JSON hoặc JSONL');
     try {
+      const text = decodeImportText(file.buffer);
+      if (!text.trim()) return { rows: [] };
       if (name.endsWith('.jsonl'))
         return { rows: text
           .split(/\r?\n/)
@@ -742,21 +746,19 @@ export class ImportsController {
         if (!Array.isArray(value)) throw new Error('JSON phải là một mảng');
         return { rows: value as RawQuestion[] };
       }
-      if (delimited) {
-        let header: string[] | undefined;
-        const rows = parseCsv(text, {
-          columns: (names: string[]) => (header = names),
-          delimiter: delimited === 'TSV' ? '\t' : ',',
-          skip_empty_lines: true,
-          bom: true,
-        }) as RawQuestion[];
-        return { rows, header };
-      }
+      let header: string[] | undefined;
+      const rows = parseCsv(text, {
+        columns: (names: string[]) => (header = names),
+        delimiter: delimited === 'TSV' ? '\t' : ',',
+        skip_empty_lines: true,
+        bom: true,
+      }) as Record<string, string>[];
+      return { rows: rows.some((row) => Object.values(row).some((cell) => cell.trim())) ? rows : [], header };
     } catch (error) {
+      if (error instanceof DocumentReadError) throw new BadRequestException(error.message);
       if (delimited) throw new BadRequestException(csvReadError(error).message.replace('CSV', delimited));
       throw new BadRequestException('Không đọc được tệp. Hãy kiểm tra cú pháp JSON hoặc JSONL.');
     }
-    throw new BadRequestException('Chỉ hỗ trợ CSV, TSV, Excel (.xlsx), Word (.docx), JSON hoặc JSONL');
   }
 
   private textFields(rows: RawQuestion[]) {

@@ -20,11 +20,20 @@ export async function bootstrap() {
   validateProductionConfig();
   const app = await NestFactory.create(AppModule, createHttpAdapter(), { bufferLogs: true });
   const origin = process.env.APP_ORIGIN ?? 'http://localhost:5173';
+  const showSwagger = swaggerEnabled();
   app.setGlobalPrefix('api/v1');
   // IP thật của thí sinh (giám sát đổi IP, giới hạn dải mạng) khi API đứng sau nginx. Chỉ tin proxy được khai báo.
   if (process.env.TRUST_PROXY) app.getHttpAdapter().getInstance().set('trust proxy', /^\d+$/.test(process.env.TRUST_PROXY) ? Number(process.env.TRUST_PROXY) : process.env.TRUST_PROXY);
   // Production chỉ Caddy đặt HSTS để tránh header lặp từ upstream.
-  app.use(helmet({ hsts: process.env.NODE_ENV === 'production' ? false : undefined }));
+  const hsts = process.env.NODE_ENV === 'production' ? false : undefined;
+  const apiHeaders = helmet({ hsts, contentSecurityPolicy: { directives: { styleSrc: ["'self'"] } } });
+  // Mẫu HTML của Swagger có thẻ style và thuộc tính style riêng.
+  if (showSwagger) {
+    app.use('/api/docs', helmet({ hsts }));
+    app.use(/^(?!\/api\/docs(?:\/|$))/, apiHeaders);
+  } else {
+    app.use(apiHeaders);
+  }
   app.use(cookieParser());
   app.use(apiCache);
   app.enableCors({ origin, credentials: true });
@@ -32,7 +41,7 @@ export async function bootstrap() {
   app.use(siteBoundary());
   app.useGlobalPipes(vietnameseValidationPipe());
   app.useGlobalFilters(new ApiExceptionFilter());
-  if (swaggerEnabled()) {
+  if (showSwagger) {
     const config = new DocumentBuilder()
       .setTitle('ExamAI API')
       .setDescription('REST API cho hệ thống khảo thí ExamAI')

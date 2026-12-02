@@ -195,14 +195,14 @@ export function Empty({
 }: {
   icon: typeof FileQuestion;
   title: string;
-  text: string;
+  text?: string;
   action?: ReactNode;
 }) {
   return (
     <div className="empty-state">
       <Icon size={30} />
       <h3>{title}</h3>
-      <p>{text}</p>
+      {text && <p>{text}</p>}
       {action}
     </div>
   );

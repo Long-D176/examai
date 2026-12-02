@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { TimerOff, Award, Ban, CalendarClock, CalendarX2, ChevronRight, CirclePause, CirclePlay, ClipboardCheck, Clock3, Hourglass, Repeat, Timer, type LucideIcon } from 'lucide-react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getExamStartStatus, getStudentExamState, studentExamStateLabel, type StudentExamState } from '../../exam-status';
-import { api, ApiRequestError } from '../../api';
+import { api, ApiRequestError, isUnavailableResource } from '../../api';
 import { formatDate, formatTime, scheduleModeLabel, statusLabel } from '../../format';
 import type { Attempt, ErrorProp, Exam } from '../../types';
 import { Empty, Notice, PageIntro, PageLoading, Panel, Rows, TableSkeleton } from '../../ui';
@@ -229,14 +229,17 @@ export function StudentPreflight({ setError }: ErrorProp) {
   const navigate = useNavigate();
   const [exam, setExam] = useState<Exam | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setLocalError] = useState('');
+  const [unavailable, setUnavailable] = useState(false);
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
     let live = true;
-    api<Exam>(`/my/exams/${examId}`).then((data) => { if (live) setExam(data); }).catch((cause) => { if (live) setLocalError(cause.message); }).finally(() => { if (live) setLoading(false); });
+    api<Exam>(`/my/exams/${examId}`)
+      .then((data) => { if (live) { setExam(data); setUnavailable(false); } })
+      .catch((cause) => { if (live) { setExam(null); setUnavailable(isUnavailableResource(cause)); } })
+      .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
   }, [examId, reloadKey]);
   const opensAtMs = exam ? new Date(exam.opensAt).getTime() : 0;
@@ -274,8 +277,9 @@ export function StudentPreflight({ setError }: ErrorProp) {
       setError((cause as Error).message);
     } finally { setBusy(false); }
   }
-  if (loading) return <PageLoading compact />;
-  if (!exam) return <Notice tone="error">{error || 'Không tải được thông tin kỳ thi.'} <button className="button secondary small" onClick={() => window.location.reload()}>Thử lại</button></Notice>;
+  if (loading || (exam && exam.id !== examId)) return <PageLoading compact />;
+  if (unavailable) return <><Empty icon={CalendarX2} title="Không tìm thấy kỳ thi hoặc bạn không có quyền xem" /><Link className="button secondary" to="/student/exams">Quay về danh sách kỳ thi</Link></>;
+  if (!exam) return <Notice tone="error">Không tải được thông tin kỳ thi. Kiểm tra kết nối và thử lại. <button className="button secondary small" onClick={() => { setLoading(true); setReloadKey((key) => key + 1); }}>Thử lại</button></Notice>;
   const studentState = getStudentExamState(exam);
   const activeAttempt = exam.attempts?.find((attempt) => attempt.status === 'IN_PROGRESS');
   const latestAttempt = exam.attempts?.[0];

@@ -27,6 +27,10 @@ export class ApiRequestError extends Error {
   }
 }
 
+export function isUnavailableResource(error: unknown) {
+  return error instanceof ApiRequestError && (error.status === 403 || error.status === 404);
+}
+
 export const NETWORK_ERROR_MESSAGE = 'Mất kết nối mạng. Hệ thống sẽ thử lại khi có mạng.';
 const recoveryListeners = new Set<() => void>();
 let sawNetworkError = false;

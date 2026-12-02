@@ -3,6 +3,16 @@ import ExcelJS from 'exceljs';
 import { detectKind, readTable } from './read';
 
 describe('account table formats', () => {
+  it.each([
+    ['csv', Buffer.from('MZgiả đuôi CSV')],
+    ['tsv', Buffer.from('Tên\tEmail\nAn\u0000\tan@test.local')],
+    ['txt', Buffer.from([1, 2, 3, 4, 32])],
+    ['md', Buffer.from([0xff, 0xfe, 0x41])],
+    ['json', Buffer.from('%PDF-1.7')],
+    ['html', Buffer.from([0x50, 0x4b, 0x05, 0x06])],
+  ])('từ chối nội dung nhị phân trong tệp .%s', async (extension, buffer) => {
+    await expect(readTable(`users.${extension}`, buffer)).rejects.toThrow('Tệp không đúng định dạng hoặc bị hỏng. Hãy dùng tệp mẫu.');
+  });
   it('báo dòng và số cột trong CSV lỗi dùng cho nhập tài khoản hoặc sinh viên', async () => {
     const csv = 'a,b,c,d,e,f,g,h\n1,2,3,4,5,6,7,8\n1,2,3,4,5,6,7,8\n1,2';
     await expect(readTable('tai-khoan.csv', Buffer.from(csv))).rejects.toThrow('Dòng 4 có 2 cột, cần 8 cột');

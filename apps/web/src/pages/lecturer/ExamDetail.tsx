@@ -1,12 +1,12 @@
 import { RichContent } from '../../rich-text';
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, AlertTriangle, ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, FileQuestion, Layers3, Plus, RefreshCw, Save, Search, Send, ShieldCheck, UserMinus, UserRound, Users, X } from 'lucide-react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ExamRoster } from '../../ExamRoster';
 import { DeleteDraftExamButton, ExamLifecycleActions } from '../../ExamLifecycle';
 import { ExamMonitoringPanel } from '../../AdminExams';
 import { getExamDisplayStatus } from '../../exam-status';
-import { api, ApiRequestError, scheduleConflicts } from '../../api';
+import { api, ApiRequestError, isUnavailableResource, scheduleConflicts } from '../../api';
 import { examCalendarError, examDateLimits } from './examCalendar';
 import { difficultyLabel, formatDate, localDateTime, normalizeIntegerInput, scheduleModeLabel } from '../../format';
 import { ExamWizardProgress } from './Exams';
@@ -62,6 +62,7 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
   const [selectedOnly, setSelectedOnly] = useState(false);
   const [questionPagination, setQuestionPagination] = useState({ page: 1, limit: 25, total: 0, pageCount: 1 });
   const [loading, setLoading] = useState(true);
+  const [unavailable, setUnavailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const publishInFlight = useRef(false);
@@ -84,8 +85,10 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
   }, []);
   async function refresh() {
     const sequence = ++refreshSequence.current;
+    let loadedDetail = false;
     try {
       const detail = await api<Exam>(`/exams/${examId}`);
+      loadedDetail = true;
       const [subjectData, classData, questionData] = await Promise.all([
         api<{ items: Subject[] }>('/subjects'),
         api<{ items: ClassRoom[] }>('/classes'),
@@ -93,8 +96,9 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
         user.role === 'TECHNICIAN' ? Promise.resolve({ items: [] as Question[], pagination: undefined }) : api<{ items: Question[]; pagination?: typeof questionPagination }>(`/questions?limit=25&page=${questionPage}&status=APPROVED&subjectId=${detail.subjectId}&search=${encodeURIComponent(questionSearch)}&difficulty=${questionDifficulty}`),
       ]);
       if (sequence !== refreshSequence.current) return;
-      if (draftVersion.current && Date.parse(detail.updatedAt) < Date.parse(draftVersion.current)) return;
+      if (exam?.id === examId && draftVersion.current && Date.parse(detail.updatedAt) < Date.parse(draftVersion.current)) return;
       setExam(detail);
+      setUnavailable(false);
       if (!Object.values(dirtyRef.current).some(Boolean)) draftVersion.current = detail.updatedAt;
       if (!dirtyRef.current.info) setInfoDraft({ title: detail.title, subjectId: detail.subjectId ?? '', semesterId: detail.semesterId ?? '', opensAt: localDateTime(new Date(detail.opensAt)), closesAt: localDateTime(new Date(detail.closesAt)), durationMinutes: String(Math.round((detail.durationSeconds ?? 3600) / 60)), maxAttempts: String(detail.maxAttempts ?? 1), mode: detail.mode ?? 'SYNCHRONOUS' });
       setSubjects(subjectData.items);
@@ -125,7 +129,10 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
         catch (error) { if (sequence === refreshSequence.current) { setScopePreview(null); setError(`Không tải được phạm vi kỳ thi: ${(error as Error).message}`); } }
       }
     } catch (error) {
-      if (sequence === refreshSequence.current) { setExam(null); setError((error as Error).message); }
+      if (sequence === refreshSequence.current) {
+        setExam(null);
+        setUnavailable(!loadedDetail && isUnavailableResource(error));
+      }
     } finally {
       if (sequence === refreshSequence.current) setLoading(false);
     }
@@ -359,6 +366,7 @@ export function ExamDetail({ setError, user }: ErrorProp & { user: User }) {
     setError('Chưa công bố vì trùng lịch thi');
   }
   if (loading || (exam && exam.id !== examId)) return <DashboardSkeleton />;
+  if (unavailable) return <><Empty icon={AlertCircle} title="Không tìm thấy kỳ thi hoặc bạn không có quyền xem" /><Link className="button secondary" to={basePath}>Quay về danh sách kỳ thi</Link></>;
   if (!exam) return <><Empty icon={AlertCircle} title="Không tải được kỳ thi" text="Kiểm tra kết nối và tải lại trang để thử lại." /><button className="button secondary" onClick={() => { setLoading(true); void refresh(); }}>Tải lại</button></>;
   const locked = exam.status !== 'DRAFT';
   // Người tạo sửa thông tin/phạm vi; người soạn đề (GV tạo kỳ thi theo lớp hoặc GV được giao kỳ thi tập trung) soạn đề và công bố.

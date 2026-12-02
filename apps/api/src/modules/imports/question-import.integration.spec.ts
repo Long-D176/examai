@@ -24,6 +24,16 @@ const raw = {
   source: suffix,
 };
 describe('question import review transaction', () => {
+  it.each([
+    ['MZgiả đuôi CSV', 'Tệp không đúng định dạng hoặc bị hỏng. Hãy dùng tệp mẫu.'],
+    ['question,option_a,option_b,option_c,option_d,correct_answer\n', 'Tệp không có dòng dữ liệu câu hỏi. Hãy dùng tệp mẫu.'],
+  ])('từ chối tệp không đọc được hoặc không có dữ liệu và không tạo lô (%#)', async (payload, message) => {
+    const where = { ownerId: owner.id };
+    const previousCount = await prisma.importBatch.count({ where });
+    const upload = { originalname: 'cau-hoi.csv', buffer: Buffer.from(payload) } as Express.Multer.File;
+    await expect(controller.preview(upload, owner)).rejects.toMatchObject({ status: 400, message });
+    expect(await prisma.importBatch.count({ where })).toBe(previousCount);
+  });
   it('dịch lỗi cấu trúc CSV thành thông báo dòng và số cột', async () => {
     const file = {
       originalname: 'loi.csv',

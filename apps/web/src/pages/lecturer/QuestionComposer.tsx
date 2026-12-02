@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, BookOpen, Check, CheckCircle2, ChevronRight, Eye, Lock, LockOpen, Save, Sparkles } from 'lucide-react';
 import { NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, ApiRequestError } from '../../api';
+import { api, ApiRequestError, isUnavailableResource } from '../../api';
 import { difficultyLabel } from '../../format';
 import { RichContent, textToHtml } from '../../rich-text';
 import { RichEditor, type RichValue } from '../../rich-editor';
@@ -64,6 +64,8 @@ export function QuestionComposer({ setError }: ErrorProp) {
   const navigate = useNavigate();
   const [subjects, setSubjects] = useState<Subject[] | null>(null);
   const [editing, setEditing] = useState<Question | null>(null);
+  const [editError, setEditError] = useState<{ id: string; unavailable: boolean } | null>(null);
+  const [editRetry, setEditRetry] = useState(0);
   const [draft, setDraft] = useState<Draft>(() => emptyDraft());
   const [resetKey, setResetKey] = useState(0);
   const [showErrors, setShowErrors] = useState(false);
@@ -83,10 +85,15 @@ export function QuestionComposer({ setError }: ErrorProp) {
   }, [setError]);
   useEffect(() => {
     if (!editId) return;
+    let active = true;
     api<Question>(`/questions/${editId}`)
-      .then((question) => { setEditing(question); setDraft(draftFromQuestion(question)); setResetKey((key) => key + 1); setChanged(false); })
-      .catch((error) => setError((error as Error).message));
-  }, [editId, setError]);
+      .then((question) => {
+        if (!active) return;
+        setEditing(question); setDraft(draftFromQuestion(question)); setResetKey((key) => key + 1); setChanged(false); setEditError(null);
+      })
+      .catch((error) => { if (active) setEditError({ id: editId, unavailable: isUnavailableResource(error) }); });
+    return () => { active = false; };
+  }, [editId, editRetry]);
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
@@ -185,7 +192,7 @@ export function QuestionComposer({ setError }: ErrorProp) {
   // Phím tắt ghi ở chân trang phải chạy cả khi con trỏ không nằm trong ô soạn (vừa bấm độ khó, đáp án, khoảng trống).
   // Trong ô soạn, RichEditor đã tự lưu và preventDefault nên ở đây bỏ qua để không lưu hai lần.
   useEffect(() => {
-    if (!subject && !editing) return;
+    if (editId ? editing?.id !== editId : !subject) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.defaultPrevented || event.repeat) return;
       event.preventDefault();
@@ -195,7 +202,11 @@ export function QuestionComposer({ setError }: ErrorProp) {
     return () => window.removeEventListener('keydown', onKeyDown);
   });
 
-  if (!subjects || (editId && !editing)) return <PageLoading />;
+  if (editError && editError.id === editId) {
+    if (editError.unavailable) return <><Empty icon={BookOpen} title="Không tìm thấy câu hỏi hoặc bạn không có quyền xem" /><NavLink className="button secondary" to="/lecturer/questions">Quay về ngân hàng câu hỏi</NavLink></>;
+    return <Notice tone="error">Không tải được câu hỏi. Kiểm tra kết nối và thử lại. <button className="button secondary small" onClick={() => { setEditError(null); setEditRetry((value) => value + 1); }}>Thử lại</button></Notice>;
+  }
+  if (!subjects || (editId && editing?.id !== editId)) return <PageLoading />;
 
   // Bước 1: chọn môn. Chỉ hiện khi tạo mới và chưa có môn trên URL.
   if (!editing && !subject) {

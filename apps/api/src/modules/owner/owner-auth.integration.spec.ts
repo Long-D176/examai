@@ -107,6 +107,9 @@ Skip Owner,skip-owner-${suffix}@test.local,OWNER,`);
   await request(app.getHttpServer()).post(path + '/preview').attach('file', file, 'users.csv').expect(401);
   await appAgent.post(path + '/preview').attach('file', file, 'users.csv').expect(401);
   await agent.post(path + '/preview').attach('file', file, 'users.csv').expect(403);
+  const rejected = await agent.post(path + '/preview').set('x-csrf-token', csrf)
+    .attach('file', Buffer.from('MZgiả đuôi CSV'), 'users.csv').expect(400);
+  expect(rejected.body.message).toBe('Tệp không đúng định dạng hoặc bị hỏng. Hãy dùng tệp mẫu.');
   const preview = await agent.post(path + '/preview').set('x-csrf-token', csrf).attach('file', file, 'users.csv').expect(201);
   expect(preview.body.summary).toMatchObject({ create: 2, skipped: 2 });
   expect(JSON.stringify(preview.body)).not.toContain('password');

@@ -18,6 +18,27 @@ export function csvReadError(error: unknown) {
 }
 
 const ZIP_MAGIC = 'PK\u0003\u0004';
+const INVALID_TEXT_FILE = 'Tệp không đúng định dạng hoặc bị hỏng. Hãy dùng tệp mẫu.';
+
+export function decodeImportText(buffer: Buffer) {
+  const head = buffer.subarray(0, 5).toString('latin1');
+  if (buffer.includes(0) || ['MZ', '%PDF-', ZIP_MAGIC, 'PK\x05\x06', 'PK\x07\x08'].some((magic) => head.startsWith(magic))) {
+    throw new DocumentReadError(INVALID_TEXT_FILE);
+  }
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+  } catch {
+    throw new DocumentReadError(INVALID_TEXT_FILE);
+  }
+  let controls = 0;
+  for (let index = 0; index < text.length; index++) {
+    const code = text.charCodeAt(index);
+    if ((code < 32 && code !== 9 && code !== 10 && code !== 13) || (code >= 127 && code <= 159)) controls++;
+  }
+  if (controls > text.length * 0.05) throw new DocumentReadError(INVALID_TEXT_FILE);
+  return text;
+}
 
 export function detectKind(filename: string, buffer: Buffer): DocumentKind {
   const name = filename.toLowerCase();
@@ -131,11 +152,11 @@ function parseDelimited(text: string): string[][] {
 export async function readTable(filename: string, buffer: Buffer): Promise<string[][]> {
   const kind = detectKind(filename, buffer);
   let rows: string[][];
-  if (kind === 'csv') rows = parseDelimited(decodeText(buffer));
-  else if (kind === 'json') rows = jsonTable(decodeText(buffer));
+  if (kind === 'csv') rows = parseDelimited(decodeImportText(buffer).normalize('NFC'));
+  else if (kind === 'json') rows = jsonTable(decodeImportText(buffer).normalize('NFC'));
   else if (kind === 'html') {
     // Stable sort: chọn bảng nhiều dòng nhất; nếu bằng nhau dùng bảng xuất hiện trước.
-    rows = tablesFromHtml(decodeText(buffer).replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '')).sort((a, b) => b.length - a.length)[0] ?? [];
+    rows = tablesFromHtml(decodeImportText(buffer).normalize('NFC').replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '')).sort((a, b) => b.length - a.length)[0] ?? [];
     if (!rows.length) throw new DocumentReadError('Không tìm thấy bảng trong tệp HTML');
   }
   else if (kind === 'xlsx') rows = (await readXlsxSheets(buffer)).find((sheet) => sheet.rows.length)?.rows ?? [];
@@ -147,7 +168,7 @@ export async function readTable(filename: string, buffer: Buffer): Promise<strin
     const pages = await extractPdfPages(buffer, { cells: true }).catch(() => { throw new DocumentReadError('Không đọc được tệp PDF'); });
     rows = pages.flatMap((page) => page.text.split(/\r?\n/)).filter((line) => line.trim()).map(splitLine);
   } else {
-    const text = decodeText(buffer);
+    const text = decodeImportText(buffer).normalize('NFC');
     rows = /\t|;|,/.test(text.split(/\r?\n/, 1)[0] ?? '') ? parseDelimited(text) : text.split(/\r?\n/).filter((line) => line.trim()).map(splitLine);
   }
   return rows.map((row) => row.map((cell) => (cell ?? '').toString().trim())).filter((row) => row.some(Boolean));

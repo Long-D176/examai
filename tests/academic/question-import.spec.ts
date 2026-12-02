@@ -178,6 +178,28 @@ test('import HTTP enforces lecturer role and CSRF', async ({ request }) => {
   }
 });
 
+test('từ chối CSV giả đuôi hoặc chỉ có tiêu đề trước khi tạo lô', async ({ request }) => {
+  const login = await request.post('/api/v1/auth/login', {
+    data: { email: 'lecturer@examai.local', password: 'Demo123!' },
+  });
+  expect(login.status()).toBe(201);
+  const { csrfToken, user } = await login.json();
+  const where = { ownerId: user.id };
+  const previousCount = await prisma.importBatch.count({ where });
+  for (const [payload, message] of [
+    ['MZgiả đuôi CSV', 'Tệp không đúng định dạng hoặc bị hỏng. Hãy dùng tệp mẫu.'],
+    ['question,option_a,option_b,option_c,option_d,correct_answer\n', 'Tệp không có dòng dữ liệu câu hỏi. Hãy dùng tệp mẫu.'],
+  ]) {
+    const response = await request.post('/api/v1/imports/preview', {
+      headers: { 'x-csrf-token': csrfToken },
+      multipart: { file: { name: 'cau-hoi.csv', mimeType: 'text/csv', buffer: Buffer.from(payload) } },
+    });
+    expect(response.status()).toBe(400);
+    expect((await response.json()).message).toBe(message);
+    expect(await prisma.importBatch.count({ where })).toBe(previousCount);
+  }
+});
+
 test('xem trước CSV chữ thường, báo cột lạ và chỉ rõ cột phương án thiếu', async ({ request }) => {
   const loginResponse = await request.post('/api/v1/auth/login', {
     data: { email: 'lecturer@examai.local', password: 'Demo123!' },

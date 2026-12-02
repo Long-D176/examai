@@ -106,3 +106,9 @@ it('skips privileged import labels and existing owner email without exposing its
   expect(response.body.rows.every((row: { action: string }) => row.action === 'SKIP')).toBe(true);
   expect(JSON.stringify(response.body)).not.toContain(ownerId);
 });
+
+it('từ chối tệp CSV giả đuôi trong luồng nhập tài khoản của Kỹ thuật viên', async () => {
+  const response = await agent.post('/api/v1/admin/students/import/preview')
+    .set('x-csrf-token', csrf).attach('file', Buffer.from('MZgiả đuôi CSV'), 'roster.csv').expect(400);
+  expect(response.body.message).toBe('Tệp không đúng định dạng hoặc bị hỏng. Hãy dùng tệp mẫu.');
+});

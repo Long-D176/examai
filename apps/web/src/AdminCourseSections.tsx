@@ -3,7 +3,7 @@ import { FilterBar, FilterSearch, useUrlFilters } from './FilterBar';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Plus, Search } from 'lucide-react';
-import { api, ApiRequestError } from './api';
+import { api, ApiRequestError, isUnavailableResource } from './api';
 import { AcademicDelete } from './AcademicDelete';
 
 type Subject = { id: string; code: string; name: string };
@@ -424,6 +424,7 @@ export function AdminCourseSectionDetail() {
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [unavailable, setUnavailable] = useState(false);
   const [tab, setTab] = useState<'info' | 'enrollments'>('info');
   const [search, setSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
@@ -441,12 +442,17 @@ export function AdminCourseSectionDetail() {
     let active = true;
     setLoading(true);
     setError('');
+    setUnavailable(false);
     api<Section>(`/course-sections/${id}`)
       .then((result) => {
         if (active) setItem(result);
       })
       .catch((cause) => {
-        if (active) setError((cause as Error).message);
+        if (active) {
+          setItem(null);
+          if (isUnavailableResource(cause)) setUnavailable(true);
+          else setError((cause as Error).message);
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -568,6 +574,8 @@ export function AdminCourseSectionDetail() {
       </Link>
       {loading ? (
         <p role="status">Đang tải lớp…</p>
+      ) : unavailable ? (
+        <p>Không tìm thấy lớp học phần hoặc bạn không có quyền xem</p>
       ) : error ? (
         <div role="alert">
           <p>{error}</p>

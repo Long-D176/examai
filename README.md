@@ -1,6 +1,6 @@
 # ExamAI
 
-Hệ thống thi trắc nghiệm có giao diện tiếng Việt cho admin, giảng viên và thí sinh: ngân hàng câu hỏi có duyệt, kỳ thi có chống gian lận, chấm điểm, báo cáo, và AI sinh câu hỏi chờ duyệt. Gồm NestJS API, worker, React SPA, PostgreSQL; chạy bằng Docker Compose.
+Hệ thống thi trắc nghiệm có giao diện tiếng Việt cho kỹ thuật viên, giảng viên và thí sinh, cùng site Admin riêng cho chủ hệ thống (đăng nhập có TOTP): ngân hàng câu hỏi có duyệt, kỳ thi có chống gian lận, chấm điểm, báo cáo, và AI sinh câu hỏi chờ duyệt. Gồm NestJS API, worker, hai React SPA (`apps/web` cho ứng dụng, `apps/owner` cho site Admin), PostgreSQL; chạy bằng Docker Compose.
 
 Tài liệu chi tiết (sản phẩm, kiến trúc, cơ sở dữ liệu, API, vận hành, quyết định, hướng dẫn deploy) nằm trong `docs/`, chỉ giữ ở máy phát triển và không đưa lên GitHub. Trên repo có [hướng dẫn deploy](deploy/README.md) và API mô tả bằng Swagger tại `/api/docs` khi chạy.
 
@@ -16,7 +16,7 @@ pnpm db:migrate
 pnpm db:seed
 ```
 
-Mở http://localhost:5173 hoặc Swagger tại http://localhost:3000/api/docs. Tài khoản demo (chỉ development): `admin@examai.local`, `lecturer@examai.local`, `student@examai.local`; mật khẩu `Demo123!`.
+Mở http://localhost:5173 hoặc Swagger tại http://localhost:3000/api/docs. Tài khoản demo (chỉ development): `admin@examai.local` (kỹ thuật viên), `lecturer@examai.local`, `student@examai.local`; mật khẩu `Demo123!`. Tài khoản Admin demo `owner@examai.local` chỉ được seed khi đặt `OWNER_TOTP_KEY`.
 
 Các lệnh kiểm tra: `pnpm lint` (tsc + ESLint), `pnpm typecheck`, `pnpm test`, `pnpm build`.
 
@@ -46,11 +46,12 @@ Sao lưu: `scripts/backup.ps1` tạo `backups/examai.dump` (kèm `.sha256`, đã
 
 ## Production
 Bản production chạy tại **https://examai.id.vn**:
-- Máy chủ: AWS EC2 t4g.small (ARM, 2 GB RAM, Ubuntu 24.04), `compose.prod.yaml` với Caddy cấp HTTPS Let's Encrypt.
-- AI: Gemini qua endpoint tương thích OpenAI (`AI_MODEL=gemini-3.8-flash`); worker tự thử lại khi gặp 429/503.
+- Máy chủ: AWS EC2 t4g.small (ARM, 2 GB RAM, Ubuntu 24.04), `compose.prod.yaml` với Caddy cấp HTTPS Let's Encrypt. `www.examai.id.vn` chuyển hướng 308 về tên miền chính.
+- Site Admin: **https://admin.examai.id.vn** (đăng nhập có TOTP, `X-Robots-Tag: noindex, nofollow`). Cả hai site có `robots.txt` riêng; CSP không dùng `unsafe-inline`.
+- AI: Gemini qua endpoint tương thích OpenAI (`AI_MODEL=gemini-3.1-flash-lite`); worker tự thử lại khi gặp 429/503.
 - Sao lưu: restic lên Backblaze B2, chạy hằng ngày lúc 02:00 giờ Việt Nam.
 - Bí mật chỉ nằm trên server trong `/etc/examai/` (không có trong repo).
 
-Hướng dẫn dựng lại từ đầu và kế hoạch chi phí nằm ở `docs/DEPLOY_ORACLE_STEP_BY_STEP.md` và `docs/DEPLOY_LOW_COST_PLAN.md` (máy phát triển); script cài server ở `deploy/server-setup.sh`. Auto-deploy qua GitHub Actions đã bật (`DEPLOY_ENABLED=true`): mỗi lần push lên `main` qua CI và Security, workflow Deploy build image ARM/x86 lên GHCR rồi trên server sao lưu, migrate, khởi động bản mới, chạy smoke test đăng nhập, và tự quay về bản cũ nếu lỗi.
+Hướng dẫn dựng lại từ đầu và kế hoạch chi phí nằm ở `docs/DEPLOY_ORACLE_STEP_BY_STEP.md` và `docs/DEPLOY_LOW_COST_PLAN.md` (máy phát triển); script cài server ở `deploy/server-setup.sh`. Auto-deploy qua GitHub Actions đã bật (`DEPLOY_ENABLED=true`): mỗi lần push lên `main` qua CI và Security, workflow Deploy build image ARM64 lên GHCR rồi trên server sao lưu, migrate, khởi động bản mới, chạy smoke test đăng nhập, và tự quay về bản cũ nếu lỗi.
 
 Các tài liệu dùng đường dẫn tương đối để có thể chuyển cả thư mục sang workspace khác. Khi bắt đầu, dùng thư mục này làm project root.

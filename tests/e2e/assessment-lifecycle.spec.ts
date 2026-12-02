@@ -170,6 +170,8 @@ test('ghi thời gian từng câu, báo cáo và công bố kết quả', async 
     // Kỹ thuật viên chỉ thấy số thứ tự câu, không thấy nội dung câu hỏi.
     await expect(page.getByText('Câu 1', { exact: true }).first()).toBeVisible();
     await expect(page.getByText(questionContent, { exact: true })).toHaveCount(0);
+    // Bảng phân tích không lặp "Câu 1" dưới tiêu đề "Câu 1".
+    await expect(page.locator('.analysis-row').first().locator('small', { hasText: /^Câu \d+$/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Công bố kết quả', exact: true })).toHaveCount(0);
     await page.screenshot({ path: 'test-results/screenshots/exam-reports-admin.png', fullPage: true });
     await verifyExamReports(page, prisma, exam.id, section.id);

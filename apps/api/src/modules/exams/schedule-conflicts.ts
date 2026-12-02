@@ -6,6 +6,11 @@ type Window = Pick<Exam, 'opensAt' | 'closesAt'>;
 type ScheduledExam = Window & Pick<Exam, 'id' | 'mode'>;
 const examDetails = { id: true, title: true, mode: true, opensAt: true, closesAt: true } as const;
 
+/** Lấy khóa trước truy vấn đầu tiên để snapshot Serializable thấy giao dịch vừa nhả khóa. */
+export async function lockScheduleWrites(tx: Prisma.TransactionClient) {
+  await tx.$executeRaw`LOCK TABLE "Exam" IN SHARE UPDATE EXCLUSIVE MODE`;
+}
+
 /** Hai khung [mở, đóng) chỉ giao nhau khi cả hai điều kiện đều nghiêm ngặt. */
 export function overlappingWindow({ opensAt, closesAt }: Window) {
   return { opensAt: { lt: closesAt }, closesAt: { gt: opensAt } };

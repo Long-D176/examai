@@ -1,7 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { AuthUser } from '../../shared/auth.types';
 import { AcademicsController } from '../academics/academics.controller';
@@ -180,8 +180,47 @@ describe('cảnh báo trùng lịch và khóa lạc quan', () => {
     await Promise.all([paper(left.id), paper(right.id)]);
     const [a, b] = await Promise.all([examApi.publishPreview(left.id, teacher), examApi.publishPreview(right.id, teacher)]);
     await race(examApi.publish(left.id, { previewToken: a.token }, teacher), examApi.publish(right.id, { previewToken: b.token }, teacher), {
-      code: 'EXAM_SCHEDULE_CONFLICT', details: { conflicts: expect.arrayContaining([expect.objectContaining({ lecturerId: teacher.id })]) },
+      code: 'EXAM_SCHEDULE_CONFLICT', details: { conflicts: expect.arrayContaining([
+        expect.objectContaining({ studentId: student.id }),
+        expect.objectContaining({ lecturerId: teacher.id }),
+      ]) },
     });
+    const persisted = await prisma.exam.findMany({
+      where: { id: { in: [left.id, right.id] } },
+      orderBy: { status: 'asc' },
+      select: { status: true, _count: { select: { candidates: true, questions: true } } },
+    });
+    expect(persisted).toEqual([
+      { status: 'DRAFT', _count: { candidates: 0, questions: 0 } },
+      { status: 'PUBLISHED', _count: { candidates: 1, questions: 1 } },
+    ]);
+  });
+
+  it.each([
+    ['P2034', undefined, 12],
+    ['P2010', '40001', 13],
+    ['P2010', '40P01', 14],
+  ] as const)('kiểm tra lại lịch sau lỗi giao dịch %s %s', async (code, sqlState, slot) => {
+    const draft = await fixtureExam(slot);
+    const other = await fixtureExam(slot, { creatorId: otherTeacher.id });
+    await paper(draft.id);
+    const { token: previewToken } = await examApi.publishPreview(draft.id, teacher);
+    const transaction = vi.spyOn(prisma, '$transaction').mockImplementationOnce(async () => {
+      await prisma.exam.update({
+        where: { id: other.id }, data: { status: 'PUBLISHED', candidates: { create: { studentId: student.id } } },
+      });
+      throw new Prisma.PrismaClientKnownRequestError('Lỗi giao dịch mô phỏng', {
+        code, clientVersion: 'test', meta: sqlState ? { code: sqlState } : undefined,
+      });
+    });
+    try {
+      await conflict(examApi.publish(draft.id, { previewToken }, teacher), {
+        code: 'EXAM_SCHEDULE_CONFLICT', details: { conflicts: [{ studentId: student.id, exam: { id: other.id } }] },
+      });
+      expect(transaction).toHaveBeenCalledTimes(2);
+    } finally {
+      transaction.mockRestore();
+    }
   });
 
   it('cảnh báo trước khi bổ sung một thí sinh, bỏ qua quyền đã thu hồi', async () => {

@@ -12,7 +12,9 @@ import { assessQuestionQuality, nearDuplicatePairs } from '../questions/question
 import { notifyAuthorChanged, notifyExamPublished, notifyLifecycle, notifyRosterChanged } from '../notifications/notices';
 import { isTransactionConflict, retryOnTransactionConflict } from '../../shared/transaction-conflict';
 import { nextUpdatedAt } from '../../shared/edit-version';
-import { checkScheduleConflicts, responsibleLecturers } from './schedule-conflicts';
+import { checkScheduleConflicts, lockScheduleWrites, responsibleLecturers } from './schedule-conflicts';
+
+const SCHEDULE_WRITE_TIMEOUT_MS = 60_000;
 
 export function examChanged() {
   return new ConflictException({ code: 'EXAM_CHANGED', message: 'Dữ liệu kỳ thi đã thay đổi. Hãy tải lại bản mới trước khi lưu.' });
@@ -31,6 +33,7 @@ export class ExamsService {
   async lifecycle(id: string, actor: AuthUser, action: 'DRAIN' | 'FORCE' | 'PAUSE' | 'RESUME' | 'DELETE' | 'FREEZE' | 'UNFREEZE', reason: string, confirmation?: string, confirmScheduleConflicts?: boolean) {
     if (reason.trim().length < 3) throw new BadRequestException('Cần nhập lý do ít nhất 3 ký tự');
     const run = () => this.prisma.$transaction(async (tx) => {
+      if (action === 'UNFREEZE') await lockScheduleWrites(tx);
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
       const exam = await tx.exam.findUnique({ where: { id } });
       if (!exam) throw new NotFoundException('Không tìm thấy kỳ thi');
@@ -99,7 +102,7 @@ export class ExamsService {
       // Kỳ thi bị xóa thì thông báo về nó cũng bị xóa theo (FK cascade); chỉ báo khi kỳ thi còn tồn tại.
       if (action !== 'DELETE') await notifyLifecycle(tx, exam, action, actor.id, audit.id, { frozenAt: exam.frozenAt ?? clock.now, extendedSeconds });
       return { success: true, action, finalized, extendedSeconds, extendedAttempts };
-    }, { timeout: 60000, isolationLevel: action === 'UNFREEZE' ? Prisma.TransactionIsolationLevel.Serializable : undefined });
+    }, { timeout: SCHEDULE_WRITE_TIMEOUT_MS, isolationLevel: action === 'UNFREEZE' ? Prisma.TransactionIsolationLevel.Serializable : undefined });
     return action === 'UNFREEZE' ? retryOnTransactionConflict(run) : run();
   }
 
@@ -183,9 +186,9 @@ export class ExamsService {
   }
 
   async publish(id: string, actor: AuthUser, previewToken?: string, confirmScheduleConflicts?: boolean) {
-    // Trước đây chỉ thử lại P2034; khóa advisory chạy qua $executeRaw nên xung đột thường báo P2010 và không được thử lại.
     try {
       return await retryOnTransactionConflict(() => this.prisma.$transaction(async (tx) => {
+          await lockScheduleWrites(tx);
           await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
           const exam = await tx.exam.findFirst({
             where: { id, ...ExamsService.accessWhere(actor.id), status: 'DRAFT' },
@@ -233,7 +236,7 @@ export class ExamsService {
           await recordAudit(tx, { data: { actorId: actor.id, action: 'Công bố kỳ thi và chốt danh sách thí sinh', entityType: 'Kỳ thi', entityId: id, diff: { type: exam.type, sectionCount: sectionIds.length, candidateCount: studentIds.length } } });
           await notifyExamPublished(tx, exam, studentIds, actor.id);
           return tx.exam.update({ where: { id }, data: { status: 'PUBLISHED', publishedAt: new Date(), updatedAt: nextUpdatedAt(exam.updatedAt) }, include: { _count: { select: { scopes: true, candidates: true, questions: true } } } });
-        }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
+        }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: SCHEDULE_WRITE_TIMEOUT_MS }));
     } catch (error) {
       if (isTransactionConflict(error)) throw new ConflictException('Không thể công bố do dữ liệu thay đổi đồng thời');
       throw error;
@@ -266,6 +269,7 @@ export class ExamsService {
   async reconcileCandidates(id: string, actor: AuthUser, dto: ReconcileCandidatesDto) {
     if (!dto.reason.trim()) throw new BadRequestException('Cần nhập lý do điều chỉnh');
     return retryOnTransactionConflict(() => this.prisma.$transaction(async (tx) => {
+    if (!dto.preview) await lockScheduleWrites(tx);
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
     const exam = await tx.exam.findFirst({ where: { id, ...ExamsService.accessWhere(actor.id) }, include: { scopes: true } });
     if (!exam) throw new NotFoundException('Không tìm thấy kỳ thi');
@@ -301,6 +305,6 @@ export class ExamsService {
       await recordAudit(tx, { data: { actorId: actor.id, action: 'Điều chỉnh danh sách thí sinh', entityType: 'Kỳ thi', entityId: id, diff: { ...diff, reason: dto.reason } } });
       await notifyRosterChanged(tx, exam, add, revoke, actor.id, undefined, add.filter(studentId => existingByStudent.has(studentId)));
       return diff;
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: dto.preview ? undefined : SCHEDULE_WRITE_TIMEOUT_MS }));
   }
 }

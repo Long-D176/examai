@@ -1,5 +1,6 @@
 import ExcelJS from '../../apps/api/node_modules/exceljs';
 import { expect, type Page } from '@playwright/test';
+import { chooseSubject } from '../subject-combobox';
 
 export type LecturerSubjectFixture = { code: string; name: string };
 
@@ -66,7 +67,8 @@ export async function importLecturerSubjects(page: Page, owner: boolean, email: 
   if (screenshots) await subjectScreenshots(page, owner ? 'owner' : 'admin', 'preview-warning');
   await dialog.getByRole('button', { name: 'Sửa môn dòng 2', exact: true }).click();
   const editor = dialog.locator('.subject-edit');
-  await editor.getByRole('radio', { name: `${subjects[1].code} · ${subjects[1].name}`, exact: true }).check();
+  await chooseSubject(editor.getByRole('button', { name: /^Chọn môn cho/ }), { label: subjects[1].code });
+  await expect(editor.getByRole('button', { name: /^Chọn môn cho/ })).toContainText(subjects[1].name);
   await editor.getByRole('searchbox').fill(subjects[0].code.slice(0, -1));
   if (screenshots) await subjectScreenshots(page, owner ? 'owner' : 'admin', 'edit-row');
   const response = page.waitForResponse(response => response.url().endsWith('/import/preview') && response.request().method() === 'POST');

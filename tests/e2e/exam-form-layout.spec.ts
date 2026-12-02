@@ -33,7 +33,7 @@ test('form tạo kỳ thi gọn và các trường được căn theo hàng', as
   expect(centralBox!.height).toBeLessThanOrEqual(56);
   // Hai ô lịch thi thẳng cột với ô "Tên kỳ thi" và "Môn học" bên dưới.
   const titleControl = form.locator('.field').filter({ has: page.getByText('Tên kỳ thi', { exact: true }) }).locator('input').first();
-  const subjectControl = form.locator('.field').filter({ has: page.getByText('Môn học', { exact: true }) }).locator('select').first();
+  const subjectControl = form.locator('.field').filter({ has: page.getByText('Môn học', { exact: true }) }).locator('.subject-filter-trigger').first();
   const [titleBox, subjectBox] = await Promise.all([titleControl.boundingBox(), subjectControl.boundingBox()]);
   expect(Math.abs(centralBox!.x - titleBox!.x)).toBeLessThan(2);
   expect(Math.abs(centralBox!.width - titleBox!.width)).toBeLessThan(2);
@@ -49,7 +49,7 @@ test('form tạo kỳ thi gọn và các trường được căn theo hàng', as
       form
         .locator('.field')
         .filter({ has: page.getByText(label, { exact: true }) })
-        .locator('input, select')
+        .locator('input:not([type="hidden"]):not(.scb-validation), select, .subject-filter-trigger')
         .first();
     const [leftBox, rightBox] = await Promise.all([
       fieldControl(leftLabel).boundingBox(),

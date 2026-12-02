@@ -167,7 +167,9 @@ test('ghi thời gian từng câu, báo cáo và công bố kết quả', async 
     await page.goto('/admin/reports');
     await expect(page.getByRole('combobox', { name: 'Môn học', exact: true })).toBeVisible();
     await page.getByRole('link', { name: `Xem báo cáo ${title}`, exact: true }).click();
-    await expect(page.getByText(questionContent, { exact: true }).first()).toBeVisible();
+    // Kỹ thuật viên chỉ thấy số thứ tự câu, không thấy nội dung câu hỏi.
+    await expect(page.getByText('Câu 1', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(questionContent, { exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Công bố kết quả', exact: true })).toHaveCount(0);
     await page.screenshot({ path: 'test-results/screenshots/exam-reports-admin.png', fullPage: true });
     await verifyExamReports(page, prisma, exam.id, section.id);

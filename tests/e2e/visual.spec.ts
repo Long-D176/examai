@@ -16,6 +16,10 @@ test('chụp ba màn hình chính', async ({ page }) => {
   await page.screenshot({ path: 'test-results/visual/student-attempt.png', fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
+  // Tải lại trang làm mất toàn màn hình; đề chỉ được tải lại sau khi bật lại.
+  const fullscreen = page.getByRole('button', { name: 'Bật toàn màn hình' });
+  await fullscreen.or(page.locator('.question-stage')).first().waitFor();
+  if (await fullscreen.isVisible()) await fullscreen.click();
   await page.locator('.question-stage').waitFor();
   await page.screenshot({ path: 'test-results/visual/student-attempt-mobile.png', fullPage: true });
 });

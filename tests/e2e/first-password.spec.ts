@@ -17,7 +17,7 @@ test('tài khoản mới bắt buộc đổi mật khẩu trước khi vào ứn
     await page.getByRole('button', { name: 'Đổi mật khẩu', exact: true }).click();
     await expect(page.getByText('Hãy nhập mật khẩu hiện tại, mật khẩu mới và xác nhận mật khẩu mới.')).toBeVisible();
     await page.route('**/api/v1/auth/me', async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 600));
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
       await route.continue();
     }, { times: 1 });
     await page.reload({ waitUntil: 'domcontentloaded' });

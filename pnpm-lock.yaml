@@ -10,7 +10,8 @@ overrides:
   source-map-js@>=1.0.0 <1.2.2: 1.2.2
   deepmerge-ts@<8.0.0: 8.0.2
   effect: 3.22.1
-  minimatch@9.0.9: 11.0.1
+  minimatch@9.0.9: 11.0.7
+  minimatch@>=11.0.0 <11.0.7: 11.0.7
   uuid@8.3.2: 11.1.1
   cross-spawn@>=7.0.0 <7.1.0: 7.1.2
 
@@ -2804,9 +2805,9 @@ packages:
     engines: {node: '>=4.0.0'}
     hasBin: true
 
-  minimatch@11.0.1:
-    resolution: {integrity: sha512-t+Vn6DX4wPCxS23y03C0uhF7S1jpi1GfqPrnlEipCJaA2ykiNbMkVlDutZtmvLfRcUN6R8AYVlzTsQrT4RZoLQ==}
-    engines: {node: 18 || 20 || >=22}
+  minimatch@11.0.7:
+    resolution: {integrity: sha512-Tnk+M9mPjqKDZlUd77eMSjPjhnlBIa1mABOwetMryIshUwi1YmOBdGFfQnHgn4Z8A66eLT8ENzJrxwYmKfqrZg==}
+    engines: {node: 20 || >=22}
 
   minimatch@3.1.5:
     resolution: {integrity: sha512-VgjWUsnnT6n+NUk6eZq77zeFdpW2LWDzP6zFGrCbHXiYNul5Dzqk2HHQ5uFH2DNW5Xbp8+jVzaeNt94ssEEl4w==}
@@ -4780,7 +4781,7 @@ snapshots:
       debug: 4.4.3
       fast-glob: 3.3.3
       is-glob: 4.0.3
-      minimatch: 11.0.1
+      minimatch: 11.0.7
       semver: 7.8.6
       ts-api-utils: 2.5.0(typescript@5.9.2)
       typescript: 5.9.2
@@ -6236,7 +6237,7 @@ snapshots:
 
   mime@2.6.0: {}
 
-  minimatch@11.0.1:
+  minimatch@11.0.7:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.1.0

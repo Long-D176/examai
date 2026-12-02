@@ -21,8 +21,8 @@ COPY . .
 RUN pnpm --filter @examai/web build
 FROM nginx:stable-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
 # Base image ghim theo digest: nâng gói Alpine để nhận bản vá bảo mật mới (Trivy chặn High/Critical).
-# OpenSSL CVE-2026-124709: ghi bản tối thiểu để CI không dùng lại layer apk cũ đã cache.
-RUN apk upgrade --no-cache && apk add --no-cache 'libcrypto3>=3.5.9-r2' 'libssl3>=3.5.9-r2'
+# OpenSSL CVE-2026-124709, CVE-2026-107494: ghi bản tối thiểu để CI không dùng lại layer apk cũ đã cache.
+RUN apk upgrade --no-cache && apk add --no-cache 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0'
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80

@@ -23,12 +23,13 @@ test('publish confirmation lists malformed question and stays disabled', async (
     await expect(page.locator('.app-shell')).toBeVisible();
     await page.goto(`/lecturer/exams/${exam.id}?step=4`);
     await expect(page.getByText('Câu hỏi cần xử lý trước khi công bố')).toBeVisible();
-    await expect(page.getByRole('listitem').filter({ hasText: question.id })).toContainText('Cần đúng 4 phương án');
+    await expect(page.getByRole('listitem').filter({ hasText: 'Câu kiểm thử thiếu phương án?' })).toContainText('Cần đúng 4 phương án');
+    await expect(page.getByRole('listitem').filter({ hasText: question.id })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Công bố kỳ thi/ })).toBeDisabled();
     await page.screenshot({ path: 'test-results/question-quality-publish.png', fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
     if (await page.locator('.sidebar-close').isVisible()) await page.locator('.sidebar-close').evaluate((element) => (element as HTMLElement).click());
-    await expect(page.getByRole('listitem').filter({ hasText: question.id })).toBeVisible();
+    await expect(page.getByRole('listitem').filter({ hasText: 'Câu kiểm thử thiếu phương án?' })).toBeVisible();
     await page.screenshot({ path: 'test-results/question-quality-publish-mobile.png', fullPage: true });
   } finally { await prisma.$disconnect(); }
 });

@@ -54,8 +54,8 @@ RUN pnpm --filter @examai/api deploy --prod --legacy --ignore-scripts /out \
   && test -f /out/node_modules/argon2/prebuilds/linux-x64/argon2.musl.node
 
 FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
-# OpenSSL CVE-2026-124709: ghi bản tối thiểu để CI không dùng lại layer apk cũ đã cache.
-RUN apk upgrade --no-cache && apk add --no-cache 'libcrypto3>=3.5.9-r2' 'libssl3>=3.5.9-r2'
+# OpenSSL CVE-2026-124709, CVE-2026-107494: ghi bản tối thiểu để CI không dùng lại layer apk cũ đã cache.
+RUN apk upgrade --no-cache && apk add --no-cache 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0'
 # Runtime chỉ gọi node; bỏ công cụ quản lý gói đi kèm base image.
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
   /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg \

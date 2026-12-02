@@ -1,4 +1,6 @@
-import { spreadsheetCell } from '@examai/contracts/spreadsheet';
+/** Giữ kiểu số, thêm dấu nháy khi bảng tính có thể hiểu ô văn bản là công thức (cùng quy tắc với packages/contracts/spreadsheet.js). */
+const spreadsheetCell = (value: string | number | null) =>
+  typeof value === 'string' && /^[=+@\t\r-]/u.test(value) ? `'${value}` : value;
 
 export function toCsv(headings: string[], rows: (string | number | null)[][]): string {
   const cell = (value: string | number | null) => {

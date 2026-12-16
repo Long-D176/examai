@@ -1,0 +1,60 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ExamAI · Đánh giá độc lập</title>
+<style>
+body{font:16px/1.6 system-ui;background:#f2f5fa;color:#15274b;margin:0 auto;padding:1rem;max-width:850px}
+article,header{background:white;border:1px solid #d6dfef;padding:1.3rem;border-radius:14px;margin-bottom:1rem}
+header,nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.7rem}
+button,select,textarea{font:inherit;padding:.5rem .75rem;border:1px solid #acbad1;border-radius:8px;background:white;color:inherit}
+button{cursor:pointer}button.primary{background:#184ed4;color:white}button:disabled{opacity:.5}
+textarea{box-sizing:border-box;width:100%}label{display:block;margin:.7rem 0}p,li,h2{white-space:pre-wrap;overflow-wrap:anywhere}h2{font-size:1.15rem}
+summary{cursor:pointer;font-weight:600}#source{max-height:35vh;overflow:auto}#status{color:#174f9a}input{width:18px;height:18px}
+</style>
+<header><strong id="progress"></strong><button id="download">Xuất phiếu JSON</button></header>
+<article><nav><button id="prev">Trước</button><select id="jump" aria-label="Chọn câu"></select><button id="next">Sau</button></nav>
+<p id="status" role="status"></p>
+<details open><summary>Học liệu</summary><p id="source"></p></details>
+<h2 id="question"></h2><ol type="A" id="options"></ol>
+<label>Đáp án tự chọn <select id="answer"><option value="">Chọn đáp án</option><option>A</option><option>B</option><option>C</option><option>D</option><option value="unknown">Không xác định duy nhất</option></select></label>
+<label>Độ khó tự đánh giá <select id="difficulty"><option value="">Chọn mức</option><option value="easy">Dễ</option><option value="medium">Trung bình</option><option value="hard">Khó</option></select></label>
+<button class="primary" id="reveal">Đối chiếu đáp án</button>
+<section hidden id="grading"><p id="solution"></p><b>Đánh dấu từng tiêu chí đạt. Mục bỏ trống được tính là chưa đạt.</b>
+<div id="criteria"></div><label>Quyết định <select id="decision"><option value="">Chọn kết luận</option><option value="use">Dùng ngay</option><option value="minor">Sửa nhẹ</option><option value="major">Sửa lớn</option><option value="reject">Loại</option></select></label>
+<label>Nhận xét chuyên môn<textarea id="note" rows="3"></textarea></label>
+<button class="primary" id="save">Lưu và tiếp tục</button></section></article>
+<p>Phiếu hoạt động ngoại tuyến. Dùng cùng trình duyệt và tên tệp để tiếp tục. Xuất phiếu sau mỗi buổi. Không ghi dữ liệu cá nhân vào nhận xét.</p>
+<script>
+const session=__SESSION__;
+const el=id=>document.getElementById(id), items=session.items, storage=session.run+session.reviewer;
+let grades={}, index=0;
+try{grades=JSON.parse(localStorage.getItem(storage)||'{}')}catch{}
+const labels=['Kiến thức và khóa đáp án chính xác','Chỉ một phương án đúng','Nguồn đủ căn cứ','Diễn đạt rõ ràng','Phương án nhiễu hợp lý','Lời giải đúng và hữu ích'];
+const checks=labels.map(text=>{const label=document.createElement('label'),box=document.createElement('input');box.type='checkbox';label.append(box,' '+text);el('criteria').append(label);return box});
+function render(i){
+ index=i; const q=items[i], g=grades[q.code];
+ el('progress').textContent='ExamAI · '+session.reviewer+' · Đã chấm '+Object.keys(grades).length+'/'+items.length;
+ el('jump').replaceChildren(...items.map((it,n)=>new Option('Câu '+(n+1)+(grades[it.code]?' ✓':''),n)));el('jump').value=i;
+ el('prev').disabled=i===0;el('next').disabled=i===items.length-1;
+ el('status').textContent='';el('source').textContent=q.context;el('question').textContent=q.question;
+ el('options').replaceChildren(...q.options.map(text=>{let li=document.createElement('li');li.textContent=text;return li}));
+ for(const k of ['answer','difficulty','decision','note'])el(k).value=g?.[k]||'';
+ checks.forEach((b,j)=>b.checked=!!g?.criteria[j]);
+ el('solution').textContent='';el('grading').hidden=true;el('reveal').hidden=false;
+ el('answer').disabled=el('difficulty').disabled=false;if(g)reveal();window.scrollTo(0,0);
+}
+function reveal(){
+ if(!el('answer').value||!el('difficulty').value)return alert('Hãy tự chọn đáp án và độ khó trước.');
+ el('answer').disabled=el('difficulty').disabled=true;el('reveal').hidden=true;el('grading').hidden=false;
+ el('solution').textContent='Đáp án được đề xuất · '+items[index].answer+' — '+items[index].explanation;
+}
+el('reveal').onclick=reveal;el('jump').onchange=e=>render(+e.target.value);el('prev').onclick=()=>render(index-1);el('next').onclick=()=>render(index+1);
+el('save').onclick=()=>{
+ const g=Object.fromEntries(['answer','difficulty','decision','note'].map(k=>[k,el(k).value]));g.criteria=checks.map(b=>b.checked);
+ if(!g.decision||(g.decision==='use'&&!g.criteria.every(Boolean)))return alert('Chọn kết luận. Chỉ dùng ngay khi đạt đủ sáu tiêu chí.');
+ grades[items[index].code]=g;let msg='Đã lưu trên trình duyệt.';
+ try{localStorage.setItem(storage,JSON.stringify(grades))}catch{msg='Trình duyệt không lưu được. Hãy xuất phiếu trước khi đóng.'}
+ let next=items.findIndex((q,i)=>i>index&&!grades[q.code]);if(next<0)next=items.findIndex(q=>!grades[q.code]);
+ render(next<0?index:next);el('status').textContent=msg+(next<0?' Đã hoàn tất. Hãy xuất phiếu JSON.':'');
+};
+el('download').onclick=()=>{const link=document.createElement('a');link.download=session.reviewer+'.json';link.href=URL.createObjectURL(new Blob([JSON.stringify({reviewer:session.reviewer,run:session.run,grades})],{type:'application/json'}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)};
+render(Math.max(0,items.findIndex(q=>!grades[q.code])));
+</script></html>

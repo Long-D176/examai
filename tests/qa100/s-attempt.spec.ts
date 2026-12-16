@@ -132,16 +132,20 @@ test('S03 thứ tự câu và phương án giữ nguyên sau refresh và đăng 
   expect(await page.locator('.answer-option').allTextContents()).toEqual(displayed);
   expect(order(await (await page.request.get(`${prefix}/attempts/${attempt.attempt_id}`)).json())).toEqual(order(attempt));
   expect((await page.request.post(`${prefix}/auth/logout`, { headers: { 'x-csrf-token': csrf } })).status()).toBe(201);
-  await login(page, 'student@examai.local'); await page.goto(url);
+  // Keep the device cookie across logout, as the browser does on the same computer.
+  await authenticate(page.request, 'student');
+  await page.goto(url);
   await expect(page.locator('.answer-option')).toHaveCount(4);
   expect(await page.locator('.answer-option').allTextContents()).toEqual(displayed);
   expect(order(await (await page.request.get(`${prefix}/attempts/${attempt.attempt_id}`)).json())).toEqual(order(attempt));
 });
 
 test('S12 sinh viên khác không đọc ghi hoặc nộp lượt thi của chủ sở hữu', async ({ request, playwright }) => {
-  const student = await authenticate(request, 'student');
-  const exam = await demoExam();
-  const attempt = await (await request.post(`${prefix}/exams/${exam.id}/attempts`, { headers: student.headers })).json();
+  const exam = await createStoryExam(request, 'QA100 S12 quyền truy cập');
+  const owner = await authenticate(request, 'student');
+  const started = await request.post(`${prefix}/exams/${exam.id}/attempts`, { headers: owner.headers });
+  expect(started.status()).toBe(201);
+  const attempt = await started.json();
   const admin = await authenticate(request);
   const email = `qa100-idor-${randomUUID()}@test.local`;
   expect((await request.post(`${prefix}/users`, { headers: admin.headers, data: { email, password: `${password}Initial`, displayName: 'Sinh viên kiểm tra quyền', role: 'STUDENT' } })).status()).toBe(201);

@@ -33,6 +33,7 @@ x-app-env: &app-env
   AI_SLOT_CONCURRENCY: ${AI_SLOT_CONCURRENCY:-2}
   # Gemini: kiểm 3 phương án sai song song (cùng prompt với separate nên chất lượng như nhau) — đo 2026-11-29: 111 s → 50 s/5 câu.
   AI_DISTRACTOR_CHECK: ${AI_DISTRACTOR_CHECK:-parallel}
+  AI_ENHANCED_REVIEW: ${AI_ENHANCED_REVIEW:-false}
   AI_REQUEST_TIMEOUT_MS: ${AI_REQUEST_TIMEOUT_MS:-}
   # Giữ dự phòng mặc định: nếu runtime.env vẫn để AI_MODEL=gemini-3.8-flash (hay treo) thì vẫn còn flash-lite.
   # Trùng với AI_MODEL thì createProvider tự bỏ bản trùng.

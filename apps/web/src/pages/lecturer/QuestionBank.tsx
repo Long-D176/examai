@@ -6,6 +6,7 @@ import { AlertTriangle, Archive, CheckCircle2, ChevronLeft, ChevronRight, FileQu
 import { splitEmbeddedOptions } from '../../question-format';
 import { api } from '../../api';
 import { difficultyLabel } from '../../format';
+import { BankInsights } from './Insights';
 import type { ErrorProp, Question, Subject, User } from '../../types';
 import { Badge, Empty, Modal, Notice, PageIntro, QuestionStemDetail, TableSkeleton } from '../../ui';
 import { useLatest } from '../../hooks';
@@ -288,6 +289,7 @@ export function QuestionBank({ user, setError }: { user: User } & ErrorProp) {
               <div className="question-detail-meta"><div><strong>{focusedQuestion.id.slice(0, 8).toUpperCase()}</strong><Badge value={focusedQuestion.status}/></div><span>Độ khó <b>{difficultyLabel(focusedQuestion.difficulty)}</b>{focusedQuestion.difficultySource === 'AI' && <span className="qi-ai-label">AI đề xuất{focusedQuestion.aiAudit?.importDifficulty?.model === 'mock' ? ' · mock (demo)' : ''}</span>}</span><span>Nguồn <b>{focusedQuestion.source ?? 'Tạo thủ công'}</b></span><span>Tác giả <b>{focusedQuestion.owner?.displayName ?? (focusedQuestion.ownerId === user.id ? user.displayName : 'Giảng viên')}</b></span></div>
               <QuestionStemDetail content={focusedQuestion.content} contentHtml={focusedQuestion.contentHtml} options={focusedQuestion.options} />
               {focusedQuestion.status === 'DRAFT' && focusedQuestion.reviewComment && <section aria-label="Lý do từ chối" className="notice warning question-review-comment"><AlertTriangle size={17} aria-hidden="true" /><div><strong>Câu hỏi bị từ chối</strong><p>{focusedQuestion.reviewComment}</p></div></section>}
+              {focusedQuestion.ownerId === user.id && <BankInsights key={`insights:${focusedQuestion.id}:${focusedQuestion.version}`} id={focusedQuestion.id} />}
               <SimilarQuestions key={`${focusedQuestion.id}:${focusedQuestion.version}`} endpoint={`/questions/${focusedQuestion.id}/similar`} />
               {focusedQuestion.context?.trim() && <section className="question-context" aria-label="Trích đoạn nguồn"><h3>Trích đoạn nguồn</h3><p>{focusedQuestion.context}</p></section>}
               {!!focusedQuestion.qualityIssues?.length && <section aria-label="Cảnh báo chất lượng câu hỏi" className="notice warning question-quality"><AlertTriangle size={17} aria-hidden="true" /><div><strong>Kiểm tra chất lượng câu hỏi</strong><ul>{focusedQuestion.qualityIssues.map((issue) => <li key={issue.code}>{issue.severity === 'ERROR' ? 'Lỗi chặn duyệt' : 'Cần kiểm tra'}: {issue.message}</li>)}</ul></div></section>}

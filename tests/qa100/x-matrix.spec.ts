@@ -68,7 +68,7 @@ test('X01 ma trận quyền mọi endpoint × khách, SV, GV, Admin và GV khác
   const otherLogin = await other.post(`${prefix}/auth/login`, { data: { email: story.lecturer.email, password: userPassword } });
   const csrf = (await otherLogin.json()).csrfToken;
   const probes: [string, string, object?][] = [
-    ['GET', `/exams/${exam.id}`], ['PATCH', `/exams/${exam.id}`, { title: 'X01 chiếm quyền', subjectId: exam.subjectId, semesterId: exam.semesterId, type: 'CLASS_BASED', mode: 'ASYNCHRONOUS', opensAt: exam.opensAt, closesAt: exam.closesAt, durationSeconds: 900, maxAttempts: 1 }], ['POST', `/exams/${exam.id}/lifecycle`, { action: 'PAUSE', reason: 'X01 thử thao tác trái phép' }],
+    ['GET', `/exams/${exam.id}`], ['PATCH', `/exams/${exam.id}`, { expectedUpdatedAt: exam.updatedAt, title: 'X01 chiếm quyền', subjectId: exam.subjectId, semesterId: exam.semesterId, type: 'CLASS_BASED', mode: 'ASYNCHRONOUS', opensAt: exam.opensAt, closesAt: exam.closesAt, durationSeconds: 900, maxAttempts: 1 }], ['POST', `/exams/${exam.id}/lifecycle`, { action: 'PAUSE', reason: 'X01 thử thao tác trái phép' }],
     ['DELETE', `/exams/${exam.id}/draft`], ['GET', `/exams/${exam.id}/attempts`], ['GET', `/exams/${exam.id}/statistics`], ['GET', `/exams/${exam.id}/question-times`],
     ['POST', `/exams/${exam.id}/publish-results`, { showScore: true, showAnswers: true, showExplanations: true }], ['GET', `/exams/${exam.id}/candidates`], ['GET', `/exams/${exam.id}/events`],
     ['GET', `/questions/${questionId}`], ['GET', `/questions/${questionId}/similar`], ['POST', `/questions/${questionId}/archive`],

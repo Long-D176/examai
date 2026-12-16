@@ -7,6 +7,7 @@ import { resolve } from 'node:path';
  * Golden test (ml/tests/golden/prompt_cases.json) bảo đảm hai phía dựng prompt giống hệt.
  */
 export type PromptSpec = {
+  enhanced_review?: string;
   version: number;
   system_prompt: string;
   user_fields: { subject: string; topic: string; difficulty: string };
@@ -357,23 +358,35 @@ export function buildBatchedDistractorMessages(context: string, question: string
   const spec = batchedDistractorSpec();
   return [{ role: 'system', content: spec.system_prompt }, { role: 'user', content: `${loadSpec().context_header}\n${normalizeText(context, true)}\nCÂU HỎI: ${normalizeText(question)}\n${options.map((o, i) => i === answer ? '' : `${loadSpec().answer_letters[i]}. ${normalizeText(o)}`).filter(Boolean).join('\n')}\n${spec.instruction}` }];
 }
-export function parseBatchedDistractorCheck(text: string, context: string, letters: string[]): string[] | null {
+export type OptionEvidence = { supported: boolean; quote: string };
+
+export function parseBatchedEvidence(text: string, letters: string[]): Record<string, OptionEvidence> | null {
   try {
     const clean = text.replace(/<think>[\s\S]*?<\/think>/g, '').replace(/```(?:json)?/g, '').trim();
     const rows: unknown = JSON.parse(clean);
     if (!Array.isArray(rows) || rows.length !== letters.length) return null;
-    const seen = new Set<string>(); const supported: string[] = [];
+    const seen = new Set<string>(); const results: Record<string, OptionEvidence> = {};
     for (const row of rows) {
       if (!row || !letters.includes(row.letter) || seen.has(row.letter) || typeof row.supported !== 'boolean' || typeof row.quote !== 'string') return null;
       seen.add(row.letter);
-      if (row.supported && evidenceFound(row.quote, context)) supported.push(row.letter);
+      results[row.letter] = { supported: row.supported, quote: row.quote };
     }
-    return supported;
+    return results;
   } catch { return null; }
+}
+
+export function parseBatchedDistractorCheck(text: string, context: string, letters: string[]): string[] | null {
+  const rows = parseBatchedEvidence(text, letters);
+  return rows && Object.keys(rows).filter(key => rows[key].supported && evidenceFound(rows[key].quote, context));
 }
 
 /** true: phương án sai được khẳng định đúng VÀ câu trích có thật; null: không parse được. */
 export function parseDistractorCheck(text: string, context: string): boolean | null {
+  const row = parseOptionEvidence(text);
+  return row && row.supported && evidenceFound(row.quote, context);
+}
+
+export function parseOptionEvidence(text: string): OptionEvidence | null {
   let value: unknown;
   try {
     value = extractJsonObject(text);
@@ -383,7 +396,7 @@ export function parseDistractorCheck(text: string, context: string): boolean | n
   const obj = (value ?? {}) as Record<string, unknown>;
   if (typeof obj.dung !== 'boolean') return null;
   const trich = typeof obj.trich === 'string' ? obj.trich : '';
-  return obj.dung && evidenceFound(trich, context);
+  return { supported: obj.dung, quote: trich };
 }
 
 /** Đáp án đúng dài hơn length_ratio_max lần phương án sai dài nhất. */

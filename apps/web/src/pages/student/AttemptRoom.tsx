@@ -683,7 +683,9 @@ export function AttemptRoom({ setError }: ErrorProp) {
                 {review.map((question, index) => {
                   const state = reviewState(question);
                   if (reviewFilter !== 'all' && state !== reviewFilter) return null;
-                  const source = attempt.questions.find((item) => item.attempt_question_id === question.attempt_question_id);
+                  const source = question.options
+                    ? { ...question, options: question.options }
+                    : attempt.questions.find((item) => item.attempt_question_id === question.attempt_question_id);
                   return (
                     <article key={question.attempt_question_id} className={`review-card ${state ?? ''}`}>
                       <header>

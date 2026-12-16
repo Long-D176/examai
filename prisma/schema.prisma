@@ -349,6 +349,8 @@ model Question {
   examSnapshots     ExamQuestion[]
   examSelections    ExamSelection[]
   acceptedCandidate AiGeneratedCandidate?
+  revisions         QuestionRevision[]
+  insights          AiInsight[]
 
   @@unique([source, externalId])
   @@index([subjectId, difficulty, status])
@@ -741,6 +743,8 @@ model AiJobDocument {
 }
 
 model AiGeneratedCandidate {
+  revision           Int             @default(1)
+  feedback           AiFeedback[]
   id                 String          @id @default(uuid()) @db.Uuid
   jobId              String          @db.Uuid
   payload            Json
@@ -756,4 +760,54 @@ model AiGeneratedCandidate {
   acceptedQuestion   Question?       @relation(fields: [acceptedQuestionId], references: [id], onDelete: SetNull)
 
   @@unique([jobId, slot])
+}
+
+model AiFeedback {
+  id          String @id @default(uuid()) @db.Uuid
+  candidateId String @db.Uuid
+  candidate   AiGeneratedCandidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  revision    Int
+  actorId     String @db.Uuid
+  action      String
+  reason      String?
+  before      Json
+  createdAt   DateTime @default(now())
+  @@unique([candidateId, revision])
+}
+
+model QuestionRevision {
+  id         String @id @default(uuid()) @db.Uuid
+  questionId String @db.Uuid
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  version    Int
+  actorId    String @db.Uuid
+  before     Json
+  createdAt  DateTime @default(now())
+  @@unique([questionId, version])
+}
+
+model AiInsight {
+  id           String @id @default(uuid()) @db.Uuid
+  key          String @unique
+  kind         String
+  ownerId      String @db.Uuid
+  questionId   String @db.Uuid
+  question     Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  version      Int
+  snapshotId   String? @db.Uuid
+  provider     String
+  model        String?
+  status       JobStatus @default(PENDING)
+  input        Json
+  result       Json?
+  errorCode    String?
+  leaseUntil   DateTime?
+  attempt      Int @default(0)
+  completedAt  DateTime?
+  draftId      String? @db.Uuid
+  rejectedAt   DateTime?
+  reason       String?
+  createdAt    DateTime @default(now())
+  @@index([status, createdAt])
+  @@index([questionId, version])
 }

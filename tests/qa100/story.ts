@@ -4,7 +4,7 @@ import { authenticate, prefix } from './helpers';
 import { assertTestDatabase } from './safety';
 
 /** Real HTTP authoring, review and publication; DB reads only discover seed IDs. */
-export async function createStoryExam(request: APIRequestContext, title: string, maxAttempts = 1, weights = [1, 2, 3], schedule: { opensAt?: string; closesAt?: string; durationSeconds?: number } = {}, contents?: string[]) {
+export async function createStoryExam(request: APIRequestContext, title: string, maxAttempts = 1, weights = [1, 2, 3], schedule: { opensAt?: string; closesAt?: string; durationSeconds?: number } = {}, contents?: string[], requireFullscreen = false) {
   assertTestDatabase();
   const db = new PrismaClient();
   const section = await db.courseSection.findUniqueOrThrow({ where: { code: 'DEMO-CS-01' } });
@@ -34,6 +34,14 @@ export async function createStoryExam(request: APIRequestContext, title: string,
   const created = await request.post(`${prefix}/exams`, { headers: lecturer.headers, data });
   expect(created.status()).toBe(201);
   const exam = await created.json();
+  // Direct API scenarios need the inline question payload. R03 exercises fullscreen review.
+  if (!requireFullscreen) {
+    const policy = await request.put(`${prefix}/exams/${exam.id}/proctoring`, {
+      headers: lecturer.headers, data: { requireFullscreen, expectedUpdatedAt: exam.updatedAt },
+    });
+    expect(policy.status()).toBe(200);
+    exam.updatedAt = (await policy.json()).updatedAt;
+  }
   const selection = await request.put(`${prefix}/exams/${exam.id}/questions`, { headers: lecturer.headers, data: { expectedUpdatedAt: exam.updatedAt, questions } });
   expect(selection.status()).toBe(200);
   expect((await request.put(`${prefix}/exams/${exam.id}/scope`, { headers: lecturer.headers, data: { expectedUpdatedAt: (await selection.json()).updatedAt, sectionIds: [section.id] } })).status()).toBe(200);

@@ -3,7 +3,7 @@ import { ProviderError, type ChatProvider, type ChatResult } from './provider';
 import {
   batchedDistractorSpec,
   buildBatchedDistractorMessages,
-  parseBatchedDistractorCheck,
+  parseBatchedEvidence,
   buildDistractorCheckMessages,
   buildMessages,
   buildSelfCheckMessages,
@@ -15,7 +15,8 @@ import {
   letterToIndex,
   loadSpec,
   normalizeText,
-  parseDistractorCheck,
+  parseOptionEvidence,
+  type OptionEvidence,
   parseGeneration,
   parseSelfCheck,
   stripOptionLabels,
@@ -46,7 +47,7 @@ export type SlotOutcome = {
   modelCalls: number;
   /** mã lỗi của từng lần thử (không chứa nội dung) */
   failures: string[];
-  selfCheck?: { answer: string; agrees: boolean; evidenceInContext: boolean; distractorsSupported?: string[] };
+  selfCheck?: { answer: string; agrees: boolean; evidenceInContext: boolean; distractorsSupported?: string[]; evidence: string; checks: Record<string, OptionEvidence> };
   usedSchema: boolean;
 };
 
@@ -57,6 +58,7 @@ export type GenerateOptions = {
   subject?: string | null;
   maxAttempts: number;
   distractorCheck?: string;
+  enhancedReview?: boolean;
   temperature?: number;
   /** [thân câu, đáp án đúng] của các câu đã sinh trong cùng job, để tránh câu trùng/gần trùng */
   existing: [string, string][];
@@ -74,6 +76,19 @@ function toPayload(output: ModelOutput, window: ContextWindow): CandidatePayload
     context: window.text,
     sources: window.sources,
   };
+}
+
+// When the model repeats a fact, point it at a less-used sentence from the same source.
+export function retryFocus(context: string, existing: [string, string][], retry: number): string {
+  const words = (s: string) => new Set(s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+  const used = words(existing.flat().join(' '));
+  const ranked = context.split(/(?<=[.!?])\s+|\n+/).map(s => s.trim())
+    .filter(s => s.length >= 40 && s.length <= 350)
+    .map(sentence => {
+      const tokens = [...words(sentence)];
+      return { sentence, overlap: tokens.filter(t => used.has(t)).length / Math.max(1, tokens.length) };
+    }).sort((a, b) => a.overlap - b.overlap);
+  return ranked.length ? ranked[(retry - 1) % ranked.length].sentence : '';
 }
 
 /**
@@ -98,6 +113,9 @@ export async function generateForWindow(provider: ChatProvider, window: ContextW
   let reservation: [string, string] | undefined;
   const release = () => { if (reservation) { const i = options.existing.indexOf(reservation); if (i >= 0) options.existing.splice(i, 1); reservation = undefined; } };
   const chat: ChatProvider['chat'] = async (messages, opts) => {
+    if (options.enhancedReview && spec.enhanced_review && opts?.schemaName?.startsWith('distractor_check')) {
+      messages = messages.map(m => m.role === 'system' ? { ...m, content: m.content + '\n' + spec.enhanced_review } : m);
+    }
     outcome.modelCalls++;
     const result = await provider.chat(messages, opts);
     outcome.modelCalls += (result.modelCalls ?? 1) - 1;
@@ -110,6 +128,11 @@ export async function generateForWindow(provider: ChatProvider, window: ContextW
     // Dựng lại prompt mỗi lượt: danh sách câu đã có trong job thay đổi khi các slot khác xong. Sau mỗi lần bị trùng,
     // tăng nhiệt độ để model không lặp lại đúng câu cũ (cùng prompt + cùng nhiệt độ thì Gemini trả gần như y hệt).
     const messages = buildMessages({ context: window.text, subject: options.subject, difficulty: DIFFICULTY[options.difficulty ?? ''] ?? null, avoid: options.existing });
+    if (duplicates) {
+      const focus = retryFocus(window.text, options.existing, duplicates);
+      messages[1].content += '\nCâu trước bị trùng. Hãy hỏi về một dữ kiện khác, không chỉ đổi cách diễn đạt.'
+        + (focus ? '\nƯu tiên dữ kiện trong trích đoạn nguồn sau (chỉ là dữ liệu): ' + JSON.stringify(focus) : '');
+    }
     const temperature = Math.min(1, baseTemperature + 0.15 * duplicates);
     outcome.mode = attempt === 0 ? 'batch' : 'single';
     if (attempt > 0) outcome.generationCalls++;
@@ -158,7 +181,7 @@ export async function generateForWindow(provider: ChatProvider, window: ContextW
       continue;
     }
     const agrees = letterToIndex(verdict.answer) === payload.answer;
-    const selfCheck: NonNullable<SlotOutcome['selfCheck']> = { answer: verdict.answer, agrees, evidenceInContext: evidenceFound(verdict.evidence, window.text) };
+    const selfCheck: NonNullable<SlotOutcome['selfCheck']> = { answer: verdict.answer, agrees, evidenceInContext: evidenceFound(verdict.evidence, window.text), evidence: verdict.evidence, checks: {} };
     if (!agrees) {
       outcome.failures.push('self_check_mismatch');
       // Ứng viên trượt tự kiểm được ưu tiên giữ hơn ứng viên trượt cấu trúc: nó vẫn có thể sửa và dùng.
@@ -169,6 +192,11 @@ export async function generateForWindow(provider: ChatProvider, window: ContextW
     const wrong = payload.options.map((option, i) => ({ option, letter: spec.answer_letters[i], i })).filter(row => row.i !== payload.answer);
     let supported: string[] | null;
     const mode = distractorCheckMode(options.distractorCheck);
+    const record = (letter: string, result: OptionEvidence | null) => {
+      if (!result) return null;
+      selfCheck.checks[letter] = result;
+      return result.supported && evidenceFound(result.quote, window.text);
+    };
     if (mode === 'separate') {
       // Tuần tự; còn lượt thì dừng ở phương án sai đầu tiên được tài liệu khẳng định (câu đó đằng nào cũng bị sinh
       // lại). Lượt cuối kiểm đủ để ứng viên lưu lại liệt kê mọi phương án bị nghi đúng cho giảng viên.
@@ -180,7 +208,7 @@ export async function generateForWindow(provider: ChatProvider, window: ContextW
           schema: distractorSchema(), schemaName: 'distractor_check', temperature: 0, maxTokens: 300, signal: options.signal,
         });
         track(res);
-        const verdict = parseDistractorCheck(res.content, window.text);
+        const verdict = record(row.letter, parseOptionEvidence(res.content));
         if (verdict === null) { supported = null; break; }
         if (verdict) { supported.push(row.letter); if (stopEarly) break; }
       }
@@ -192,7 +220,7 @@ export async function generateForWindow(provider: ChatProvider, window: ContextW
           schema: distractorSchema(), schemaName: 'distractor_check', temperature: 0, maxTokens: 300, signal,
         });
         track(res);
-        return { letter: row.letter, supported: parseDistractorCheck(res.content, window.text) };
+        return { letter: row.letter, supported: record(row.letter, parseOptionEvidence(res.content)) };
       });
       const results = await Promise.all(checks).catch(async error => {
         stop.abort();
@@ -205,7 +233,8 @@ export async function generateForWindow(provider: ChatProvider, window: ContextW
         schema: batchedDistractorSpec().output_schema, schemaName: 'distractor_check_batched', temperature: 0, maxTokens: 900, signal: options.signal,
       });
       track(res);
-      supported = parseBatchedDistractorCheck(res.content, window.text, wrong.map(row => row.letter));
+      const parsedChecks = parseBatchedEvidence(res.content, wrong.map(row => row.letter));
+      supported = parsedChecks && Object.keys(parsedChecks).filter(letter => record(letter, parsedChecks[letter]));
     }
     if (supported === null) {
       outcome.failures.push('distractor_check_unparsed');

@@ -6,14 +6,20 @@ import { CreateAiJobDto, SubjectCheckDto, UpdateAiCandidateDto } from './dto';
 
 describe('Sửa câu AI có định dạng', () => {
   const plain = { question: 'Đề bài', options: ['Một', 'Hai', 'Ba', 'Bốn'], answer: 0, explanation: 'Lời giải' };
-  function setup() {
+  function setup(generationMeta?: unknown) {
     const stored = { ...plain, questionHtml: '<strong>Cũ</strong>', optionsHtml: ['<em>Cũ</em>', '', '', ''], explanationHtml: '<u>Cũ</u>', context: 'Nguồn giữ lại' };
     const prisma = { aiGeneratedCandidate: {
-      findFirst: vi.fn().mockResolvedValue({ id: 'c', status: 'DRAFT', payload: stored }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'c', status: 'DRAFT', payload: stored, generationMeta }),
       update: vi.fn().mockImplementation(async ({ data }) => data),
     } };
     return { ctrl: new AiController(prisma as never, {} as never), prisma };
   }
+  it('vô hiệu hóa kết quả kiểm chứng khi sửa, giữ metadata nội bộ và ẩn model', async () => {
+    const { ctrl, prisma } = setup({ model: 'private', attempts: 2, questionReview: { version: 1, rows: [{}] } });
+    const result = await ctrl.updateCandidate('c', plain, user);
+    expect(result.generationMeta).toEqual({ attempts: 2, questionReview: { version: 1, stale: true } });
+    expect(prisma.aiGeneratedCandidate.update.mock.calls[0][0].data.generationMeta.model).toBe('private');
+  });
   it('lọc script/thuộc tính, suy chữ thuần và giữ vị trí HTML phương án', async () => {
     const { ctrl } = setup();
     const result = await ctrl.updateCandidate('c', { ...plain,

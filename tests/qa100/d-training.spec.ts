@@ -14,7 +14,7 @@ test('D01 admin tạo GV và bốn SV, sửa hồ sơ và khóa mở tài khoả
   await dialog.getByLabel('Mật khẩu khởi tạo').fill(password);
   await dialog.getByRole('combobox', { name: 'Vai trò', exact: true }).selectOption('LECTURER');
   const created = page.waitForResponse(r => r.url().endsWith('/users') && r.request().method() === 'POST');
-  await dialog.getByRole('button', { name: 'Tạo tài khoản', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Tạo giảng viên', exact: true }).click();
   expect((await created).status()).toBe(201);
   await expect(dialog).toHaveCount(0);
   for (const user of [s.lecturer, ...s.students]) {
@@ -99,6 +99,7 @@ test('D06 tìm kiếm lọc phân trang server và giữ bộ lọc URL sau tả
   await page.getByLabel('Tìm theo họ tên hoặc email').press('Enter');
   await expect(page).toHaveURL(new RegExp(`search=${s.stamp}`));
   await page.getByLabel('Lọc theo vai trò').selectOption('STUDENT');
+  await expect(page).toHaveURL(/[?&]role=STUDENT(?:&|$)/);
   await page.getByLabel('Lọc theo trạng thái').selectOption('ACTIVE');
   await expect(page.locator('.account-list-item')).toHaveCount(4);
   await expect(page).toHaveURL(new RegExp(`search=${s.stamp}`));

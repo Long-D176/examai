@@ -1,6 +1,13 @@
 /* Cột cấu hình được ghim khi cuộn: nếu cao hơn cửa sổ thì nút sinh câu bị đẩy xuống dưới mép và không với tới được
    (đo 2026-11-29: cửa sổ cao 650 px chỉ thấy nút khi cuộn tận cuối trang). Giới hạn chiều cao, cuộn trong cột, nút dính đáy.
    140px chỉ là dự phòng: useFitPanel.ts đặt lại theo vị trí thật. Lặp lớp .ai-layout để thắng styles.css bất kể thứ tự nạp. */
+.ai-review { margin: .8rem 0; padding: .75rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); overflow-wrap: anywhere; font-size: .9rem; line-height: 1.55; }
+.ai-review.attention { background: var(--warning-bg); border-color: var(--warning-border); color: var(--warning-ink); }
+.ai-review summary { cursor: pointer; font-weight: 650; }
+.ai-review > div { margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--border); }
+.ai-review p { margin: .5rem 0 0; }
+.ai-review blockquote { margin: .5rem 0; border-left: 3px solid currentColor; padding-left: .75rem; }
+
 @media (min-width: 801px) {
   .ai-layout.ai-layout > .panel { top: 16px; max-height: calc(100vh - 140px); max-height: calc(100dvh - 140px); overflow-y: auto; overscroll-behavior: contain; padding-bottom: 0; }
   /* Dải nền đặc: nút khi bị khoá bị làm mờ, không có nền thì chữ phía sau hiện xuyên qua. */

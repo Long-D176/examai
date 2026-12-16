@@ -47,9 +47,10 @@ async function main() {
   const header = ['external_id', 'context', 'question', 'A', 'B', 'C', 'D', 'answer_declared', 'explanation', 'validation_errors', 'attempts', 'failures', 'latency_s',
     'dung_kien_thuc', 'mot_dap_an_dung', 'dung_do_kho', 'can_sua', 'ghi_chu'];
   const lines = [header.map(csvCell).join(',')];
-  const stats = { items: 0, valid: 0, withErrors: 0, missing: 0, attempts: 0, failures: {} as Record<string, number>, latencyMs: [] as number[] };
+  const enhancedReview = process.env.AI_ENHANCED_REVIEW === 'true';
+  const stats = { enhancedReview, items: 0, valid: 0, withErrors: 0, missing: 0, attempts: 0, failures: {} as Record<string, number>, latencyMs: [] as number[] };
   for (const [index, row] of rows.entries()) {
-    const outcome = await generateForWindow(provider, { text: row.context, sources: [] }, { maxAttempts: 3, existing: [] });
+    const outcome = await generateForWindow(provider, { text: row.context, sources: [] }, { maxAttempts: 3, existing: [], enhancedReview });
     stats.items++;
     stats.attempts += outcome.attempts;
     stats.latencyMs.push(outcome.latencyMs);

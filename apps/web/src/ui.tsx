@@ -9,6 +9,7 @@ import type { Exam, User } from './types';
 import { useExitTransition } from './hooks';
 
 export type Stats = {
+  optionCounts?: Record<string, Record<string, number>>;
   submitted: number;
   averageScore: number | null;
   minScore: number | null;
@@ -24,6 +25,7 @@ export type Stats = {
     empiricalDifficulty: number | null;
     sampleCount: number;
     encounteredCount: number;
+    performance?: { rate: number | null; answeredRate: number | null; skipRate: number | null; observed: string | null; tentative: boolean };
     analysisStatus: 'INSUFFICIENT_DATA' | 'NEEDS_REVIEW' | 'STABLE';
     averageTimeSeconds: number;
     discriminationIndex: number | null;

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { joinOverlapping, selectContextWindows, type SourceChunk } from './chunks';
 import { completion, isDistractorCheck, isSelfCheck, NOT_SUPPORTED, startFakeOpenAi, type FakeResponder } from './fake-openai';
-import { generateForWindow, shuffleOptions, type CandidatePayload } from './generate';
+import { generateForWindow, retryFocus, shuffleOptions, type CandidatePayload } from './generate';
 import { createProvider, isLocalUrl, ProviderError, readProviderConfig, resetProviderCooldowns } from './provider';
 
 const chunk = (i: number, page = 1, doc = 'd1', text?: string): SourceChunk => ({ id: `c${doc}${page}-${i}`, documentId: doc, sourceName: `${doc}.pdf`, page, ordinal: i, text: text ?? `Đoạn ${doc}/${page}/${i}. `.repeat(20) });
@@ -299,6 +299,15 @@ describe('quality rules in the generation loop', () => {
     expect(requests).toHaveLength(1);
   });
 
+  it('selects a different source fact after duplicates and handles short contexts', () => {
+    const used = 'Bản ghi A ánh xạ tên miền tới địa chỉ IPv4.';
+    const other = 'TTL quyết định thời hạn lưu trong bộ nhớ đệm.';
+    const existing: [string, string][] = [[used, 'IPv4']];
+    expect(retryFocus(used + ' ' + other, existing, 1)).toBe(other);
+    expect(retryFocus(used + ' ' + other, existing, 2)).toBe(used);
+    expect(retryFocus('DNS', existing, 1)).toBe('');
+  });
+
   it('lists earlier questions in the prompt and raises the temperature after a duplicate', async () => {
     const earlier: [string, string][] = [['Máy khách gửi thông điệp nào đầu tiên khi mở phiên TLS?', 'ClientHello']];
     const other = { ...GOOD, question: 'Máy chủ trả lời ClientHello bằng thông điệp nào?', options: ['ClientHello', 'ServerHello', 'Finished', 'Certificate'], answer: 'B' };
@@ -314,6 +323,8 @@ describe('quality rules in the generation loop', () => {
     const user = (r: Record<string, unknown>) => (r.messages as { role: string; content: string }[]).find((m) => m.role === 'user')!.content;
     expect(user(gens[0])).toContain('CÁC CÂU ĐÃ CÓ TRONG LƯỢT NÀY');
     expect(user(gens[0])).toContain('- Máy khách gửi thông điệp nào đầu tiên khi mở phiên TLS? (đáp án: ClientHello)');
+    expect(user(gens[0])).not.toContain('Câu trước bị trùng');
+    expect(user(gens[1])).toContain('Câu trước bị trùng');
     expect(gens.map((r) => r.temperature)).toEqual([0.7, 0.85]);
   });
 });

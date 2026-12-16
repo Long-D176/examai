@@ -3,6 +3,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { completion, isDistractorCheck, isSelfCheck, NOT_SUPPORTED, startFakeOpenAi, type FakeResponder } from './fake-openai';
 import { createWorker } from './worker';
 import { isSameFactInJob } from './spec';
+import { insightTick } from './insights';
+import { createProvider } from './provider';
 
 /**
  * Chạy worker thật trên PostgreSQL (database *_test) với một server HTTP giả đóng vai
@@ -56,6 +58,22 @@ async function createJob(count: number, opts: { provider?: string; withDocument?
 }
 
 describe('AI worker with an OpenAI-compatible provider', () => {
+  it('runs one fenced difficulty task even with two workers and no generation job', async () => {
+    const serverInfo = await server(() => ({ body: completion(JSON.stringify({ do_kho: 'EASY', ly_do: 'Nhớ khái niệm' })) }));
+    const q = await prisma.question.create({ data: { ownerId: ids.lecturer, subjectId: ids.subject, content: 'Kiểm tra', source: 'test' } });
+    const task = await prisma.aiInsight.create({ data: { key: 'test-' + q.id, questionId: q.id, version: 1, ownerId: ids.lecturer,
+      provider: 'openai_compatible', kind: 'DIFFICULTY', input: { question: 'Kiểm tra', options: ['Một','Hai','Ba','Bốn'], answer: 1 } } });
+    const run = () => insightTick(prisma, { AI_PROVIDER: 'openai_compatible', AI_BASE_URL: serverInfo.baseUrl, AI_MODEL: 'fake-model' },
+      createProvider, new AbortController().signal, task.id);
+    try {
+      await Promise.all([run(), run()]);
+      expect(await prisma.aiInsight.findUnique({ where: { id: task.id } })).toMatchObject({ status: 'SUCCEEDED', result: { difficulty: 'EASY' } });
+      expect(serverInfo.requests).toHaveLength(1);
+    } finally {
+      await prisma.question.delete({ where: { id: q.id } });
+    }
+  });
+
   it('legacy FAST jobs retain full checks and all configured attempts', async () => {
     let calls = 0;
     const s = await server(body => {
@@ -159,6 +177,9 @@ describe('AI worker with an OpenAI-compatible provider', () => {
       expect(payload.sources[0]).toMatchObject({ documentId: ids.document, sourceName: 'tls.pdf' });
       expect(payload.context).toContain('ClientHello');
       expect(c.generationMeta).toMatchObject({ provider: 'openai_compatible', model: 'fake-model', attempts: 1, selfCheck: { agrees: true } });
+      const review = (c.generationMeta as { questionReview: { rows: { status: string }[] } }).questionReview;
+      expect(review.rows[payload.answer].status).toBe('KEY');
+      expect(review.rows.filter(row => row.status === 'NOT_CONFIRMED')).toHaveLength(3);
     }
     // Mỗi câu nhận một context riêng, không phải 8 chunk đầu nối lại.
     const contexts = s.requests.filter((r) => !isSelfCheck(r) && !isDistractorCheck(r)).map((r) => (r.messages as { content: string }[])[1].content);

@@ -124,14 +124,14 @@ test('E02 chọn tay và ma trận chỉ nhận APPROVED, không trùng và báo
   expect((await edit('questions', { questions: [selection] })).status()).toBe(200);
   expect((await request.post(`${prefix}/questions/${selection.questionId}/archive`, { headers })).status()).toBe(201);
   expect((await edit('questions', { questions: [selection] })).status()).toBe(400);
-  expect((await edit('rules', { rules: [{ difficulty: 'HARD', count: 10000, weight: 1 }] })).status()).toBe(200);
-  const shortage = await edit('generate', {}, 'POST');
+  const shortage = await edit('rules', { rules: [{ difficulty: 'HARD', count: 10000, weight: 1 }] });
   expect(shortage.status()).toBe(400);
   const details = await shortage.json();
   expect(details.code).toBe('INSUFFICIENT_QUESTIONS');
   expect(details.details.shortages[0]).toMatchObject({ difficulty: 'HARD', requested: 10000 });
   expect(details.details.shortages[0].available).toBeLessThan(10000);
-  expect(details.message).toContain('Khó cần 10000, hiện có');
+  expect(details.message).toContain('Mức Khó thiếu');
+  expect(details.message).toContain('cần 10000, hiện có');
   expect((await edit('rules', { rules: [{ difficulty: 'EASY', count: 2, weight: 3 }] })).status()).toBe(200);
   expect((await edit('generate', {}, 'POST')).status()).toBe(201);
   const final = await (await request.get(`${prefix}/exams/${exam.id}`)).json();

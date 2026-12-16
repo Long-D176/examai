@@ -9,6 +9,8 @@ import { AttemptStatus, Prisma, PrismaClient } from '@prisma/client';
 import { mockCandidates, validateCandidate } from './ai';
 import { selectContextWindows, type SourceChunk } from './chunks';
 import { generateForWindow, shuffleOptions } from './generate';
+import { questionReview } from './question-review';
+import { insightTick } from './insights';
 import { createProvider, isSlotRecoverable, ProviderError, readProviderConfig, type ChatProvider, type ProviderConfig } from './provider';
 
 type LockedAttempt = { id: string; status: AttemptStatus };
@@ -214,6 +216,7 @@ export function createWorker({ prisma, env = process.env, log = (e) => console.i
         difficulty: job.requestedDifficulty,
         maxAttempts: maxAttemptsPerQuestion,
         distractorCheck: env.AI_DISTRACTOR_CHECK,
+        enhancedReview: env.AI_ENHANCED_REVIEW === 'true',
         existing,
         signal,
       });
@@ -264,7 +267,12 @@ export function createWorker({ prisma, env = process.env, log = (e) => console.i
             promptTokens: outcome.promptTokens,
             completionTokens: outcome.completionTokens,
             latencyMs: outcome.latencyMs,
-            selfCheck: outcome.selfCheck ?? null,
+            selfCheck: outcome.selfCheck ? {
+              answer: outcome.selfCheck.answer, agrees: outcome.selfCheck.agrees,
+              evidenceInContext: outcome.selfCheck.evidenceInContext,
+              distractorsSupported: outcome.selfCheck.distractorsSupported ?? [],
+            } : null,
+            questionReview: questionReview(outcome.payload, balanced.payload, outcome.selfCheck, env.AI_ENHANCED_REVIEW === 'true'),
             optionsShuffled: balanced.shuffled,
             jobAttempt: token,
             quality: 'THOROUGH',
@@ -390,6 +398,7 @@ export function createWorker({ prisma, env = process.env, log = (e) => console.i
       try {
         const claimed = await claimAiJob(onlyJobId);
         if (claimed) await processAiJob(claimed.id, claimed.token);
+        else if (!onlyJobId) await insightTick(prisma, env, providerFactory, shutdownController.signal);
       } finally {
         generating = undefined;
       }

@@ -25,6 +25,7 @@ import { ExamsService } from '../exams/exams.service';
 import { PublishResultsDto } from './dto';
 import { analyzeQuestionMetrics, MIN_QUESTION_RESPONSES } from './question-analysis';
 import { auditSnapshotQuality } from './snapshot-quality';
+import { performance, queueInsight, visibleInsight } from '../ai/insights';
 import { notifyResultsPublished } from '../notifications/notices';
 import { downloadHeaders, renderTable } from '../../shared/documents/write';
 
@@ -91,6 +92,49 @@ export class ReportsController {
           })),
       pagination: { page: currentPage, limit, total, pageCount: Math.ceil(total / limit) },
     };
+  }
+
+  private async snapshotForReview(id: string, questionId: string, user: AuthUser) {
+    const snapshot = await this.prisma.examQuestion.findFirst({ where: { examId: id, id: questionId,
+      exam: { OR: [{ creatorId: user.id }, { authorId: user.id }] } },
+      include: { exam: true, options: { orderBy: { position: 'asc' } } } });
+    if (!snapshot || user.role !== 'LECTURER') throw new NotFoundException('Không tìm thấy câu trong kỳ thi');
+    const exam = snapshot.exam;
+    if (exam.status !== 'CLOSED' && (exam.status !== 'PUBLISHED' || !isExpired(exam.closesAt, exam, new Date())))
+      throw new BadRequestException('Chỉ phân tích sau khi kỳ thi kết thúc');
+    return snapshot;
+  }
+
+  @Get('questions/:questionId/insight')
+  @Roles('LECTURER')
+  async insight(@Param('id') id: string, @Param('questionId') questionId: string, @CurrentUser() user: AuthUser) {
+    const q = await this.snapshotForReview(id, questionId, user);
+    const prediction = await this.prisma.aiInsight.findUnique({ where: { key: 'difficulty:' + q.originalQuestionId + ':' + q.originalQuestionVersion } });
+    const task = await this.prisma.aiInsight.findUnique({ where: { key: 'improve:' + user.id + ':' + questionId } });
+    const cutoff = q.exam.publishedAt && q.exam.publishedAt < q.exam.opensAt ? q.exam.publishedAt : q.exam.opensAt;
+    const prior = prediction?.status === 'SUCCEEDED' && prediction.completedAt && prediction.completedAt <= cutoff && prediction.provider !== 'mock';
+    return { version: q.originalQuestionVersion, difficulty: q.difficultySnapshot, hasSource: Boolean(q.context?.trim()),
+      prediction: prior ? prediction.result : null, suggestion: visibleInsight(task),
+      options: q.options.map(o => ({ id: o.id, content: o.content, correct: o.isCorrect })), explanation: q.explanation };
+  }
+
+  @Post('questions/:questionId/insight')
+  @Roles('LECTURER')
+  @UseGuards(CsrfGuard)
+  async suggest(@Param('id') id: string, @Param('questionId') questionId: string, @CurrentUser() user: AuthUser) {
+    const q = await this.snapshotForReview(id, questionId, user);
+    const assignment = await this.prisma.lecturerSubject.findUnique({ where: { lecturerId_subjectId: { lecturerId: user.id, subjectId: q.exam.subjectId } } });
+    if (!assignment) throw new BadRequestException('Bạn không còn phụ trách môn học này.');
+    if (!q.context?.trim()) throw new BadRequestException('Thiếu học liệu nguồn để kiểm chứng đề xuất.');
+    const stats = await this.statistics(id, user);
+    const row = stats.questionStats.find(item => item.questionId === questionId);
+    if (!row || row.encounteredCount < 10) throw new BadRequestException('Cần tối thiểu 10 lượt nhận câu đã nộp.');
+    return queueInsight(this.prisma, { kind: 'IMPROVE', key: 'improve:' + user.id + ':' + questionId,
+      questionId: q.originalQuestionId, snapshotId: q.id, version: q.originalQuestionVersion, ownerId: user.id,
+      input: { question: q.content, options: q.options.map(o => o.content), answer: q.options.findIndex(o => o.isCorrect),
+        context: q.context, metrics: { received: row.encounteredCount, answered: row.answeredCount, correct: row.correctCount,
+          averageSeconds: row.averageTimeSeconds, discrimination: row.discriminationIndex,
+          counts: q.options.map(o => stats.optionCounts[q.id]?.[o.id] ?? 0) } } });
   }
 
   @Get('statistics')
@@ -210,6 +254,7 @@ export class ReportsController {
           answeredCount: row.answered,
           sampleCount: samples,
           encounteredCount: row.samples,
+          performance: performance(row.samples, row.answered, row.correct),
           correctRate: metrics.correctRate,
           empiricalDifficulty: metrics.empiricalDifficulty,
           averageTimeSeconds: row.samples ? Math.round(row.totalTime / row.samples) : 0,
@@ -382,7 +427,10 @@ export class ResultsController {
         exam: true,
         questions: {
           orderBy: { displayOrder: 'asc' },
-          include: { examQuestion: { include: { options: true } }, answer: true },
+          include: {
+            examQuestion: { include: { options: true } }, answer: true,
+            optionOrders: { orderBy: { displayOrder: 'asc' }, include: { examOption: true } },
+          },
         },
       },
     });
@@ -407,6 +455,11 @@ export class ResultsController {
           selected_option_id: item.answer?.selectedExamOptionId ?? null,
         };
         if (attempt.exam.showAnswers) {
+          result.content_html = item.examQuestion.contentHtml;
+          result.options = item.optionOrders.map(({ examOption, displayOrder }) => ({
+            id: examOption.id, content: examOption.content,
+            content_html: examOption.contentHtml, display_order: displayOrder,
+          }));
           result.correct_option_id = item.examQuestion.options.find(
             (option) => option.isCorrect,
           )?.id;

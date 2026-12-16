@@ -100,9 +100,9 @@ test('O03 màn hình chính 1440/768/375 sáng và tối: không tràn ngang, kh
   // Bảo vệ bộ dò: chữ Việt hợp lệ không báo nhầm; các kiểu lỗi mã hóa vẫn bị bắt.
   for (const text of ['MÃ HỌC KỲ', 'MÃ SINH VIÊN', 'ĐÃ NỘP', 'MÃ YÊU CẦU']) expect(MOJIBAKE.test(text), text).toBe(false);
   for (const text of ['Tiáº¿ng Viá»‡t', 'MÃ£', 'Ãœ', 'Æ°', 'Ä‘', 'â€™', '�']) expect(MOJIBAKE.test(text), text).toBe(true);
-  const exam = await createStoryExam(request, 'QA100 O03 phòng thi');
   const problems: string[] = [];
   for (const scheme of ['light', 'dark'] as const) {
+    const exam = await createStoryExam(request, `QA100 O03 phòng thi ${scheme}`);
     for (const [email, urls] of Object.entries(SCREENS)) {
       const context = await browser.newContext({ colorScheme: scheme, viewport: { width: 1440, height: 900 } });
       const page = await context.newPage();

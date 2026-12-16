@@ -183,7 +183,7 @@ test('R03 bốn tổ hợp quyền công bố chỉ hiện phần được phép
     { showScore: false, showAnswers: true, showExplanations: false },
     { showScore: true, showAnswers: true, showExplanations: true },
   ].entries()) {
-    const exam = await createStoryExam(request, `QA100 R03 ${index}`);
+    const exam = await createStoryExam(request, `QA100 R03 ${index}`, 1, [1, 2, 3], {}, undefined, true);
     const student = await authenticate(request, 'student');
     const start = await request.post(`${prefix}/exams/${exam.id}/attempts`, { headers: student.headers });
     expect(start.status()).toBe(201);
@@ -202,6 +202,7 @@ test('R03 bốn tổ hợp quyền công bố chỉ hiện phần được phép
     if (permissions.showAnswers || permissions.showExplanations) {
       expect(body.questions).toHaveLength(3);
       for (const question of body.questions) {
+        expect(Object.hasOwn(question, 'options')).toBe(permissions.showAnswers);
         expect(Object.hasOwn(question, 'correct_option_id')).toBe(permissions.showAnswers);
         expect(Object.hasOwn(question, 'is_correct')).toBe(permissions.showAnswers);
         expect(Object.hasOwn(question, 'explanation')).toBe(permissions.showExplanations);

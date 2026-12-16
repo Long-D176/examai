@@ -175,6 +175,33 @@ it.each([[true, true], [false, false]])('does not check when disabled=%s or docu
   } finally { await page.close(); }
 });
 
+it('hiển thị cảnh báo theo phương án, ẩn trích dẫn cũ và tương thích với câu chưa có báo cáo', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const rows = ['KEY', 'ALTERNATIVE', 'UNCHECKED', 'NOT_CONFIRMED'].map((status, i) =>
+    ({ status, quote: i ? null : 'Đây là trích đoạn kiểm thử.', similar: i === 1 ? 0 : null }));
+  const candidates = [{ version: 1, attention: true, rows }, { version: 1, stale: true }, undefined]
+    .map((questionReview, i) => ({ id: String(i), status: 'DRAFT', generationMeta: { questionReview },
+      payload: { question: 'Câu kiểm thử ' + i, options: ['Một', 'Hai', 'Ba', 'Bốn'], answer: 0 } }));
+  try {
+    await page.route('**/*', async route => {
+      const path = new URL(route.request().url()).pathname;
+      if (!path.startsWith('/api/')) return route.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' });
+      const data = path.endsWith('/ai/jobs/job') ? { id: 'job', status: 'SUCCEEDED', isMock: false, candidates }
+        : path.endsWith('/ai/config') ? { isMock: false, requiresDocument: true } : { items: [] };
+      await route.fulfill({ json: data });
+    });
+    await page.goto('http://ai-ui.test/?job=job');
+    await addAppStyles(page);
+    await page.addScriptTag({ content: code });
+    await page.locator('.ai-review summary').click({ timeout: 5000 });
+    expect(await page.locator('.ai-review').count()).toBe(2);
+    expect(await page.locator('.ai-review blockquote').innerText()).toBe('Đây là trích đoạn kiểm thử.');
+    expect(await page.locator('details.ai-review').innerText()).toContain('Có thể tương đương với phương án A');
+    expect(await page.locator('p.ai-review').innerText()).toContain('không còn áp dụng');
+    expect(await page.locator('details.ai-review').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  } finally { await page.close(); }
+});
+
 it('sửa rich text giữ trường chưa đụng tới, giữ bản soạn khi lỗi và không tràn thanh công cụ', async () => {
   const page = await browser.newPage();
   const payload = { question: 'Câu hỏi  giữ  khoảng trắng\n    thụt dòng', options: ['Một  đáp án', 'Hai', 'Ba', 'Bốn'], answer: 0, explanation: 'Giải  thích\n    giữ nguyên', context: 'Nguồn riêng' };

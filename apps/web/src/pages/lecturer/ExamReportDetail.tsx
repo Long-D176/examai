@@ -1,4 +1,5 @@
 import { useUrlFilters } from '../../FilterBar';
+import { ExamInsight } from './Insights';
 import { useEffect, useRef, useState } from 'react';
 import { BarChart3, ChevronLeft, ChevronRight, Clock3, Send } from 'lucide-react';
 import { api } from '../../api';
@@ -10,8 +11,10 @@ export function ExamReportDetail({ exam, user, setError, onExamUpdated, onPublis
   exam: Exam; user: User; onExamUpdated: (exam: Exam) => void; onPublishingChange?: (busy: boolean) => void;
 }) {
   const selected = exam.id;
+  const [reviewId, setReviewId] = useState('');
   const { page: attemptsPage, setPage: setAttemptsPage } = useUrlFilters({});
   const [stats, setStats] = useState<Stats | null>(null);
+  const reviewRow = stats?.questionStats.find(row => row.questionId === reviewId);
   const [attempts, setAttempts] = useState<ReportAttempt[]>([]);
   const [attemptsPagination, setAttemptsPagination] = useState({ page: 1, limit: 10, total: 0, pageCount: 1 });
   const [timings, setTimings] = useState<QuestionTiming[]>([]);
@@ -41,6 +44,7 @@ export function ExamReportDetail({ exam, user, setError, onExamUpdated, onPublis
     const sequence = ++reportSequence.current;
     setLoading(true);
     setStats(null);
+    setReviewId('');
     setAttempts([]);
     setTimings([]);
     Promise.all([
@@ -248,6 +252,8 @@ export function ExamReportDetail({ exam, user, setError, onExamUpdated, onPublis
               />
             )}
           </Panel>
+          {reviewRow && user.role === 'LECTURER' && !examStillOpen &&
+            <ExamInsight key={reviewRow.questionId} examId={selected} row={reviewRow} counts={stats?.optionCounts?.[reviewRow.questionId] ?? {}} close={() => setReviewId('')} />}
           <Panel title="Phân tích chất lượng câu hỏi">
             {stats?.questionStats.length ? (
               <div className="analysis-table">
@@ -274,6 +280,7 @@ export function ExamReportDetail({ exam, user, setError, onExamUpdated, onPublis
                     </span>
                     <span>
                       <Badge value={question.analysisStatus} /> <small>n={question.sampleCount}</small>
+                      {user.role === 'LECTURER' && !examStillOpen && <button className="button secondary small insight-open" onClick={() => setReviewId(question.questionId)}>Phân tích sau thi</button>}
                     </span>
                   </div>
                 ))}

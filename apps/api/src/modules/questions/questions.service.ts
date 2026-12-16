@@ -250,7 +250,7 @@ export class QuestionsService {
     return this.prisma.$transaction(async (tx) => {
       // Đọc lại trạng thái sau khi khóa: một lượt duyệt chạy xen giữa không được để bản vừa sửa giữ APPROVED.
       await this.lockRows(tx, [id]);
-      const current = await tx.question.findUnique({ where: { id }, select: { status: true, source: true, difficulty: true, difficultySource: true, version: true } });
+      const current = await tx.question.findUnique({ where: { id }, include: { options: { orderBy: { position: 'asc' } } } });
       if (!current) throw new NotFoundException('Không tìm thấy câu hỏi');
       if (current.version !== dto.version) throw new ConflictException(QUESTION_CHANGED_MESSAGE);
       if (current.status === 'ARCHIVED') throw new ConflictException('Không thể sửa câu đã lưu trữ');
@@ -274,6 +274,7 @@ export class QuestionsService {
           externalId: dto.externalId,
           status: current.status === 'APPROVED' ? 'PENDING' : current.status,
           version: { increment: 1 },
+          revisions: { create: { version: current.version, actorId: ownerId, before: JSON.parse(JSON.stringify(current)) } },
           reviewedAt: null,
           reviewedById: null,
           reviewComment: null,

@@ -23,11 +23,12 @@ import type { AuthUser } from '../../shared/auth.types';
 import { CsrfGuard } from '../../shared/csrf.guard';
 import { RolesGuard } from '../../shared/roles.guard';
 import { QuestionsService } from '../questions/questions.service';
-import { CreateAiJobDto, SubjectCheckDto, UpdateAiCandidateDto } from './dto';
+import { CreateAiJobDto, SubjectCheckDto, UpdateAiCandidateDto, FeedbackDto } from './dto';
 import { Throttle } from '@nestjs/throttler';
 import { checkSubject } from './subject-check';
 import { normalizeRichField } from '../../shared/rich-text';
 import { publicCandidate, publicJob } from './public-job';
+import { queueInsight, visibleInsight } from './insights';
 
 export function aiProvider(): string {
   return (process.env.AI_PROVIDER || 'mock').trim().toLowerCase();
@@ -43,6 +44,20 @@ type CandidatePayload = {
   explanation?: string;
   context?: string;
 };
+
+function handleEditConflict(error: unknown): never {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && (error.code === 'P2025' || error.code === 'P2002'))
+    throw new ConflictException('Câu hỏi vừa được xử lý ở nơi khác. Vui lòng tải lại.');
+  throw error;
+}
+
+function feedback(candidate: { revision: number; payload: Prisma.JsonValue; validationErrors: Prisma.JsonValue }, actorId: string, action: string, dto?: FeedbackDto) {
+  if (dto?.revision != null && dto.revision !== candidate.revision) throw new ConflictException('Câu hỏi đã thay đổi. Hãy tải lại trước khi xử lý.');
+  return { revision: { increment: 1 }, feedback: { create: {
+    revision: candidate.revision, actorId, action, reason: dto?.reason?.trim() || null,
+    before: { payload: candidate.payload, validationErrors: candidate.validationErrors } as Prisma.InputJsonObject,
+  } } };
+}
 
 @ApiTags('ai')
 @Controller('ai')
@@ -150,7 +165,7 @@ export class AiController {
   }
   @Post('candidates/:id/accept')
   @UseGuards(CsrfGuard)
-  async accept(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+  async accept(@Param('id') id: string, @CurrentUser() user: AuthUser, @Body() dto?: FeedbackDto) {
     // Tạo câu và đánh dấu ứng viên ACCEPTED trong cùng một giao dịch có khóa dòng ứng viên: lỗi giữa hai bước không còn
     // để lại ứng viên DRAFT đã có câu (mọi lần nhận lại đều 409), và hai lần bấm đồng thời không tạo hai câu.
     return this.prisma.$transaction(async (tx) => {
@@ -194,7 +209,7 @@ export class AiController {
       );
       await tx.aiGeneratedCandidate.update({
         where: { id },
-        data: { status: 'ACCEPTED', acceptedQuestionId: question.id },
+        data: { status: 'ACCEPTED', acceptedQuestionId: question.id, ...feedback(current, user.id, 'ACCEPT', dto) },
       });
       if (!existing) await notifyReviewRequested(tx, question.subjectId, 1, user.id, `ai-accept:${id}`);
       return question;
@@ -230,9 +245,12 @@ export class AiController {
     delete currentPayload.questionHtml;
     delete currentPayload.optionsHtml;
     delete currentPayload.explanationHtml;
+    const meta = candidate.generationMeta;
+    const reviewed = meta && typeof meta === 'object' && !Array.isArray(meta) && meta.questionReview;
     const updated = await this.prisma.aiGeneratedCandidate.update({
-      where: { id },
+      where: { id, revision: candidate.revision, status: 'DRAFT' },
       data: {
+        ...feedback(candidate, user.id, 'EDIT', dto),
         payload: {
           ...currentPayload,
           question: question.text,
@@ -244,19 +262,86 @@ export class AiController {
           ...(explanation.html ? { explanationHtml: explanation.html } : {}),
         },
         validationErrors: Prisma.JsonNull,
+        ...(reviewed ? { generationMeta: { ...meta as Prisma.JsonObject, questionReview: { version: 1, stale: true } } } : {}),
       },
-    });
+    }).catch(handleEditConflict);
     return publicCandidate(updated);
   }
 
   @Post('candidates/:id/reject')
   @UseGuards(CsrfGuard)
-  async rejectCandidate(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+  async rejectCandidate(@Param('id') id: string, @CurrentUser() user: AuthUser, @Body() dto?: FeedbackDto) {
     const candidate = await this.prisma.aiGeneratedCandidate.findFirst({
       where: { id, job: { ownerId: user.id } },
     });
     if (!candidate) throw new NotFoundException('Không tìm thấy câu AI');
     if (candidate.status !== 'DRAFT') throw new ConflictException('Câu AI đã được xử lý');
-    return publicCandidate(await this.prisma.aiGeneratedCandidate.update({ where: { id }, data: { status: 'REJECTED' } }));
+    return publicCandidate(await this.prisma.aiGeneratedCandidate.update({
+      where: { id, revision: candidate.revision, status: 'DRAFT' },
+      data: { status: 'REJECTED', ...feedback(candidate, user.id, 'REJECT', dto) },
+    }).catch(handleEditConflict));
+  }
+
+  @Get('questions/:id/insights')
+  async questionInsights(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    const question = await this.questions.ownedForManagement(id, user.id);
+    const [prediction, history, accepted] = await Promise.all([
+      this.prisma.aiInsight.findUnique({ where: { key: 'difficulty:' + id + ':' + question.version } }),
+      this.prisma.questionRevision.findMany({ where: { questionId: id, actorId: user.id }, orderBy: { version: 'desc' } }),
+      this.prisma.aiGeneratedCandidate.findFirst({ where: { acceptedQuestionId: id, job: { ownerId: user.id } }, select: { id: true, revision: true } }),
+    ]);
+    return { candidateId: accepted && accepted.revision > 1 ? accepted.id : null,
+      version: question.version, prediction: visibleInsight(prediction), history: history.map(row => {
+      const q = row.before as Record<string, unknown>;
+      return { version: row.version, createdAt: row.createdAt, content: q.content, options: q.options,
+        difficulty: q.difficulty, explanation: q.explanation, reviewComment: q.reviewComment };
+    }) };
+  }
+
+  @Post('questions/:id/difficulty')
+  @UseGuards(CsrfGuard)
+  async predict(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    const q = await this.questions.ownedForManagement(id, user.id);
+    return queueInsight(this.prisma, { kind: 'DIFFICULTY', key: 'difficulty:' + id + ':' + q.version,
+      ownerId: user.id, questionId: id, version: q.version,
+      input: { question: q.content, options: q.options.map(o => o.content), answer: q.options.findIndex(o => o.isCorrect) } });
+  }
+
+  @Post('insights/:id/:action')
+  @UseGuards(CsrfGuard)
+  async decide(@Param('id') id: string, @Param('action') action: string, @CurrentUser() user: AuthUser, @Body() dto?: FeedbackDto) {
+    if (!['draft','reject'].includes(action)) throw new BadRequestException('Thao tác không hợp lệ');
+    return this.prisma.$transaction(async tx => {
+      const item = await tx.aiInsight.findFirst({ where: { id, ownerId: user.id, kind: 'IMPROVE', status: 'SUCCEEDED' } });
+      if (!item?.snapshotId) throw new NotFoundException('Không tìm thấy đề xuất');
+      const snapshot = await tx.examQuestion.findFirst({ where: { id: item.snapshotId, originalQuestionId: item.questionId,
+        exam: { OR: [{ creatorId: user.id }, { authorId: user.id }] } }, include: { exam: true } });
+      if (!snapshot) throw new NotFoundException('Không còn quyền truy cập đề thi');
+      await this.questions.ensureSubjectAccess(user.id, snapshot.exam.subjectId);
+      const claimed = await tx.aiInsight.updateMany({ where: { id, draftId: null, rejectedAt: null, status: 'SUCCEEDED', attempt: item.attempt },
+        data: { reason: dto?.reason?.trim() || null, rejectedAt: action === 'reject' ? new Date() : null } });
+      if (!claimed.count) throw new ConflictException('Đề xuất đã được xử lý');
+      if (action === 'reject') return { rejected: true };
+      const result = item.result as unknown as CandidatePayload;
+      const draft = await this.questions.create(user.id, {
+        subjectId: snapshot.exam.subjectId, content: result.question, context: snapshot.context ?? undefined,
+        options: result.options.map((content, index) => ({ content, isCorrect: index === result.answer })),
+        explanation: result.explanation, difficulty: snapshot.difficultySnapshot,
+        source: item.provider === 'mock' ? 'ai:mock' : 'ai:improvement', sourceType: 'ai-generated', externalId: item.id,
+        license: snapshot.license ?? undefined,
+      }, 'DRAFT', tx);
+      await tx.aiInsight.update({ where: { id }, data: { draftId: draft.id } });
+      return { draftId: draft.id };
+    });
+  }
+
+  @Get('candidates/:id/history')
+  async history(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    const row = await this.prisma.aiGeneratedCandidate.findFirst({
+      where: { id, job: { ownerId: user.id } },
+      select: { feedback: { orderBy: { revision: 'desc' } } },
+    });
+    if (!row) throw new NotFoundException('Không tìm thấy câu AI');
+    return row.feedback;
   }
 }

@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { distractorCheckMode, generateForWindow } from './generate';
 import { parseBatchedDistractorCheck } from './spec';
+import { questionReview } from './question-review';
 const good = { question: 'Máy khách gửi thông điệp nào đầu tiên trong TLS?', options: ['ServerHello', 'ClientHello', 'Finished', 'Certificate'], answer: 'B', explanation: 'Tài liệu nêu TLS bắt đầu bằng ClientHello.' };
 const window = { text: 'Giao thức TLS bắt đầu bằng thông điệp ClientHello do máy khách gửi.', sources: [] };
 function provider(mismatch = false) {
@@ -12,6 +13,24 @@ function provider(mismatch = false) {
 it.each([['batched', 3], ['separate', 5], ['parallel', 5], [undefined, 5]] as const)('%s uses exactly %i provider calls', async (distractorCheck, calls) => {
   const p = provider(); const result = await generateForWindow(p, window, { maxAttempts: 1, existing: [], distractorCheck });
   expect(result.validationErrors).toEqual([]); expect(result.modelCalls).toBe(calls); expect(p.chat).toHaveBeenCalledTimes(calls);
+  const review = questionReview(result.payload!, result.payload!, result.selfCheck, false);
+  expect(review.rows.map(row => row.status)).toEqual(['NOT_CONFIRMED', 'KEY', 'NOT_CONFIRMED', 'NOT_CONFIRMED']);
+  expect(review.rows[1].quote).toBe(window.text);
+  expect(review.attention).toBe(false);
+});
+it('enhanced instructions only change distractor prompts without additional calls', async () => {
+  const p = provider();
+  await generateForWindow(p, window, { maxAttempts: 1, existing: [], enhancedReview: true });
+  expect(p.chat).toHaveBeenCalledTimes(5);
+  for (const [messages, options] of p.chat.mock.calls) {
+    expect(messages[0].content.includes('biểu thức tương đương')).toBe(options.schemaName === 'distractor_check');
+  }
+});
+it('a mismatch does not imply the remaining options were checked', async () => {
+  const result = await generateForWindow(provider(true), window, { maxAttempts: 1, existing: [] });
+  const review = questionReview(result.payload!, result.payload!, result.selfCheck, false);
+  expect(review.rows.map(row => row.status)).toEqual(['MISMATCH', 'UNCHECKED', 'UNCHECKED', 'UNCHECKED']);
+  expect(review.attention).toBe(true);
 });
 it('defaults to the separate check (batched raised false alarms 12/38 in the 2026-11-17 measurement)', () => {
   expect(distractorCheckMode(undefined)).toBe('separate');

@@ -7,6 +7,8 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { isPdfFile, KNOWLEDGE_ACCEPT, PDF_FILE_ERROR, SINGLE_FILE_ERROR } from '../../pdf-upload';
 import { Bot, Check, FileText, Lightbulb, Pencil, Plus, Save, Send, Sparkles, Upload, X } from 'lucide-react';
 import { SubjectCheck } from './SubjectCheck';
+import { QuestionReviewPanel } from './QuestionReviewPanel';
+import { CandidateHistory } from './Insights';
 import { NavLink } from 'react-router-dom';
 import { api } from '../../api';
 import { formatFileSize, normalizeIntegerInput, statusLabel } from '../../format';
@@ -66,7 +68,7 @@ export function aiCandidateErrorText(item: unknown) {
   return text;
 }
 
-type CandidateDraft = Pick<AiCandidate['payload'], 'question' | 'questionHtml' | 'options' | 'optionsHtml' | 'answer' | 'explanation' | 'explanationHtml'>;
+type CandidateDraft = Pick<AiCandidate['payload'], 'question' | 'questionHtml' | 'options' | 'optionsHtml' | 'answer' | 'explanation' | 'explanationHtml'> & { reason?: string };
 
 function hasErrors(c: AiCandidate) { return Array.isArray(c.validationErrors) ? c.validationErrors.length > 0 : Boolean(c.validationErrors); }
 
@@ -98,6 +100,7 @@ function CandidateEditor({ candidate, busy, onCancel, onSave }: {
       <RichEditor id={fieldId('explanation')} label="Lời giải" resetKey={candidate.id} initialHtml={candidate.payload.explanationHtml || textToHtml(candidate.payload.explanation)}
         onChange={(value) => setDraft((d) => ({ ...d, explanation: value.text, explanationHtml: value.html }))} />
     </div>
+    <label className="candidate-feedback">Lý do sửa (tùy chọn)<input maxLength={500} value={draft.reason ?? ''} onChange={e => setDraft({ ...draft, reason: e.target.value })} /></label>
     <div className="form-actions">
       <button type="button" className="button secondary" disabled={busy} onClick={onCancel}>Hủy</button>
       <button className="button primary" disabled={busy}><Save size={16} /> Lưu câu AI</button>
@@ -124,6 +127,7 @@ export function AiQuestions({ setError }: ErrorProp) {
   const [docSize, setDocSize] = useState(0);
   const uploadingPdf = useRef(false);
   const [editingCandidate, setEditingCandidate] = useState<string | null>(null);
+  const [reasons, setReasons] = useState<Record<string,string>>({});
   const pollSequence = useRef(0);
   // Thông báo mất kết nối do chính vòng hỏi trạng thái đặt: phải tự tắt khi có mạng lại.
   const pollErrorShown = useRef(false);
@@ -272,11 +276,11 @@ export function AiQuestions({ setError }: ErrorProp) {
       const stored = job?.candidates.find((c) => c.id === id)?.generationMeta?.similar ?? [];
       const similar = await api<SimilarResult>(`/ai/candidates/${id}/similar`).catch(() => ({ items: stored }));
       if (similar.items.some(item => item.level === 'NEAR_DUPLICATE') && !window.confirm('Câu này gần trùng ngân hàng. Bạn vẫn muốn đưa vào ngân hàng chờ duyệt?')) return;
-      const question = await api<{ id: string }>(`/ai/candidates/${id}/accept`, { method: 'POST' });
+      const question = await api<{ id: string }>(`/ai/candidates/${id}/accept`, { method: 'POST', body: JSON.stringify({ revision: job?.candidates.find(c => c.id === id)?.revision, reason: reasons[id] }) });
       if (job)
         setJob({
           ...job,
-          candidates: job.candidates.map((c) => (c.id === id ? { ...c, status: 'ACCEPTED', acceptedQuestionId: question.id } : c)),
+          candidates: job.candidates.map((c) => (c.id === id ? { ...c, revision: (c.revision ?? 1) + 1, status: 'ACCEPTED', acceptedQuestionId: question.id } : c)),
         });
     } catch (e) {
       setError((e as Error).message);
@@ -289,7 +293,7 @@ export function AiQuestions({ setError }: ErrorProp) {
     try {
       await api(`/ai/candidates/${candidate.id}`, {
         method: 'PATCH',
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...body, revision: candidate.revision }),
       });
       if (job) setJob(await api<AiJob>(`/ai/jobs/${job.id}`));
       setEditingCandidate(null);
@@ -301,7 +305,7 @@ export function AiQuestions({ setError }: ErrorProp) {
   }
   async function rejectCandidate(id: string) {
     try {
-      await api(`/ai/candidates/${id}/reject`, { method: 'POST' });
+      await api(`/ai/candidates/${id}/reject`, { method: 'POST', body: JSON.stringify({ revision: job?.candidates.find(c => c.id === id)?.revision, reason: reasons[id] }) });
       if (job) setJob(await api<AiJob>(`/ai/jobs/${job.id}`));
     } catch (error) {
       setError((error as Error).message);
@@ -433,6 +437,10 @@ export function AiQuestions({ setError }: ErrorProp) {
                         {c.payload.sources?.length ? <p className="candidate-source-line"><FileText size={14} aria-hidden="true" /><span>Nguồn: {Array.from(c.payload.sources.reduce((byDoc, s) => byDoc.set(s.sourceName, [...new Set([...(byDoc.get(s.sourceName) ?? []), s.page])]), new Map<string, number[]>())).map(([name, pages]) => `${name}, trang ${pages.join(', ')}`).join('; ')}</span></p> : null}
                         {c.payload.context && <details><summary>Trích đoạn nguồn</summary><blockquote tabIndex={0} aria-label="Trích đoạn nguồn">{c.payload.context.replace(/\n{3,}/g, '\n\n').trim()}</blockquote></details>}
                       </div> : null}
+                      <QuestionReviewPanel review={c.generationMeta?.questionReview} />
+                      {(c.revision ?? 1) > 1 && <CandidateHistory key={c.revision} id={c.id} />}
+                      {c.status === 'DRAFT' && <label className="candidate-feedback">Phản hồi khi nhận hoặc từ chối (tùy chọn)
+                        <input maxLength={500} placeholder="Ví dụ: Hai phương án cùng đúng" value={reasons[c.id] ?? ''} onChange={e => setReasons({ ...reasons, [c.id]: e.target.value })} /></label>}
                       <SimilarQuestions key={JSON.stringify(c.payload)} endpoint={`/ai/candidates/${c.id}/similar`} />
                       {Array.isArray(c.validationErrors) && c.validationErrors.length > 0 && <Notice tone="error">{c.validationErrors.map(aiCandidateErrorText).join(' · ')} Sửa câu rồi lưu để có thể đưa vào ngân hàng.</Notice>}
                       {c.validationErrors && !Array.isArray(c.validationErrors) && <Notice tone="error">{typeof c.validationErrors === 'string' ? c.validationErrors : JSON.stringify(c.validationErrors)}</Notice>}

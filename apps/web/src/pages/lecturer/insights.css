@@ -1,0 +1,18 @@
+.insight { margin: .8rem 0; line-height: 1.55; font-size: .92rem; overflow-wrap: anywhere; }
+details.insight { padding: .75rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); }
+.insight summary { font-weight: 600; cursor: pointer; }
+.insight details, .insight h3 { padding-top: .8rem; margin-top: .8rem; border-top: 1px solid var(--border); }
+.insight li { margin: .35rem 0; }
+.insight blockquote { border-left: 3px solid var(--border); margin: .8rem 0; padding-left: .8rem; }
+.insight textarea, .candidate-feedback input { display: block; width: 100%; margin: .4rem 0 .8rem; }
+.insight small { color: var(--muted); }
+.candidate-feedback { display: block; margin: .7rem 0; font-size: .9rem; }
+.modal-backdrop .modal:has(> .report-insight) {
+  width: min(680px, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.report-insight .form-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.report-insight textarea { min-height: 5rem; }
+.analysis-row .insight-open { margin-top: .45rem; white-space: normal; }

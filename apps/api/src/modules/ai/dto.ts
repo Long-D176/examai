@@ -30,7 +30,11 @@ export class SubjectCheckDto {
   @IsUUID() subjectId!: string;
 }
 
-export class UpdateAiCandidateDto {
+export class FeedbackDto {
+  @IsOptional() @IsString() @MaxLength(500) reason?: string;
+  @IsOptional() @IsInt() @Min(1) revision?: number;
+}
+export class UpdateAiCandidateDto extends FeedbackDto {
   @IsString() @MinLength(2) @MaxLength(QUESTION_LIMITS.content) question!: string;
   @IsOptional() @IsString() @MaxLength(20000) questionHtml?: string;
   @IsOptional() @IsArray() @ArrayMinSize(4) @ArrayMaxSize(4)

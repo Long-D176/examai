@@ -70,7 +70,7 @@ test('E06 admin tạo kỳ thi CENTRALIZED, giao GV ra đề; GV soạn đề, c
   await login(page, s.lecturer.email, userPassword);
   await page.goto(`/lecturer/exams/${examId}?step=3`);
   await expect(page.getByRole('heading', { name: 'Ra đề kỳ thi tập trung' })).toBeVisible();
-  await page.getByRole('spinbutton', { name: 'Số câu' }).first().fill('2');
+  await page.getByRole('spinbutton', { name: 'Số câu', exact: true }).fill('2');
   await page.getByRole('button', { name: 'Lưu và chọn tự động' }).click();
   await expect(page.getByRole('heading', { name: /Đề thi hiện tại\s*2 câu/ })).toBeVisible();
   await page.goto(`/lecturer/exams/${examId}?step=4`);

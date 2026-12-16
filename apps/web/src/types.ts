@@ -167,11 +167,25 @@ export type Attempt = {
   answer_state?: Pick<AttemptQuestion, 'attempt_question_id' | 'selected_option_id' | 'revision' | 'flagged'>[];
 };
 
+export type QuestionReview = { version: 1; stale: true } | {
+  version: 1;
+  stale?: false;
+  longKey: boolean;
+  attention: boolean;
+  enhanced: boolean;
+  rows: {
+    status: 'KEY' | 'MISMATCH' | 'ALTERNATIVE' | 'UNCHECKED' | 'COUNTEREVIDENCE' | 'NOT_CONFIRMED';
+    quote: string | null;
+    similar: number | null;
+  }[];
+};
+
 export type AiCandidate = {
+  revision?: number;
   id: string;
   status: string;
   acceptedQuestionId?: string | null;
-  generationMeta?: { similar?: { questionId: string; score: number; level: string }[]; warnings?: string[] } | null;
+  generationMeta?: { similar?: { questionId: string; score: number; level: string }[]; warnings?: string[]; questionReview?: QuestionReview } | null;
   payload: { questionHtml?: string; optionsHtml?: string[]; explanationHtml?: string; question: string; options: string[]; answer: number; explanation?: string; context?: string; sources?: { sourceName: string; page: number; ordinal: number }[] };
   validationErrors?: unknown;
 };
@@ -222,6 +236,8 @@ export type AttemptResult = {
     content: string;
     selected_option_id: string | null;
     correct_option_id?: string;
+    content_html?: string | null;
+    options?: AttemptQuestion['options'];
     is_correct?: boolean;
     explanation?: string;
   }[];

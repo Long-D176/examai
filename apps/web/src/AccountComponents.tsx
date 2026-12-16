@@ -244,7 +244,10 @@ export function AccountDetail({
         role="tablist"
         aria-label="Thông tin tài khoản"
         onKeyDown={(event) => {
-          const index = tabs.indexOf(accountTab);
+          // Keyboard focus moves synchronously, before the router commits the new tab.
+          const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+          const index = buttons.findIndex(button => button === event.target);
+          if (index < 0) return;
           const next =
             event.key === 'ArrowRight'
               ? (index + 1) % tabs.length
@@ -258,7 +261,7 @@ export function AccountDetail({
           if (next < 0) return;
           event.preventDefault();
           setAccountTab(tabs[next]);
-          event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next].focus();
+          buttons[next].focus();
         }}
       >
         {tabs.map((tab) => (

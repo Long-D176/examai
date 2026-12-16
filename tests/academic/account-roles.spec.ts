@@ -110,6 +110,7 @@ test('Kỹ thuật viên quản lý đào tạo, quyền duyệt và tài khoả
   await expect(page.getByRole('tab', { name: 'Bảo mật' })).toBeFocused();
   await page.getByRole('tab', { name: 'Bảo mật' }).press('ArrowRight');
   await expect(general).toBeFocused();
+  await expect(general).toHaveAttribute('aria-selected', 'true');
 
   await account(page, 'sv').click();
   await training(page).click();

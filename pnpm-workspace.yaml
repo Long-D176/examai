@@ -27,6 +27,8 @@ onlyBuiltDependencies:
 
 # Bản vá advisory cho dependency gián tiếp (pnpm audit --prod). Gỡ khi gói cha tự nâng.
 overrides:
+  # GHSA-2756-j7rr-9464 via ExcelJS.
+  exceljs>unzipper: 0.12.5
   body-parser@>=2.0.0 <2.4.0: 2.4.0
   qs@>=6.7.0 <6.16.1: 6.17.1
   source-map-js@>=1.0.0 <1.2.2: 1.2.2

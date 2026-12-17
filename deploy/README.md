@@ -14,8 +14,9 @@ Các bước dưới dành cho người vận hành thực hiện sau khi phê d
    Tạo `/etc/examai/runtime.env` từ `.env.production.example`, quyền 600; DOMAIN thật, POSTGRES_PASSWORD ngẫu nhiên
    base64url >=32 ký tự, AI_PROVIDER=disabled. Staging dùng POSTGRES_DB=examai_staging_test, production dùng examai.
    Không dùng volume/dev env hay chép mật khẩu vào git. Tên project luôn chỉ định bằng `-p`.
-4. Trước public, chạy staging local theo [SECURITY_VERIFY.md](SECURITY_VERIFY.md), quét/QA100/TLS/cookie/IP/upload,
-   backup+restore và PITR drill. Lưu bằng chứng RTO/RPO. Chứng chỉ localhost internal chưa xác minh TLS công khai.
+4. Trước khi mở truy cập công khai, chạy [quét bảo mật](../scripts/security-scan.ps1) và bộ kiểm thử
+   [QA100](../playwright.qa100.config.ts) trên môi trường staging cục bộ. Kiểm tra TLS, cookie, IP và tải tệp lên.
+   Thử sao lưu, khôi phục và diễn tập PITR. Lưu bằng chứng RTO/RPO. Chứng chỉ localhost nội bộ chưa xác minh TLS công khai.
 5. Bootstrap lần đầu trên host chưa phục vụ thi: `docker compose -p examai-production --env-file /etc/examai/runtime.env
    -f compose.prod.yaml up -d --build --wait`; tools là profile riêng không chạy mặc định. Để tạo admin bằng image tools:
    dùng `docker compose -p examai-production --env-file /etc/examai/runtime.env -f compose.prod.yaml run --rm tools

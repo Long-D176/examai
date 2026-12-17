@@ -199,6 +199,18 @@ it('hiển thị cảnh báo theo phương án, ẩn trích dẫn cũ và tươn
     expect(await page.locator('details.ai-review').innerText()).toContain('Có thể tương đương với phương án A');
     expect(await page.locator('p.ai-review').innerText()).toContain('không còn áp dụng');
     expect(await page.locator('details.ai-review').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const first = page.locator('.candidate-card').first();
+    const feedback = first.locator('.candidate-comment');
+    await feedback.locator('summary').click();
+    await feedback.getByRole('textbox').fill('Cần đối chiếu nguồn');
+    await feedback.locator('summary').click();
+    expect(await feedback.locator('summary').innerText()).toContain('Đã nhập phản hồi');
+    await feedback.locator('summary').click();
+    expect(await feedback.getByRole('textbox').inputValue()).toBe('Cần đối chiếu nguồn');
+    expect(await first.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.setViewportSize({ width: 1600, height: 900 });
+    const options = first.locator('.candidate-option');
+    expect(await options.evaluateAll(els => els[0].getBoundingClientRect().top === els[1].getBoundingClientRect().top)).toBe(true);
   } finally { await page.close(); }
 });
 

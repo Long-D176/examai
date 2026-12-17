@@ -5,7 +5,7 @@ import { PageFileDrop } from '../../PageFileDrop';
 import { SimilarQuestions, similarityLabel, type SimilarResult } from '../../SimilarQuestions';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { isPdfFile, KNOWLEDGE_ACCEPT, PDF_FILE_ERROR, SINGLE_FILE_ERROR } from '../../pdf-upload';
-import { Bot, Check, FileText, Lightbulb, Pencil, Plus, Save, Send, Sparkles, Upload, X } from 'lucide-react';
+import { Bot, Check, ChevronDown, FileText, MessageSquareText, Lightbulb, Pencil, Plus, Save, Send, Sparkles, Upload, X } from 'lucide-react';
 import { SubjectCheck } from './SubjectCheck';
 import { QuestionReviewPanel } from './QuestionReviewPanel';
 import { CandidateHistory } from './Insights';
@@ -405,6 +405,7 @@ export function AiQuestions({ setError }: ErrorProp) {
                 <article className={`candidate-card${hasErrors(c) ? ' has-errors' : ''}`} key={c.id} data-status={c.status}>
                   <div className="candidate-head">
                     <h3>Câu {i + 1}</h3>
+                    {(c.revision ?? 1) > 1 && <small>Phiên bản {c.revision}</small>}
                     <div className="candidate-head-tags">
                       {c.generationMeta?.similar?.[0] && <span className={`status-badge ${c.generationMeta.similar[0].level === 'NEAR_DUPLICATE' ? 'warning' : 'neutral'}`}>{similarityLabel(c.generationMeta.similar[0])}</span>}
                       <Badge value={c.status} />
@@ -423,25 +424,33 @@ export function AiQuestions({ setError }: ErrorProp) {
                           >
                             <b className="candidate-letter">{String.fromCharCode(65 + oi)}</b>
                             <RichContent text={o} html={c.payload.optionsHtml?.[oi]} />
-                            {c.payload.answer === oi && <span className="candidate-correct-tag"><Check size={13} strokeWidth={3} aria-hidden="true" />Đáp án đúng</span>}
+                            {c.payload.answer === oi && <span className="candidate-correct-tag"><Check size={18} strokeWidth={3} aria-hidden="true" /><span>Đáp án đúng</span></span>}
                           </li>
                         ))}
                       </ol>
-                      {c.payload.explanation && (
-                        <div className="candidate-explanation">
-                          <Lightbulb size={16} aria-hidden="true" />
-                          <div><strong>Lời giải</strong><RichContent text={c.payload.explanation} html={c.payload.explanationHtml} /></div>
-                        </div>
-                      )}
-                      {(c.payload.sources?.length || c.payload.context) ? <div className="candidate-source">
-                        {c.payload.sources?.length ? <p className="candidate-source-line"><FileText size={14} aria-hidden="true" /><span>Nguồn: {Array.from(c.payload.sources.reduce((byDoc, s) => byDoc.set(s.sourceName, [...new Set([...(byDoc.get(s.sourceName) ?? []), s.page])]), new Map<string, number[]>())).map(([name, pages]) => `${name}, trang ${pages.join(', ')}`).join('; ')}</span></p> : null}
-                        {c.payload.context && <details><summary>Trích đoạn nguồn</summary><blockquote tabIndex={0} aria-label="Trích đoạn nguồn">{c.payload.context.replace(/\n{3,}/g, '\n\n').trim()}</blockquote></details>}
+                      {(c.payload.explanation || c.payload.sources?.length || c.payload.context) ? <div className="candidate-notes">
+                        {c.payload.explanation && (
+                          <div className="candidate-explanation">
+                            <Lightbulb size={16} aria-hidden="true" />
+                            <div><strong>Lời giải</strong><RichContent text={c.payload.explanation} html={c.payload.explanationHtml} /></div>
+                          </div>
+                        )}
+                        {(c.payload.sources?.length || c.payload.context) ? <div className="candidate-source">
+                          {c.payload.sources?.length ? <p className="candidate-source-line"><FileText size={14} aria-hidden="true" /><span>Nguồn: {Array.from(c.payload.sources.reduce((byDoc, s) => byDoc.set(s.sourceName, [...new Set([...(byDoc.get(s.sourceName) ?? []), s.page])]), new Map<string, number[]>())).map(([name, pages]) => `${name}, trang ${pages.join(', ')}`).join('; ')}</span></p> : null}
+                          {c.payload.context && <details><summary>Trích đoạn nguồn <ChevronDown size={14} aria-hidden="true" /></summary><blockquote tabIndex={0} aria-label="Trích đoạn nguồn">{c.payload.context.replace(/\n{3,}/g, '\n\n').trim()}</blockquote></details>}
+                        </div> : null}
                       </div> : null}
-                      <QuestionReviewPanel review={c.generationMeta?.questionReview} />
+                      <div className="candidate-tools">
+                        <QuestionReviewPanel review={c.generationMeta?.questionReview} />
+                        <SimilarQuestions showIcon key={JSON.stringify(c.payload)} endpoint={`/ai/candidates/${c.id}/similar`} />
+                        {c.status === 'DRAFT' && <details className="candidate-comment">
+                          <summary><MessageSquareText size={16} aria-hidden="true" />{reasons[c.id]?.trim() ? 'Đã nhập phản hồi' : 'Thêm phản hồi'}<ChevronDown size={14} aria-hidden="true" /></summary>
+                          <label className="candidate-feedback">Phản hồi khi nhận hoặc từ chối (tùy chọn)
+                            <input maxLength={500} placeholder="Ví dụ: Hai phương án cùng đúng" value={reasons[c.id] ?? ''} onChange={e => setReasons({ ...reasons, [c.id]: e.target.value })} />
+                          </label>
+                        </details>}
+                      </div>
                       {(c.revision ?? 1) > 1 && <CandidateHistory key={c.revision} id={c.id} />}
-                      {c.status === 'DRAFT' && <label className="candidate-feedback">Phản hồi khi nhận hoặc từ chối (tùy chọn)
-                        <input maxLength={500} placeholder="Ví dụ: Hai phương án cùng đúng" value={reasons[c.id] ?? ''} onChange={e => setReasons({ ...reasons, [c.id]: e.target.value })} /></label>}
-                      <SimilarQuestions key={JSON.stringify(c.payload)} endpoint={`/ai/candidates/${c.id}/similar`} />
                       {Array.isArray(c.validationErrors) && c.validationErrors.length > 0 && <Notice tone="error">{c.validationErrors.map(aiCandidateErrorText).join(' · ')} Sửa câu rồi lưu để có thể đưa vào ngân hàng.</Notice>}
                       {c.validationErrors && !Array.isArray(c.validationErrors) && <Notice tone="error">{typeof c.validationErrors === 'string' ? c.validationErrors : JSON.stringify(c.validationErrors)}</Notice>}
                       {c.status === 'DRAFT' && (

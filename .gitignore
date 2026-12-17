@@ -50,7 +50,6 @@ docs/CODEX_TASK_*.md
 docs/CODEX_HANDOFF.md
 docs/tasks/
 docs/briefs/
-docs/audit/**/*.md
 docs/qa100/*.md
 docs/security/CLAUDE_RUN_*.md
 docs/ADMIN_UI_REVIEW.md
@@ -64,9 +63,6 @@ docs/ANTI_CHEAT_STATUS.md
 docs/SECURITY_COMPLETION_CHECKLIST.md
 docs/AI_MODEL_HANDOFF.md
 docs/HISTORICAL_EXAM_QUALITY.md
-scripts/codex-audit/*.md
-scripts/codex-nightly/*.md
-scripts/codex-qa100/**/*.md
 # Brief và log Codex của đợt tách vai trò: chỉ giữ ở máy phát triển.
 scripts/codex-role-split/
 # Bản chụp skill bên thứ ba, README ghi "không phân phối lại".

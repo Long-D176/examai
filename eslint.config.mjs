@@ -5,7 +5,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/node_modules/**', '**/.pytest_cache/**', '**/.venv/**', 'test-results/**', 'playwright-report/**', 'backups/**', '.agents/**', 'coverage/**', 'output/**', 'tests/audit/**'] },
+  { ignores: ['**/dist/**', '**/node_modules/**', '**/.pytest_cache/**', '**/.venv/**', 'test-results/**', 'playwright-report/**', 'backups/**', '.agents/**', 'coverage/**', 'output/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -16,11 +16,6 @@ export default tseslint.config(
         message: 'The retired role must not return. Use TECHNICIAN for app operations.',
       }],
     },
-  },
-  {
-    files: ['scripts/render-diagrams.cjs'],
-    languageOptions: { sourceType: 'commonjs', globals: { ...globals.node, window: 'readonly' } },
-    rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   {
     files: ['**/*.{ts,tsx,mts,cts,js,mjs}'],

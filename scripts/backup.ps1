@@ -1,6 +1,6 @@
 ﻿# Sao lưu database (pg_dump -Fc) và thư mục tải lên của API vào backups/.
 #   scripts/backup.ps1                                  # database examai -> backups/examai.dump (+ examai.uploads.tar)
-#   scripts/backup.ps1 -Database examai_audit_test -Output backups/audit.dump -SkipUploads
+#   scripts/backup.ps1 -Database examai_migration_test -Output backups/migration.dump -SkipUploads
 # Mỗi lệnh ngoài được kiểm tra mã thoát ngay; lỗi giữa chừng không để lại file backup trông như hợp lệ.
 param(
   [string]$Output = 'backups/examai.dump',
